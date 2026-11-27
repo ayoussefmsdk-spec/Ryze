@@ -13,6 +13,7 @@
 #  avoir déplacé le dossier HDJ suffit à refaire l'application HDJ.
 # ==========================================================================
 
+[ -n "$HOME" ] && [ -d "$HOME" ] || { echo " HOME introuvable : rien n'a été fait." >&2; exit 1; }
 RACINE="$(cd "$(dirname "$0")" 2>/dev/null && pwd -P)"
 APPLIS="$HOME/Applications"
 BUNDLE="$APPLIS/HDJ.app"

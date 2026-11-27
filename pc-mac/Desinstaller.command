@@ -7,6 +7,7 @@
 #  supprimés, ni modifiés.
 # ==========================================================================
 
+[ -n "$HOME" ] && [ -d "$HOME" ] || { echo " HOME introuvable : rien n'a été fait." >&2; exit 1; }
 BUNDLE="$HOME/Applications/HDJ.app"
 IDENTIFIANT="ma.chu-ibnrochd.hdj"
 

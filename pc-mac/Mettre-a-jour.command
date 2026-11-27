@@ -9,6 +9,7 @@
 #  Aucun droit administrateur n'est nécessaire.
 # ==========================================================================
 
+[ -n "$HOME" ] && [ -d "$HOME" ] || { echo " HOME introuvable : rien n'a été fait." >&2; exit 1; }
 NOUVEAU="$(cd "$(dirname "$0")" 2>/dev/null && pwd -P)"
 MEMO="$HOME/Library/Application Support/HDJ/chemin.txt"
 ENCOURS="app-nouveau-en-cours"
@@ -52,16 +53,32 @@ nettoyer_chemin() {
   printf '%s' "$c"
 }
 
+# Langue UTF-8 disponible (pgrep et ps remplacent les accents par « ? »
+# dans une langue non UTF-8).
+locale_utf8() {
+  local l
+  for l in "$LC_ALL" "$LANG" en_US.UTF-8 fr_FR.UTF-8 C.UTF-8; do
+    [ -n "$l" ] || continue
+    if LC_ALL="$l" locale charmap 2>/dev/null | grep -qi 'utf-*8'; then
+      printf '%s' "$l"; return 0
+    fi
+  done
+  printf 'C'
+}
+
 # HDJ ouvert avec ce dossier donnees ? (navigateur lancé avec
-# --user-data-dir=<dossier>/donnees)
+# --user-data-dir=<dossier>/donnees) : pgrep -f, puis comparaison exacte
+# dans la liste des processus (motif passé par l'environnement : awk ne
+# se trouve pas lui-même).
 hdj_ouvert() {
-  local motif
+  local motif loc
+  loc="$(locale_utf8)"
   motif="$(printf '%s' "--user-data-dir=$1/donnees" | sed 's/[][\.*^$+?(){}|]/\\&/g')"
-  if command -v pgrep >/dev/null 2>&1; then
-    pgrep -f -- "$motif" >/dev/null 2>&1
-  else
-    ps -axww -o command= 2>/dev/null | grep -v grep | grep -qF -- "--user-data-dir=$1/donnees"
+  if command -v pgrep >/dev/null 2>&1 && LC_ALL="$loc" pgrep -f -- "$motif" >/dev/null 2>&1; then
+    return 0
   fi
+  LC_ALL="$loc" ps axww -o command= 2>/dev/null | HDJ_MOTIF="--user-data-dir=$1/donnees" LC_ALL=C \
+    awk 'index($0, ENVIRON["HDJ_MOTIF"]) { trouve = 1 } END { exit !trouve }'
 }
 
 # Supprime le dossier temporaire de copie (jamais app ni donnees).

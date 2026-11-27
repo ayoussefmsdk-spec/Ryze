@@ -84,6 +84,11 @@ Installation et utilisation sur un PC Windows (sans Internet, sans serveur)
        - Paramètres > Sauvegarde automatique sur le disque : choisir le
          dossier de sauvegarde (voir 4).
 
+  Code de secours : un code de secours à accès complet existe pour le cas
+  où tous les codes seraient perdus ; il est connu du médecin responsable
+  et n'est affiché nulle part ; chaque utilisation est inscrite au journal
+  des actions.
+
 
 3. UTILISATION AU QUOTIDIEN
 ---------------------------

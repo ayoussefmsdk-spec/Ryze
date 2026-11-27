@@ -1,0 +1,305 @@
+HDJ — Hôpital de jour · Biothérapies
+Hôpital d'Enfants Abderrahim El Harouchi — CHU Ibn Rochd, Casablanca
+Unité de Gastro-entérologie, Hépatologie et Nutrition Pédiatrique
+Installation et utilisation sur un Mac (sans Internet, sans serveur)
+==========================================================================
+
+
+1. QU'EST-CE QUE HDJ ?
+----------------------
+  HDJ est l'application de gestion des biothérapies de l'hôpital de jour :
+  dossiers patients, protocoles par cycles, planning des fauteuils, séances
+  et contrôles, bilans, carnets et documents à imprimer.
+
+  - C'est une application web LOCALE : elle fonctionne entièrement sur ce
+    Mac, sans serveur et sans Internet. Rien n'est envoyé à l'extérieur.
+  - Elle s'ouvre dans sa propre fenêtre (icône HDJ, sans barre d'adresse ni
+    onglets) grâce au moteur de Google Chrome ou de Microsoft Edge, utilisé
+    en « mode application ». Pendant l'utilisation, c'est l'icône de Chrome
+    (ou d'Edge) qui apparaît dans le Dock : c'est normal.
+  - Il faut : un Mac sous macOS 13 Ventura ou plus récent (processeur Intel
+    ou Apple M1, M2, M3…), avec Google Chrome (conseillé) ou Microsoft
+    Edge. Aucun droit administrateur n'est nécessaire : rien n'est installé
+    dans le système, seulement une petite application HDJ dans le dossier
+    Applications de votre dossier personnel.
+
+  Contenu du dossier HDJ :
+    HDJ.command            lance l'application (appelé par HDJ.app)
+    Installer.command      crée l'application HDJ (Dock, Applications)
+    Mettre-a-jour.command  installe une nouvelle version (voir 5)
+    Desinstaller.command   retire l'application HDJ et son icône du Dock
+                           (ne supprime jamais les données)
+    hdj.icns, hdj.png      icône (emblème du GST Casablanca-Settat)
+    app/                   l'application elle-même
+    donnees/               LA BASE, créé à la première ouverture : ne
+                           jamais le supprimer
+  (Le Finder masque souvent « .command » : HDJ.command apparaît comme
+  « HDJ », type « Script Terminal ».)
+
+
+2. INSTALLATION (6 étapes, environ 5 minutes)
+---------------------------------------------
+  1) Décompresser : vous avez reçu HDJ-Mac.zip (en général dans
+     Téléchargements). Double-cliquer dessus : un dossier « HDJ » apparaît
+     à côté. Ne pas travailler depuis Téléchargements, ni depuis une clé
+     USB.
+
+  2) Ranger le dossier HDJ dans votre dossier personnel : dans le Finder,
+     menu Aller > Départ (Cmd+Maj+H), puis faire glisser le dossier HDJ
+     dans cette fenêtre. Il devient ~/HDJ (par exemple /Users/nom/HDJ).
+     Éviter le Bureau et Documents : ils sont souvent synchronisés par
+     iCloud Drive (la base, écrite en continu, y serait envoyée sur
+     Internet). Éviter aussi tout dossier iCloud Drive ou disque externe.
+
+  3) Première ouverture d'Installer.command (une seule fois) : macOS
+     bloque les fichiers venus d'Internet qui ne sont pas signés par Apple.
+       - macOS 13 Ventura et 14 Sonoma : dans ~/HDJ, clic droit (ou
+         Ctrl+clic) sur Installer.command > Ouvrir, puis de nouveau
+         « Ouvrir » dans le message qui s'affiche.
+       - macOS 15 Sequoia (et plus récent) : le double-clic est refusé
+         (« Apple n'a pas pu confirmer que Installer.command ne contenait
+         pas de logiciel malveillant ») : cliquer « Terminé ». Ouvrir
+         ensuite le menu Pomme > Réglages Système > Confidentialité et
+         sécurité, descendre jusqu'à la section Sécurité, cliquer
+         « Ouvrir quand même » en face d'Installer.command, saisir le mot
+         de passe de la session, puis « Ouvrir quand même » encore une
+         fois.
+     C'est une seule fois : Installer.command débloque ensuite tout le
+     dossier HDJ ; HDJ.command et Mettre-a-jour.command ne seront plus
+     bloqués. Si macOS demande que « Terminal » accède à un dossier :
+     cliquer « Autoriser ».
+
+  4) Une fenêtre Terminal s'ouvre et Installer.command :
+       - débloque les fichiers du dossier HDJ ;
+       - crée l'application « HDJ » (emblème du GST Casablanca-Settat)
+         dans le dossier Applications de votre dossier personnel
+         (~/Applications/HDJ.app) ;
+       - propose d'ajouter HDJ au Dock : taper O puis Entrée ;
+       - note l'emplacement du dossier HDJ (pour Mettre-a-jour.command) ;
+       - affiche ce qu'il a fait. Appuyer sur Entrée pour fermer.
+     S'il signale que le dossier « n'est pas au bon endroit » : répondre N,
+     ranger le dossier dans ~/HDJ (étape 2) et relancer Installer.command.
+     C'est désormais toujours par l'icône HDJ du Dock qu'on ouvre HDJ.
+
+  5) Première ouverture : cliquer sur l'icône HDJ du Dock. La fenêtre
+     s'ouvre sur l'écran de connexion (logo et nom de l'établissement).
+     Au départ, la base contient des patients FICTIFS de démonstration :
+       - pour reprendre une base existante : se connecter avec le code
+         CHEF01, ouvrir Paramètres (roue dentée en haut à droite) >
+         « Importer un fichier », choisir le fichier de sauvegarde (.json,
+         obtenu dans l'ancienne installation ou sur le lien : Paramètres >
+         « Exporter la base »), mode « Remplacer toute la base », puis se
+         reconnecter avec son propre code ;
+       - pour partir de zéro : cliquer « Démarrer avec une base vide » sur
+         l'écran de connexion. Un nouveau code d'accès complet s'affiche
+         une seule fois : le noter.
+     Vérifier ensuite (1 minute) : quitter HDJ (Cmd+Q), le rouvrir par
+     l'icône, se reconnecter : les patients importés (ou, pour une base
+     vide, le nouveau code) doivent toujours être là. Sinon, ne pas
+     utiliser HDJ sur ce Mac et prévenir le service informatique.
+
+  6) Avec un accès complet, régler une fois pour toutes :
+       - Équipe & codes (menu de gauche) : un code d'accès personnel par
+         personne (accès complet ou accès hôpital de jour) ; désactiver les
+         codes qui ne servent pas ;
+       - Paramètres > Établissement : chef de service, téléphone de l'HDJ
+         et des urgences (imprimés sur les carnets des patients) ;
+       - Paramètres > Capacité de l'hôpital de jour : fauteuils, horaires,
+         jours d'ouverture, puis cliquer « Enregistrer » (sous le cadre
+         Établissement) ;
+       - Paramètres > Sauvegarde automatique sur le disque : choisir le
+         dossier de sauvegarde (voir 4).
+
+  Code de secours : un code de secours à accès complet existe pour le cas
+  où tous les codes seraient perdus ; il est connu du médecin responsable
+  et n'est affiché nulle part ; chaque utilisation est inscrite au journal
+  des actions.
+
+  Plusieurs comptes sur ce Mac : la base est dans le dossier HDJ du compte
+  macOS qui l'a installé (~/HDJ), et les autres comptes n'y ont pas accès.
+  Toujours utiliser HDJ depuis ce même compte ; chaque personne s'identifie
+  dans HDJ avec son propre code.
+
+
+3. UTILISATION AU QUOTIDIEN
+---------------------------
+  - Ouvrir HDJ par l'icône du Dock (ou Applications de votre dossier
+    personnel > HDJ, ou Spotlight : Cmd+Espace, taper « HDJ ») et entrer
+    son code personnel. Se déconnecter en quittant le poste (en haut à
+    droite). Quitter HDJ : Cmd+Q dans la fenêtre HDJ.
+  - En cas de besoin (application HDJ absente ou abîmée), HDJ s'ouvre
+    aussi par un double-clic sur HDJ.command dans le dossier HDJ : c'est
+    la même base.
+  - Chaque saisie est enregistrée dès qu'on la valide (bouton
+    « Enregistrer », « Valider »…), sans fichier à gérer. Un formulaire
+    non validé est perdu si l'on change de page ou ferme la fenêtre.
+  - Tableau de bord : séances et contrôles du jour et de la semaine,
+    retards et alertes. Planning HDJ : mois, journée, semaine et feuille de
+    planning à imprimer. Patients : dossier, séances, surveillance, bilan,
+    notes, carnets, compte rendu.
+  - Imprimer : le bouton Imprimer ouvre la fenêtre d'impression du
+    navigateur (imprimante du service, ou « Enregistrer au format PDF »).
+    Télécharger enregistre le document dans Téléchargements (fichier .html
+    autonome, qui s'ouvre et s'imprime sans Internet).
+  - Dans la fenêtre d'impression de Chrome (ou d'Edge) : Plus de
+    paramètres > décocher « En-têtes et pieds de page » (une seule fois,
+    le réglage est mémorisé) et garder Marges : Par défaut.
+  - Carnet patient (français / arabe) : choisir « Vue A4 recto-verso »
+    (A4 paysage, retournement sur le bord court, puis plier en deux) sauf
+    si l'imprimante a du papier A5 (alors recto verso sur le bord long) ;
+    faire un essai sur une feuille.
+
+  Navigateurs :
+  - Google Chrome (conseillé) ou Microsoft Edge, version 131 ou plus
+    récente conseillée (numéros de page et identité du patient sur les
+    pages suivantes), 87 au minimum. Vérifier la version : dans Chrome,
+    menu Chrome > À propos de Google Chrome.
+  - Safari et Firefox ne sont PAS pris en charge : la sauvegarde
+    automatique sur le disque n'y fonctionne pas, et la base n'y serait
+    pas la même. Ne jamais ouvrir app/index.html directement dans Safari.
+  - HDJ utilise son propre profil (dossier donnees) : vos onglets,
+    favoris et comptes Chrome habituels ne sont ni visibles ni modifiés.
+
+
+4. SAUVEGARDES — OÙ SONT LES DONNÉES
+------------------------------------
+  Où sont les données ?
+  - Dans le dossier « donnees » du dossier HDJ (par exemple
+    ~/HDJ/donnees), sur le disque de ce Mac. C'est le profil du navigateur
+    utilisé par HDJ : il ne se lit pas à la main. Ne jamais le supprimer,
+    ni le déplacer pendant que HDJ est ouvert.
+  - Les données sont liées à CE dossier HDJ et au navigateur avec lequel
+    HDJ a été ouvert la première fois (Chrome ou Edge, noté dans
+    donnees/navigateur.txt).
+  - Time Machine (si elle est activée sur ce Mac) sauvegarde aussi le
+    dossier ~/HDJ, donc la base. Cela ne remplace pas les sauvegardes
+    ci-dessous : une restauration Time Machine doit se faire HDJ fermé.
+
+  Mettre en place dès le premier jour :
+  1) Sauvegarde automatique sur le disque (Paramètres) : « Choisir le
+     dossier de sauvegarde… », par exemple ~/HDJ-sauvegardes, un dossier
+     réseau du service ou une clé USB laissée branchée. HDJ y écrit
+     lui-même la base après chaque modification (ryze-base.json) et une
+     copie datée par jour (ryze-sauvegarde-AAAA-MM-JJ.json).
+     À chaque réouverture de HDJ (pas seulement après un redémarrage),
+     l'autorisation d'écrire est redemandée à la connexion : cliquer
+     « Autoriser » (ou « Autoriser à chaque visite » si proposé), sinon
+     Paramètres > « Réactiver (autoriser l'écriture) ». Tant que personne
+     n'a cliqué, la sauvegarde automatique est arrêtée et une alerte
+     l'indique sur le tableau de bord.
+     Sécurités : avant tout remplacement de la base (import en mode
+     « Remplacer toute la base », par exemple), HDJ écrit d'abord dans ce
+     dossier une copie de la base actuelle, « ryze-avant-… », qui peut se
+     réimporter comme une sauvegarde. Les copies datées récentes sont
+     toutes gardées ; au-delà, HDJ ne garde que la plus ancienne copie de
+     chaque mois. Une alerte apparaît si la clé ou le dossier de
+     sauvegarde est introuvable (clé USB retirée, par exemple).
+     Ne pas choisir un dossier iCloud Drive (Bureau et Documents compris
+     s'ils sont synchronisés) : les données des patients y partiraient
+     sur Internet.
+  2) Export, chaque semaine et avant toute mise à jour : Paramètres >
+     « Exporter la base » enregistre ryze-sauvegarde-AAAA-MM-JJ.json dans
+     Téléchargements. Copier ce fichier sur une clé USB rangée ailleurs.
+  3) Restaurer : Paramètres > « Importer un fichier » > choisir le fichier
+     .json > « Remplacer toute la base ».
+
+
+5. MISE À JOUR
+--------------
+  Avant tout : Paramètres > « Exporter la base » (voir 4).
+
+  Méthode simple (recommandée) :
+  1) Décompresser le nouveau HDJ-Mac.zip (double-clic, dans
+     Téléchargements ou sur la clé USB, mais PAS dans le dossier HDJ
+     installé).
+  2) Quitter HDJ (Cmd+Q).
+  3) Dans le NOUVEAU dossier HDJ, ouvrir Mettre-a-jour.command (la
+     première fois : clic droit > Ouvrir, ou sous macOS 15 « Ouvrir quand
+     même » comme en 2, étape 3). Il retrouve le dossier HDJ installé
+     (noté par Installer.command) ou le demande (faire glisser le dossier
+     dans la fenêtre Terminal, puis Entrée), vérifie que HDJ est fermé,
+     puis :
+       - renomme l'ancien dossier app en app-ancien-AAAAMMJJ (copie de
+         sauvegarde) ;
+       - met le nouveau dossier app à sa place et le débloque ;
+       - ne touche JAMAIS au dossier donnees : la base est conservée ;
+       - affiche ce qu'il a fait.
+  4) Rouvrir HDJ par l'icône du Dock et vérifier ses patients. Les
+     dossiers app-ancien-… peuvent être supprimés après quelques jours.
+     Le nouveau dossier HDJ décompressé peut ensuite être mis à la
+     corbeille (il ne contient pas de données).
+
+  Méthode manuelle : HDJ fermé, renommer ~/HDJ/app en app-ancien, puis
+  copier le nouveau dossier app à sa place et relancer Installer.command.
+  Ne jamais remplacer, déplacer ni supprimer le dossier donnees.
+
+  Revenir à la version précédente : HDJ fermé, supprimer app et renommer
+  app-ancien-AAAAMMJJ en app. Si la nouvelle version a déjà mis la base à
+  niveau, l'ancienne peut refuser de l'ouvrir : cliquer « Continuer avec
+  une base neuve », se connecter avec CHEF01, puis importer l'export fait
+  avant la mise à jour (Paramètres > « Importer un fichier » >
+  « Remplacer toute la base »).
+
+  Désinstaller : Desinstaller.command retire seulement l'application HDJ
+  (~/Applications/HDJ.app) et son icône du Dock. Il ne supprime JAMAIS le
+  dossier HDJ ni le dossier donnees.
+
+
+6. PROBLÈMES FRÉQUENTS
+----------------------
+  - « Installer.command ne peut pas être ouvert » / « Apple n'a pas pu
+    confirmer… » (Gatekeeper) : voir 2, étape 3 (clic droit > Ouvrir, ou
+    Réglages Système > Confidentialité et sécurité > « Ouvrir quand
+    même »). Cela arrive pour des fichiers venus d'un zip téléchargé ;
+    Installer.command débloque ensuite tout le dossier HDJ.
+
+  - « HDJ.app est endommagé et ne peut pas être ouvert », ou l'icône HDJ
+    du Dock affiche un point d'interrogation : relancer Installer.command
+    depuis le dossier HDJ ; il refait l'application HDJ. En attendant,
+    double-cliquer sur HDJ.command.
+
+  - « Ni Google Chrome ni Microsoft Edge n'ont été trouvés » : installer
+    Google Chrome (service informatique, ou google.com/chrome) en le
+    glissant dans le dossier Applications, puis relancer HDJ. Safari ne
+    convient pas.
+
+  - « Le dossier HDJ est introuvable » au clic sur l'icône HDJ : le
+    dossier HDJ a été déplacé ou renommé. Ouvrir le dossier HDJ à son
+    nouvel emplacement et relancer Installer.command (l'icône du Dock est
+    refaite) ; le dossier donnees doit rester dans ce dossier HDJ.
+
+  - La fenêtre HDJ s'ouvre vide, ou message « Fichier introuvable :
+    app/index.html » : le dossier app manque à côté de HDJ.command (zip
+    non décompressé, ou mise à jour interrompue). Décompresser le zip, ou
+    relancer Mettre-a-jour.command.
+
+  - Les données ont « disparu » (base vide, ou patients de démonstration) :
+    elles n'ont pas disparu, HDJ a été ouvert autrement que d'habitude :
+      . dans un autre navigateur, ou en double-cliquant sur
+        app/index.html au lieu de l'icône HDJ ;
+      . depuis un autre dossier HDJ (copie restée dans Téléchargements ou
+        sur la clé USB, ancienne copie, dossier déplacé) : les données
+        suivent le dossier donnees ;
+      . depuis un autre compte macOS.
+    Quitter cette fenêtre et rouvrir HDJ par l'icône du Dock. Sinon,
+    importer la dernière sauvegarde (Paramètres > Importer un fichier).
+
+  - Une fenêtre Terminal reste ouverte après HDJ.command : la fermer
+    (Cmd+W) ; HDJ continue de fonctionner.
+
+  - Impression en couleur ou en noir et blanc : Paramètres > Impression
+    (accès complet). Le réglage vaut pour tous les documents imprimés et
+    téléchargés ; le nombre de pages ne change pas.
+
+  - Le Mac est remplacé : installer HDJ sur le nouveau Mac (étapes 1 à 4),
+    puis importer la dernière sauvegarde (Paramètres > Importer un
+    fichier). Ne pas utiliser l'Assistant migration pour déplacer HDJ
+    ouvert.
+
+
+7. VERSION
+----------
+  Paquet HDJ 1.0 pour Mac — application HDJ (format de la base :
+  version 12), pour macOS 13 Ventura ou plus récent (Intel et Apple
+  Silicon) avec Google Chrome ou Microsoft Edge (version 131 ou plus
+  récente conseillée, 87 au minimum).
