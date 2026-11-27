@@ -329,4 +329,29 @@ H.executer(async () => {
   await modifier({ poids: '44', allergies: 'Pénicilline (essai)' });
   const jMod = await page.evaluate(() => (window.RYZE.S.journal[0] || {}).txt || '');
   t('« Modifier le dossier » : chaque champ changé journalisé (avant → après)', /^Dossier modifié — ESSAI Securite : /.test(jMod) && /poids : 43 kg → 44 kg/.test(jMod) && /allergies : — → Pénicilline \(essai\)/.test(jMod) && !/Paris|antécédent|spécialité/.test(jMod), jMod);
+
+  /* ---------------- Code de secours (accès complet sur n'importe quelle base) ---------------- */
+  await H.demo(page);
+  await page.evaluate(() => window.RYZE.S.users.forEach((u, i) => { u.code = 'ZZZINCONNU' + i; })); /* tous les codes d'équipe « perdus » (en mémoire) */
+  const refusPerdu = await H.connexion(page, 'MED001');
+  t('code de secours : un code d’équipe perdu reste refusé', refusPerdu === false);
+  t('code de secours : un mauvais code ne correspond pas à l’empreinte', (await page.evaluate(() => window.RYZE.verifierSecours('pas-le-bon'))) === false);
+  const codeSecours = process.env.HDJ_CODE_SECOURS || '';
+  if (codeSecours) {
+    t('code de secours : connexion réussie alors que tous les codes d’équipe sont perdus', (await H.connexion(page, codeSecours)) === true);
+  } else {
+    await page.evaluate(() => { window.RYZE.journal('Connexion par le code de secours (accès complet)', true); window.RYZE.finirConnexion('__secours__'); });
+    await page.waitForSelector('.shell', { timeout: 10000 });
+    t('code de secours : connexion réussie (mécanisme de l’utilisateur virtuel)', await page.evaluate(() => window.RYZE.S.user === '__secours__' && !!document.querySelector('.shell')));
+  }
+  const sec = await page.evaluate(() => { const R = window.RYZE, S = R.S; return {
+    role: (R.user() || {}).role, nom: R.userName(S.user), canEquipe: R.can('equipe', 'w'),
+    dansUsers: (S.users || []).some(u => u.id === '__secours__'),
+    journal: (S.journal || []).some(e => e.g && /code de secours/i.test(e.txt)) }; });
+  t('code de secours : accès complet, Équipe & codes compris', sec.role === 'complet' && sec.canEquipe === true);
+  t('code de secours : identifié « Accès de secours »', sec.nom === 'Accès de secours');
+  t('code de secours : utilisateur virtuel jamais ajouté à la base', sec.dansUsers === false);
+  t('code de secours : connexion inscrite au journal (entrée gardée)', sec.journal === true);
+  await H.deconnexion(page);
+
 });

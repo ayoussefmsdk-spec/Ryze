@@ -5,6 +5,11 @@
 'use strict';
 (function (R) {
   const KEY = 'ryze-hdj-v1', VERSION = 12;
+  /* code de secours : accès complet sur n'importe quelle base quand tous les codes sont perdus ; connu du médecin responsable, affiché nulle part.
+     Seule l'empreinte SHA-256 salée est dans le code (le code lui-même n'y figure pas) ; l'utilisateur virtuel n'est JAMAIS écrit dans la base ;
+     chaque connexion par ce code est inscrite au journal (entrée gardée). */
+  const SECOURS_ID = '__secours__', SALT_SECOURS = 'HDJ-code-de-secours-v1:', SECOURS_HASH = 'e6003d58a94d66bf952555a74698650d7ffdc72b5213f219e77a31b6eec7bbcc';
+  const SECOURS_USER = Object.freeze({ id: SECOURS_ID, nom: 'Accès de secours', prenom: '', titre: '', fonction: 'Code de secours', role: 'complet', actif: true, secours: true });
   const S = {};
   R.S = S; R.ui = { filtres: {}, cal: {}, plies: {} };
   let uiInit = {}; try { uiInit = JSON.parse(localStorage.getItem('ryze-hdj-ui') || '{}') || {}; } catch (e) {} R.ui.plies = uiInit.plies || {};
@@ -142,7 +147,7 @@
   remplacer(lue || Object.assign(R.seed(), { semaineSeed: R.semaineRef(), version: VERSION }));
   S.version = VERSION; if (uiInit.route && uiInit.route.page) S.route = uiInit.route; R.ui.tailleBase = tailleLue;
   /* session de l'onglet reprise seulement sur une base enregistrée et lue (jamais sur une base neuve, régénérée ou illisible) et pour un code actif */
-  { let id = null; if (lue) { try { id = sessionStorage.getItem(SESSION); } catch (e) {} } R.session(id && S.users.some(u => u.id === id && u.actif) ? id : null); }
+  { let id = null; if (lue) { try { id = sessionStorage.getItem(SESSION); } catch (e) {} } R.session(id && (id === SECOURS_ID || S.users.some(u => u.id === id && u.actif)) ? id : null); }
   /* garde multi-onglets : vu = modifieLe lu ou écrit par CET onglet ; une autre valeur dans le stockage = enregistrement d'un autre onglet (égalité, insensible à un recul de l'horloge) ;
      modifieLe enregistré lu dans la petite clé KEY.m écrite après chaque enregistrement, confirmée par sa présence dans la base (recherche de texte, moins d'1 ms) : plus de JSON.parse de toute la base à chaque clic ;
      repli (clé absente, ou périmée parce que la base a été écrite sans elle) : lecture complète de la base. Seul le modifieLe de premier niveau est un horodatage complet (celui d'une note modifiée est une date seule) */
@@ -245,8 +250,14 @@
   const ageOrig = R.age; R.age = ddn => { if (!ddn || isNaN(R.parse(ddn))) return '—'; return ageOrig(ddn); };
   const fmtOrig = R.fmtDate, fmtLongOrig = R.fmtDateLong, fmtMemo = new Map(); /* résultats mémorisés : toLocaleDateString recrée un formateur Intl à chaque appel (des centaines par rendu) */ R.fmtDate = (s, o) => { if (!s) return '—'; const k = o ? s + '|' + JSON.stringify(o) : s; let v = fmtMemo.get(k); if (v === undefined) { v = isNaN(R.parse(s)) ? '—' : fmtOrig(s, o); fmtMemo.set(k, v); } return v; }; R.fmtDateLong = s => { if (!s) return '—'; const k = 'L|' + s; let v = fmtMemo.get(k); if (v === undefined) { v = isNaN(R.parse(s)) ? '—' : fmtLongOrig(s); fmtMemo.set(k, v); } return v; };
   R.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  R.user = () => S.users.find(u => u.id === S.user);
-  R.userById = id => S.users.find(u => u.id === id);
+  R.user = () => S.user === SECOURS_ID ? SECOURS_USER : S.users.find(u => u.id === S.user);
+  R.userById = id => id === SECOURS_ID ? SECOURS_USER : S.users.find(u => u.id === id);
+  R.estSecours = () => S.user === SECOURS_ID;
+  R.hashHex = async s => { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join(''); };
+  /* vrai si le code saisi (sensible à la casse, espaces en bordure retirés) est le code de secours ; faux en cas d'indisponibilité du hachage */
+  R.verifierSecours = async code => { try { return !!code && (await R.hashHex(SALT_SECOURS + code)) === SECOURS_HASH; } catch (e) { return false; } };
+  /* suite commune de toute connexion réussie (code d'équipe ou code de secours) */
+  R.finirConnexion = id => { R.session(id); S.route = { page: 'dashboard', params: {} }; R.ui.w = null; R.ui.cfgEdit = null; R.ui.synthOpen = {}; R.ui.filtres = {}; R.saveUi(); R.save(); R.render(); /* sauvegarde sur disque : autorisation redemandée à TOUTE connexion (IDE comprise), puis écriture immédiate */ if (R.fs.handle || !R.fs.pret) R.fs.reprendre(true).then(ok => { if (!ok) { if (R.fs.handle) R.render(); return; } /* dossier encore en cours de lecture (IndexedDB) : repris aussi */ R.fs.ecrire().then(e => { R.toast(e ? `Sauvegarde automatique active dans « ${R.fs.etat.nom} »` : R.ui.baseIllisible ? 'Sauvegarde sur disque suspendue jusqu’au prochain lancement : la dernière bonne copie du disque est conservée' : R.fs.etat.plusRecent ? 'Sauvegarde sur disque suspendue : ryze-base.json est plus récent que la base de ce navigateur' : 'Sauvegarde sur disque impossible : ' + R.fs.etat.erreur, e ? 'good' : R.ui.baseIllisible ? 'warn' : 'crit'); R.render(); }); }); };
   R.userName = id => { const u = R.userById(id) || (id && (S.usersSupprimes || []).find(x => x.id === id)); /* code supprimé : le nom reste affiché sur ses séances, notes et entrées du journal */ return u ? `${u.titre ? u.titre + ' ' : ''}${u.prenom ? u.prenom[0] + '. ' : ''}${u.nom || '—'}` : '—'; };
   R.initials = (p, n) => R.esc((((p || '')[0] || '') + ((n || '')[0] || '')).toUpperCase()); /* insérées dans du HTML */
   R.can = (mod, lvl) => { const u = R.user(); if (!u) return false; const p = (R.PERMS[u.role] || {})[mod] || '-'; if (lvl === 'w') return p === 'rw'; return p !== '-'; };
@@ -552,7 +563,7 @@
   function rendre() {
     const bd = document.getElementById('rail-backdrop'); if (bd) bd.remove(); /* le menu est reconstruit fermé */
     const app = document.getElementById('app');
-    const uc = S.user ? S.users.find(x => x.id === S.user) : null;
+    const uc = S.user ? R.userById(S.user) : null;
     if (!uc || uc.actif === false) { if (S.user) R.session(null); /* l'utilisateur n'est plus écrit dans la base : rien à enregistrer */ app.innerHTML = loginView(); return; }
     let page = R.pages[S.route.page] ? S.route.page : 'dashboard';
     const item = NAV.find(i => i.id === page);
@@ -937,7 +948,7 @@
 
   /* ---------- Actions globales ---------- */
   Object.assign(R.actions, {
-    loginCode(f, fd) { if (R.ui.baseIllisible && !R.ui.baseIllisibleAccepte) { R.toast('Téléchargez d’abord vos données, ou choisissez « Continuer avec une base neuve »', 'crit'); return; } const code = String(fd.get('code') || '').trim().toUpperCase(); const u = S.users.find(x => x.actif && String(x.code).toUpperCase() === code); if (!u) { R.toast('Code inconnu ou désactivé', 'crit'); return; } u.derniere = R.today(); R.session(u.id); if (S.codeNeuf && String(u.code) === S.codeNeuf) delete S.codeNeuf; S.route = { page: 'dashboard', params: {} }; R.ui.w = null; R.ui.cfgEdit = null; R.ui.synthOpen = {}; R.ui.filtres = {}; R.saveUi(); R.save(); R.render(); /* sauvegarde sur disque : autorisation redemandée à TOUTE connexion (IDE comprise), puis écriture immédiate */ if (R.fs.handle || !R.fs.pret) R.fs.reprendre(true).then(ok => { if (!ok) { if (R.fs.handle) R.render(); return; } /* dossier encore en cours de lecture (IndexedDB) : repris aussi */ R.fs.ecrire().then(e => { R.toast(e ? `Sauvegarde automatique active dans « ${R.fs.etat.nom} »` : R.ui.baseIllisible ? 'Sauvegarde sur disque suspendue jusqu’au prochain lancement : la dernière bonne copie du disque est conservée' : R.fs.etat.plusRecent ? 'Sauvegarde sur disque suspendue : ryze-base.json est plus récent que la base de ce navigateur' : 'Sauvegarde sur disque impossible : ' + R.fs.etat.erreur, e ? 'good' : R.ui.baseIllisible ? 'warn' : 'crit'); R.render(); }); }); },
+    loginCode(f, fd) { if (R.ui.baseIllisible && !R.ui.baseIllisibleAccepte) { R.toast('Téléchargez d’abord vos données, ou choisissez « Continuer avec une base neuve »', 'crit'); return; } const saisi = String(fd.get('code') || '').trim(), code = saisi.toUpperCase(); const u = S.users.find(x => x.actif && String(x.code).toUpperCase() === code); if (u) { u.derniere = R.today(); if (S.codeNeuf && String(u.code) === S.codeNeuf) delete S.codeNeuf; R.finirConnexion(u.id); return; } /* aucun code d'équipe : code de secours ? (vérification asynchrone ; même message de refus, pour ne rien révéler) */ R.verifierSecours(saisi).then(ok => { if (!ok) { R.toast('Code inconnu ou désactivé', 'crit'); return; } if (S.user) return; /* une autre connexion a abouti entre-temps */ S.user = SECOURS_ID; R.journal('Connexion par le code de secours (accès complet)', true); R.finirConnexion(SECOURS_ID); }); },
     loginFill(el) { const i = document.getElementById('login-code'); i.value = el.dataset.code; i.form.requestSubmit(); },
     logout() { R.session(null); S.route = { page: 'dashboard', params: {} }; R.ui.w = null; R.ui.cfgEdit = null; R.ui.synthOpen = {}; R.ui.filtres = {}; R.saveUi(); R.save(); R.render(); },
     closeModal() { R.closeModal(); },
