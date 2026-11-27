@@ -336,9 +336,12 @@ H.executer(async () => {
   const refusPerdu = await H.connexion(page, 'MED001');
   t('code de secours : un code d’équipe perdu reste refusé', refusPerdu === false);
   t('code de secours : un mauvais code ne correspond pas à l’empreinte', (await page.evaluate(() => window.RYZE.verifierSecours('pas-le-bon'))) === false);
+  t('code de secours : SHA-256 en JavaScript pur correct (repli si crypto.subtle manque)', (await page.evaluate(() => window.RYZE.sha256Hex('abc'))) === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
   const codeSecours = process.env.HDJ_CODE_SECOURS || '';
   if (codeSecours) {
     t('code de secours : connexion réussie alors que tous les codes d’équipe sont perdus', (await H.connexion(page, codeSecours)) === true);
+    const casse = await page.evaluate(async c => { const R = window.RYZE; return { min: await R.verifierSecours(c.toLowerCase()), maj: await R.verifierSecours(c.toUpperCase()), esp: await R.verifierSecours('  ' + c + ' ') }; }, codeSecours);
+    t('code de secours : insensible à la casse et aux espaces de bordure', casse.min === true && casse.maj === true && casse.esp === true);
   } else {
     await page.evaluate(() => { window.RYZE.journal('Connexion par le code de secours (accès complet)', true); window.RYZE.finirConnexion('__secours__'); });
     await page.waitForSelector('.shell', { timeout: 10000 });

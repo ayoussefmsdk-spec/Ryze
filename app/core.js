@@ -253,9 +253,26 @@
   R.user = () => S.user === SECOURS_ID ? SECOURS_USER : S.users.find(u => u.id === S.user);
   R.userById = id => id === SECOURS_ID ? SECOURS_USER : S.users.find(u => u.id === id);
   R.estSecours = () => S.user === SECOURS_ID;
-  R.hashHex = async s => { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join(''); };
-  /* vrai si le code saisi (sensible à la casse, espaces en bordure retirés) est le code de secours ; faux en cas d'indisponibilité du hachage */
-  R.verifierSecours = async code => { try { return !!code && (await R.hashHex(SALT_SECOURS + code)) === SECOURS_HASH; } catch (e) { return false; } };
+  /* SHA-256 en JavaScript pur (replié sur crypto.subtle quand il existe) : le code de secours fonctionne partout, y compris dans le cadre isolé du lien Claude où crypto.subtle peut manquer */
+  R.sha256Hex = str => {
+    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+    const bytes=[]; for (let i=0;i<str.length;i++){ let c=str.charCodeAt(i); if(c<0x80)bytes.push(c); else if(c<0x800)bytes.push(0xc0|(c>>6),0x80|(c&0x3f)); else if(c<0xd800||c>=0xe000)bytes.push(0xe0|(c>>12),0x80|((c>>6)&0x3f),0x80|(c&0x3f)); else { i++; c=0x10000+(((c&0x3ff)<<10)|(str.charCodeAt(i)&0x3ff)); bytes.push(0xf0|(c>>18),0x80|((c>>12)&0x3f),0x80|((c>>6)&0x3f),0x80|(c&0x3f)); } }
+    const l=bytes.length; bytes.push(0x80); while(bytes.length%64!==56)bytes.push(0);
+    const bl=l*8; for(let i=7;i>=0;i--)bytes.push((i<4?Math.floor(bl/Math.pow(2,i*8)):0)&0xff);
+    const w=new Array(64);
+    for(let j=0;j<bytes.length;j+=64){
+      for(let i=0;i<16;i++)w[i]=(bytes[j+i*4]<<24)|(bytes[j+i*4+1]<<16)|(bytes[j+i*4+2]<<8)|bytes[j+i*4+3];
+      for(let i=16;i<64;i++){const s0=((w[i-15]>>>7)|(w[i-15]<<25))^((w[i-15]>>>18)|(w[i-15]<<14))^(w[i-15]>>>3);const s1=((w[i-2]>>>17)|(w[i-2]<<15))^((w[i-2]>>>19)|(w[i-2]<<13))^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)|0;}
+      let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,hh=h7;
+      for(let i=0;i<64;i++){const S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7));const ch=(e&f)^(~e&g);const t1=(hh+S1+ch+K[i]+w[i])|0;const S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10));const maj=(a&b)^(a&c)^(b&c);const t2=(S0+maj)|0;hh=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;}
+      h0=(h0+a)|0;h1=(h1+b)|0;h2=(h2+c)|0;h3=(h3+d)|0;h4=(h4+e)|0;h5=(h5+f)|0;h6=(h6+g)|0;h7=(h7+hh)|0;
+    }
+    return [h0,h1,h2,h3,h4,h5,h6,h7].map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
+  };
+  R.hashHex = async s => { try { if (typeof crypto !== 'undefined' && crypto && crypto.subtle && crypto.subtle.digest) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join(''); } } catch (e) { /* repli ci-dessous */ } return R.sha256Hex(s); };
+  /* vrai si le code saisi est le code de secours ; insensible à la casse et aux espaces de bordure ; jamais d'exception */
+  R.verifierSecours = async code => { try { const c = String(code || '').trim().toUpperCase(); return !!c && (await R.hashHex(SALT_SECOURS + c)) === SECOURS_HASH; } catch (e) { return false; } };
   /* suite commune de toute connexion réussie (code d'équipe ou code de secours) */
   R.finirConnexion = id => { R.session(id); S.route = { page: 'dashboard', params: {} }; R.ui.w = null; R.ui.cfgEdit = null; R.ui.synthOpen = {}; R.ui.filtres = {}; R.saveUi(); R.save(); R.render(); /* sauvegarde sur disque : autorisation redemandée à TOUTE connexion (IDE comprise), puis écriture immédiate */ if (R.fs.handle || !R.fs.pret) R.fs.reprendre(true).then(ok => { if (!ok) { if (R.fs.handle) R.render(); return; } /* dossier encore en cours de lecture (IndexedDB) : repris aussi */ R.fs.ecrire().then(e => { R.toast(e ? `Sauvegarde automatique active dans « ${R.fs.etat.nom} »` : R.ui.baseIllisible ? 'Sauvegarde sur disque suspendue jusqu’au prochain lancement : la dernière bonne copie du disque est conservée' : R.fs.etat.plusRecent ? 'Sauvegarde sur disque suspendue : ryze-base.json est plus récent que la base de ce navigateur' : 'Sauvegarde sur disque impossible : ' + R.fs.etat.erreur, e ? 'good' : R.ui.baseIllisible ? 'warn' : 'crit'); R.render(); }); }); };
   R.userName = id => { const u = R.userById(id) || (id && (S.usersSupprimes || []).find(x => x.id === id)); /* code supprimé : le nom reste affiché sur ses séances, notes et entrées du journal */ return u ? `${u.titre ? u.titre + ' ' : ''}${u.prenom ? u.prenom[0] + '. ' : ''}${u.nom || '—'}` : '—'; };
