@@ -8,7 +8,7 @@
   /* code de secours : accès complet sur n'importe quelle base quand tous les codes sont perdus ; connu du médecin responsable, affiché nulle part.
      Seule l'empreinte SHA-256 salée est dans le code (le code lui-même n'y figure pas) ; l'utilisateur virtuel n'est JAMAIS écrit dans la base ;
      chaque connexion par ce code est inscrite au journal (entrée gardée). */
-  const SECOURS_ID = '__secours__', SALT_SECOURS = 'HDJ-code-de-secours-v1:', SECOURS_HASH = 'e6003d58a94d66bf952555a74698650d7ffdc72b5213f219e77a31b6eec7bbcc';
+  const SECOURS_ID = '__secours__', SALT_SECOURS = 'HDJ-code-de-secours-v1:', SECOURS_HASH = '9a03ee6e81a133afd826f2fd79995fd62e0a433756beabb21c42db4a79c4e7fc';
   const SECOURS_USER = Object.freeze({ id: SECOURS_ID, nom: 'Accès de secours', prenom: '', titre: '', fonction: 'Code de secours', role: 'complet', actif: true, secours: true });
   const S = {};
   R.S = S; R.ui = { filtres: {}, cal: {}, plies: {} };
