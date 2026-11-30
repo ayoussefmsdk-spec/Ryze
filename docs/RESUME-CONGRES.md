@@ -22,8 +22,6 @@
 **Apports attendus et perspectives.** Installé dans l'unité, l'outil vise à sécuriser l'administration des biothérapies, à améliorer l'observance des séances et des contrôles, à fluidifier l'organisation de l'hôpital de jour et à produire des données exploitables pour l'évaluation des traitements. Une étude prospective mesurera son impact sur l'observance, la réalisation des contrôles et les erreurs de dose. Son extension à plusieurs postes et à d'autres unités est envisagée.
 <!-- A-fin -->
 
-**Mots-clés :** MICI pédiatriques ; biothérapies ; hôpital de jour ; informatisation ; sécurité médicamenteuse ; observance.
-
 ---
 
 ## Version B — plan scientifique classique
@@ -40,4 +38,3 @@
 **Conclusion.** Un système informatisé conçu par les soignants peut structurer, à moindre coût, la prise en charge des enfants sous biothérapie. Il vise à sécuriser l'administration, à améliorer l'observance et à fluidifier l'organisation de l'hôpital de jour. Son impact sur l'observance, la réalisation des contrôles et les erreurs de dose fera l'objet d'une évaluation prospective.
 <!-- B-fin -->
 
-**Mots-clés :** MICI pédiatriques ; biothérapies ; hôpital de jour ; informatisation ; sécurité médicamenteuse ; observance.
