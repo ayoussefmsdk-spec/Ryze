@@ -18,7 +18,9 @@
  */
 export function computeClipPayoutCents({ views, cpmCents, minViewFloor = 0, maxPerClipCents = null, maxPaidViews = null }) {
   const v = toNonNegInt(views);
-  const cpm = toNonNegInt(cpmCents);
+  // cpmCents may be fractional (a ×1.5 bounty on a 35¢ CPM = 52.5¢): the ONLY
+  // rounding happens below, once per clip — never at the rate.
+  const cpm = Math.max(0, Number(cpmCents) || 0);
   if (minViewFloor && v < minViewFloor) return 0;
   const cap = maxPaidViews != null ? toNonNegInt(maxPaidViews) : 0;
   const paidViews = cap > 0 && v > cap ? cap : v;
@@ -31,7 +33,7 @@ export function computeClipPayoutCents({ views, cpmCents, minViewFloor = 0, maxP
 /**
  * effectiveCpmCents({ baseCpmCents, bounty }) — the CPM a clip actually pays.
  * bounty: null | { mode: 'multiplier', multiplier } | { mode: 'fixed', cpmCents }
- *   multiplier → base × multiplier (e.g. 2 = "double CPM"); rounded to a cent
+ *   multiplier → base × multiplier (e.g. 2 = "double CPM"); NOT rounded here
  *   fixed      → that CPM regardless of platform/base
  */
 export function effectiveCpmCents({ baseCpmCents, bounty = null }) {
@@ -40,7 +42,7 @@ export function effectiveCpmCents({ baseCpmCents, bounty = null }) {
   if (bounty.mode === 'fixed') return toNonNegInt(bounty.cpmCents ?? bounty.cpm_cents);
   const m = Number(bounty.multiplier);
   if (!Number.isFinite(m) || m <= 0) return base;
-  return Math.round(base * m);
+  return base * m; // may be fractional — computeClipPayoutCents rounds once per clip
 }
 
 /** Human rule for a bounty: "×2" or "$1.50 CPM". */

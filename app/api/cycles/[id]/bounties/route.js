@@ -6,13 +6,25 @@ import { bountyRuleLabel } from '../../../../../core/payout.mjs';
 export const dynamic = 'force-dynamic';
 
 const clean = (b) => {
-  const name = String(b.name || '').trim().slice(0, 40);
+  const name = String(b.name || '').trim();
   const mode = b.mode === 'fixed' ? 'fixed' : 'multiplier';
-  const multiplier = Math.round(Math.min(10, Math.max(1.01, Number(b.multiplier) || 2)) * 100) / 100;
+  const mRaw = Number(b.multiplier);
+  const multiplier = Math.round(mRaw * 100) / 100;
   const cpmCents = Math.max(0, Math.round((Number(b.cpmDollars) || 0) * 100));
   if (!name) return { error: 'Give the bounty a name (e.g. "great clips").' };
+  if (name.length > 40) return { error: 'Keep the name under 40 characters.' };
+  if (mode === 'multiplier' && !(Number.isFinite(mRaw) && mRaw >= 1.01 && mRaw <= 10)) {
+    return { error: 'The multiplier must be between 1.01 and 10 (2 = double the CPM).' };
+  }
   if (mode === 'fixed' && cpmCents <= 0) return { error: 'A fixed-rate bounty needs a CPM above $0.' };
-  return { name, mode, multiplier, cpmCents };
+  return { name, mode, multiplier: mode === 'multiplier' ? multiplier : 2, cpmCents };
+};
+/** Bounties only make sense on CPM cycles (pot/placement have no CPM). */
+const cpmCycle = async (cycleId) => {
+  const { rows } = await query(`select payout_model from cycles where id = $1`, [cycleId]);
+  if (!rows[0]) return { error: 'Cycle not found', status: 404 };
+  if (rows[0].payout_model !== 'cpm') return { error: 'Bounties work on CPM (pay per 1,000 views) cycles only.', status: 400 };
+  return {};
 };
 const log = (cycleId, field, oldV, newV, note) => query(
   `insert into cycle_changes (cycle_id, field, old_value, new_value, note) values ($1, $2, $3, $4, $5)`,
@@ -36,6 +48,8 @@ export async function POST(req, { params }) {
   if (!hasSession()) return NextResponse.json({ ok: false }, { status: 401 });
   const v = clean(await req.json().catch(() => ({})));
   if (v.error) return NextResponse.json({ ok: false, error: v.error }, { status: 400 });
+  const ok = await cpmCycle(params.id);
+  if (ok.error) return NextResponse.json({ ok: false, error: ok.error }, { status: ok.status });
   const { rows } = await query(
     `insert into bounties (cycle_id, name, mode, multiplier, cpm_cents) values ($1, $2, $3, $4, $5) returning *`,
     [params.id, v.name, v.mode, v.multiplier, v.cpmCents],

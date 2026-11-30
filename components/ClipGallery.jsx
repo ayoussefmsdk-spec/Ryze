@@ -310,6 +310,9 @@ export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, ca
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkMsg, setBulkMsg] = useState('');
   const toggleSel = (id) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // If the last bounty is removed while selecting, leave select mode — otherwise
+  // cards would keep toggling instead of opening, with no way out but a reload.
+  useEffect(() => { if (!canSelect && selectMode) { setSelectMode(false); setSelected(new Set()); } }, [canSelect]); // eslint-disable-line react-hooks/exhaustive-deps
   async function bulkAssign(bountyId) {
     if (!selected.size) return;
     setBulkBusy(true); setBulkMsg('');
@@ -362,6 +365,8 @@ export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, ca
   }, [clips, platform, status, flaggedOnly, q, from, to, sort]);
 
   const platforms = [...new Set(clips.map((c) => c.platform))];
+  const shownIds = useMemo(() => new Set(filtered.map((c) => c.id)), [filtered]);
+  const hiddenSelected = [...selected].filter((id) => !shownIds.has(id)).length;
   const open = openId ? clips.find((c) => c.id === openId) : null;
 
   return (
@@ -405,9 +410,14 @@ export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, ca
       {selectMode && (
         <div className="card" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 14px', borderColor: 'var(--honey)' }}>
           <strong style={{ fontSize: 13.5 }}>{selected.size} selected</strong>
-          <button className="btn secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setSelected(new Set(filtered.map((c) => c.id)))}>
+          <button className="btn secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setSelected((prev) => new Set([...prev, ...filtered.map((c) => c.id)]))}>
             select all {filtered.length} shown
           </button>
+          {hiddenSelected > 0 && (
+            <span style={{ fontSize: 12, color: 'var(--warn, #f6a64b)' }} title="Selected earlier, now hidden by the filters — still included when you apply">
+              ({hiddenSelected} hidden by filters)
+            </span>
+          )}
           <button className="btn secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setSelected(new Set())}>clear</button>
           <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="muted" style={{ fontSize: 12.5 }}>🏆 Add to bounty:</span>

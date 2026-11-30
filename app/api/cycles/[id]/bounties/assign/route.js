@@ -10,9 +10,11 @@ export const dynamic = 'force-dynamic';
 export async function POST(req, { params }) {
   if (!hasSession()) return NextResponse.json({ ok: false }, { status: 401 });
   const b = await req.json().catch(() => ({}));
-  const ids = (Array.isArray(b.clipIds) ? b.clipIds : []).map(String).slice(0, 5000);
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const ids = (Array.isArray(b.clipIds) ? b.clipIds : []).map(String).filter((x) => UUID.test(x)).slice(0, 5000);
   if (!ids.length) return NextResponse.json({ ok: false, error: 'No clips selected' }, { status: 400 });
   const bountyId = b.bountyId ? String(b.bountyId) : null;
+  if (bountyId && !UUID.test(bountyId)) return NextResponse.json({ ok: false, error: 'Bounty not found in this cycle' }, { status: 404 });
   let bounty = null;
   if (bountyId) {
     const { rows } = await query(`select id, name from bounties where id = $1 and cycle_id = $2`, [bountyId, params.id]);

@@ -41,7 +41,7 @@ export default function BountyEditor({ cycleId, bounties = [] }) {
   }
 
   async function remove(b) {
-    if (!window.confirm(`Remove bounty “${b.name}”? Its ${b.clips ?? ''} clips go back to the normal rate (views untouched).`)) return;
+    if (!window.confirm(`Remove bounty “${b.name}”? Its live clips go back to the normal rate (views untouched).`)) return;
     await call('DELETE', { id: b.id });
   }
 
@@ -56,7 +56,7 @@ export default function BountyEditor({ cycleId, bounties = [] }) {
             <div key={b.id} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, padding: '6px 10px', borderRadius: 9, background: 'var(--surface-2)' }}>
               <span style={{ fontWeight: 650 }}>🏆 {b.name}</span>
               <span style={{ fontFamily: 'var(--mono)', color: 'var(--honey)' }}>{bountyRuleLabel(b)}</span>
-              {b.clips != null && <span className="muted">{b.clips} clip{b.clips === 1 ? '' : 's'}</span>}
+              {b.clips != null && <span className="muted">{b.clips} live clip{b.clips === 1 ? '' : 's'}</span>}
               <button className="btn secondary" disabled={busy} onClick={() => remove(b)}
                 style={{ marginLeft: 'auto', padding: '2px 9px', fontSize: 12, color: 'var(--crit)' }}>Remove</button>
             </div>
