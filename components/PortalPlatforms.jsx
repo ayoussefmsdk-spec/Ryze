@@ -123,6 +123,11 @@ export default function PortalPlatforms({ clips, byPlatform, showMoney = true })
                       color: st.color, background: 'rgba(10,8,6,0.85)', border: `1px solid ${st.color}`,
                       borderRadius: 999, padding: '1px 7px',
                     }}>{st.label}</span>
+                    {c.bounty_name && (
+                      <span style={{ position: 'absolute', bottom: 6, left: 6, fontSize: 10, fontWeight: 650, color: 'var(--honey)', background: 'rgba(10,8,6,0.85)', border: '1px solid var(--honey)', borderRadius: 999, padding: '1px 7px', maxWidth: 'calc(100% - 12px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        🏆 {c.bounty_name} {c.bounty_mode === 'fixed' ? `$${(Number(c.bounty_cpm_cents) / 100).toFixed(2)} CPM` : `×${Number(c.bounty_multiplier)}`}
+                      </span>
+                    )}
                   </div>
                   <div style={{ padding: '7px 9px', fontSize: 11.5 }} className="muted">
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>👁 {nfc(c.views)}</span>

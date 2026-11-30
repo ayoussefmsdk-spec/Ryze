@@ -32,12 +32,13 @@ export default async function ClipperInCyclePage({ params }) {
   if (!clipper) notFound();
 
   const { rows: clips } = await query(
-    `select id, platform, url, status, views, likes, comments, engagement, flags,
-            account_handle, thumbnail_url, caption, posted_at, created_at,
-            last_checked_at, manual_override
-       from clips
-      where cycle_id = $1 and clipper_id = $2
-      order by views desc, created_at desc`,
+    `select c.id, c.platform, c.url, c.status, c.views, c.likes, c.comments, c.engagement, c.flags,
+            c.account_handle, c.thumbnail_url, c.caption, c.posted_at, c.created_at,
+            c.last_checked_at, c.manual_override, c.bounty_id,
+            b.name as bounty_name, b.mode as bounty_mode, b.multiplier as bounty_multiplier, b.cpm_cents as bounty_cpm_cents
+       from clips c left join bounties b on b.id = c.bounty_id
+      where c.cycle_id = $1 and c.clipper_id = $2
+      order by c.views desc, c.created_at desc`,
     [params.id, params.clipperId],
   );
   const clipsForGallery = clips.map((c) => ({ ...c, clipper_name: clipper?.name }));

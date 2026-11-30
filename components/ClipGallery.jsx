@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { bountyRuleLabel } from '../core/payout.mjs';
 import ClipActions from './ClipActions.jsx';
 import FlagControls from './FlagControls.jsx';
 import { parseClip } from '../core/platform.mjs';
@@ -157,8 +159,26 @@ function ClipChart({ history }) {
 
 /* ---------------- the details modal (Overview | Analytics) ---------------- */
 
-function ClipModal({ clip, payoutCents, canModerate, onClose }) {
+/** 🏆 badge text for a clip row that carries its bounty (joined in SQL). */
+const bountyTag = (c) => (c.bounty_name
+  ? `🏆 ${c.bounty_name} ${bountyRuleLabel({ mode: c.bounty_mode, multiplier: c.bounty_multiplier, cpm_cents: c.bounty_cpm_cents })}`
+  : null);
+
+/** Assign/unassign clips to a bounty — one request, then refresh. */
+async function assignBounty(cycleId, clipIds, bountyId) {
+  const r = await fetch(`/api/cycles/${cycleId}/bounties/assign`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ clipIds, bountyId: bountyId || null }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Could not update the bounty');
+  return d;
+}
+
+function ClipModal({ clip, payoutCents, canModerate, onClose, bounties = [], cycleId = null }) {
+  const router = useRouter();
   const [tab, setTab] = useState('overview');
+  const [bountyBusy, setBountyBusy] = useState(false);
   const [history, setHistory] = useState(null);
   const p = PLAT[clip.platform] || PLAT.other;
   const st = STATUS_META[clip.status] || STATUS_META.pending;
@@ -235,8 +255,25 @@ function ClipModal({ clip, payoutCents, canModerate, onClose }) {
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
                 <span style={{ color: st.color, fontFamily: 'var(--mono)', fontSize: 12, border: `1px solid ${st.color}`, borderRadius: 999, padding: '2px 10px' }}>{st.label}</span>
                 {payoutCents != null && clip.status === 'approved' && <span style={{ color: 'var(--honey)', fontWeight: 700 }}>{money(payoutCents)}</span>}
+                {bountyTag(clip) && <span style={{ color: 'var(--gold, var(--honey))', fontSize: 12.5, fontWeight: 650 }}>{bountyTag(clip)}</span>}
                 <FlagControls clip={clip} />
               </div>
+              {canModerate && cycleId && bounties.length > 0 && (
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+                  <span className="muted">🏆 Bounty</span>
+                  <select className="field" style={{ padding: '5px 9px', fontSize: 13, maxWidth: 260 }} disabled={bountyBusy}
+                    value={clip.bounty_id || ''}
+                    onChange={async (e) => {
+                      setBountyBusy(true);
+                      try { await assignBounty(cycleId, [clip.id], e.target.value || null); router.refresh(); }
+                      catch (err) { window.alert(err.message); }
+                      setBountyBusy(false);
+                    }}>
+                    <option value="">none — normal rate</option>
+                    {bounties.map((b) => <option key={b.id} value={b.id}>{b.name} ({bountyRuleLabel(b)})</option>)}
+                  </select>
+                </label>
+              )}
               <div className="muted" style={{ fontSize: 12.5 }}>
                 Posted {postDay(clip)}{clip.last_checked_at ? ` · last check ${new Date(clip.last_checked_at).toLocaleString()}` : ' · not checked yet'}
               </div>
@@ -264,7 +301,27 @@ function ClipModal({ clip, payoutCents, canModerate, onClose }) {
 
 /* ---------------- the gallery: filter bar + card grid ---------------- */
 
-export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, canModerate = true }) {
+export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, canModerate = true, bounties = [], cycleId = null }) {
+  const router = useRouter();
+  // Multi-select → bulk bounty tagging (CPM cycles with at least one bounty).
+  const canSelect = canModerate && cycleId && bounties.length > 0 && !isPot;
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState('');
+  const toggleSel = (id) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  async function bulkAssign(bountyId) {
+    if (!selected.size) return;
+    setBulkBusy(true); setBulkMsg('');
+    try {
+      const d = await assignBounty(cycleId, [...selected], bountyId);
+      const b = bounties.find((x) => x.id === bountyId);
+      setBulkMsg(`✓ ${d.updated} clip${d.updated === 1 ? '' : 's'} ${b ? `added to “${b.name}”` : 'back to the normal rate'}.`);
+      setSelected(new Set());
+      router.refresh();
+    } catch (err) { setBulkMsg(`✗ ${err.message}`); }
+    setBulkBusy(false);
+  }
   const [platform, setPlatform] = useState('all');
   const [status, setStatus] = useState('all');
   const [flaggedOnly, setFlagged] = useState(false);
@@ -333,10 +390,39 @@ export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, ca
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, whiteSpace: 'nowrap' }}>
           <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlagged(e.target.checked)} /> ⚑ flagged
         </label>
+        {canSelect && (
+          <button className="btn secondary" style={{ padding: '6px 11px', fontSize: 12.5, borderColor: selectMode ? 'var(--honey)' : undefined, color: selectMode ? 'var(--honey)' : undefined }}
+            onClick={() => { setSelectMode(!selectMode); setSelected(new Set()); setBulkMsg(''); }}
+            title="Select several clips, then add them to a bounty in one go">
+            {selectMode ? '✓ Selecting…' : '☐ Select'}
+          </button>
+        )}
         <span className="muted" style={{ fontSize: 12.5, marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' }}>
           {filtered.length}/{clips.length} clips
         </span>
       </div>
+
+      {selectMode && (
+        <div className="card" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 14px', borderColor: 'var(--honey)' }}>
+          <strong style={{ fontSize: 13.5 }}>{selected.size} selected</strong>
+          <button className="btn secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setSelected(new Set(filtered.map((c) => c.id)))}>
+            select all {filtered.length} shown
+          </button>
+          <button className="btn secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={() => setSelected(new Set())}>clear</button>
+          <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="muted" style={{ fontSize: 12.5 }}>🏆 Add to bounty:</span>
+            {bounties.map((b) => (
+              <button key={b.id} className="btn" disabled={bulkBusy || !selected.size} onClick={() => bulkAssign(b.id)} style={{ padding: '5px 12px', fontSize: 12.5 }}>
+                {b.name} ({bountyRuleLabel(b)})
+              </button>
+            ))}
+            <button className="btn secondary" disabled={bulkBusy || !selected.size} onClick={() => bulkAssign(null)} style={{ padding: '5px 12px', fontSize: 12.5 }}>
+              Remove bounty
+            </button>
+          </span>
+          {bulkMsg && <div style={{ width: '100%', fontSize: 12.5, color: bulkMsg.startsWith('✓') ? 'var(--good)' : 'var(--crit)' }}>{bulkMsg}</div>}
+        </div>
+      )}
 
       {filtered.length === 0 && <div className="muted" style={{ fontSize: 14, padding: '10px 0' }}>No clips match these filters.</div>}
       {filtered.length === 0 && <LocateAnswer q={q} />}
@@ -347,12 +433,22 @@ export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, ca
           const p = PLAT[c.platform] || PLAT.other;
           const st = STATUS_META[c.status] || STATUS_META.pending;
           return (
-            <button key={c.id} onClick={() => setOpenId(c.id)} style={{
+            <button key={c.id} onClick={() => (selectMode ? toggleSel(c.id) : setOpenId(c.id))} style={{
               background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left',
               color: 'inherit', font: 'inherit',
             }}>
-              <div className="card clipcard" style={{ padding: 0, overflow: 'hidden', opacity: c.status === 'rejected' ? 0.5 : 1 }}>
+              <div className="card clipcard" style={{ padding: 0, overflow: 'hidden', opacity: c.status === 'rejected' ? 0.5 : 1, outline: selectMode && selected.has(c.id) ? '2px solid var(--honey)' : 'none' }}>
                 <div style={{ position: 'relative' }}>
+                  {selectMode && (
+                    <span style={{ position: 'absolute', bottom: 8, right: 8, width: 22, height: 22, borderRadius: 6, display: 'grid', placeItems: 'center', fontSize: 14, background: selected.has(c.id) ? 'var(--honey)' : 'rgba(10,8,6,0.82)', color: selected.has(c.id) ? '#1a1206' : 'var(--text)', border: '1px solid var(--honey)' }}>
+                      {selected.has(c.id) ? '✓' : ''}
+                    </span>
+                  )}
+                  {bountyTag(c) && (
+                    <span style={{ position: 'absolute', bottom: 8, left: 8, fontSize: 10.5, fontWeight: 650, background: 'rgba(10,8,6,0.85)', border: '1px solid var(--honey)', color: 'var(--honey)', borderRadius: 999, padding: '2px 8px', maxWidth: 'calc(100% - 40px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {bountyTag(c)}
+                    </span>
+                  )}
                   {c.thumbnail_url
                     ? <img loading="lazy" src={c.thumbnail_url} alt="" style={{ width: '100%', aspectRatio: '3/4', objectFit: 'cover', display: 'block' }} />
                     : <div style={{ width: '100%', aspectRatio: '3/4', background: 'var(--surface-2)', display: 'grid', placeItems: 'center', fontSize: 34, color: p.color }}>{p.glyph}</div>}
@@ -396,6 +492,8 @@ export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, ca
           clip={open}
           payoutCents={clipPayouts[open.id]}
           canModerate={canModerate}
+          bounties={isPot ? [] : bounties}
+          cycleId={cycleId}
           onClose={() => setOpenId(null)}
         />
       )}

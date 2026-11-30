@@ -63,8 +63,10 @@ export default async function CyclePage({ params }) {
       [params.id],
     ),
     query(
-      `select c.*, cl.name as clipper_name
+      `select c.*, cl.name as clipper_name,
+              b.name as bounty_name, b.mode as bounty_mode, b.multiplier as bounty_multiplier, b.cpm_cents as bounty_cpm_cents
          from clips c join clippers cl on cl.id = c.clipper_id
+         left join bounties b on b.id = c.bounty_id
         where c.cycle_id = $1
         order by cl.name, c.platform, c.created_at desc`,
       [params.id],
@@ -196,7 +198,7 @@ export default async function CyclePage({ params }) {
           <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
             <CycleActions cycleId={cycleRow.id} status={cycleRow.status} hasPaidPlatforms={hasPaid} hasFacebook={hasFb} endsOn={String(cycleRow.ends_on)} failedCount={failedCount} />
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              <CycleSettings cycle={cycleRow} cpm={cpmMap} />
+              <CycleSettings cycle={cycleRow} cpm={cpmMap} bounties={payouts.perBounty || []} />
               <ViewerCodePanel cycleId={cycleRow.id} />
             </div>
           </div>
@@ -302,6 +304,11 @@ export default async function CyclePage({ params }) {
         <div className="card grid" style={{ gap: 6 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
             <h2 style={{ margin: 0 }}>Leaderboard</h2>
+            {(payouts.perBounty || []).filter((b) => b.clips > 0).map((b) => (
+              <span key={b.id} title={`${b.clips} clips · ${nfmt(b.views)} views`} style={{ fontSize: 12, color: 'var(--honey)', border: '1px solid var(--honey)', borderRadius: 999, padding: '2px 10px', whiteSpace: 'nowrap' }}>
+                🏆 {b.name} {b.mode === 'fixed' ? `${formatCents(b.cpmCents)} CPM` : `×${b.multiplier}`} · {b.clips} clip{b.clips === 1 ? '' : 's'} · {formatCents(b.payoutCents)}
+              </span>
+            ))}
             {payouts.perClipper.length > 0 && (
               <span className="muted" style={{ marginLeft: 'auto', fontSize: 12.5, fontFamily: 'var(--mono)' }}>
                 share of {nfmt(payouts.totalViews)} views
@@ -339,6 +346,7 @@ export default async function CyclePage({ params }) {
                     <span style={{ marginLeft: 'auto', fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
                       {nfmt(p.views)} <span className="muted" style={{ fontWeight: 400, fontSize: 12.5 }}>({Math.round(share * 100)}%)</span>
                     </span>
+                    {p.bountyCents > 0 && <span title="earned on bountied clips" style={{ fontSize: 11.5, color: 'var(--honey)', whiteSpace: 'nowrap' }}>🏆 {formatCents(p.bountyCents)}</span>}
                     <span style={{ fontWeight: 750, color: 'var(--gold)', fontVariantNumeric: 'tabular-nums', minWidth: 84, textAlign: 'right', fontSize: 15 }}>{formatCents(p.payoutCents)}</span>
                   </div>
                   <div style={{ height: 5, borderRadius: 999, background: 'var(--surface-2)', overflow: 'hidden', marginTop: 8, marginLeft: 42 }}>
@@ -419,7 +427,7 @@ export default async function CyclePage({ params }) {
           <h2 style={{ margin: '0 0 6px' }}>All clips</h2>
           {clips.length === 0
             ? <div className="muted" style={{ fontSize: 14 }}>No clips yet — add one above or send your clippers their submission links.</div>
-            : <ClipGallery clips={clips} clipPayouts={payouts.clipPayouts} isPot={isPot} />}
+            : <ClipGallery clips={clips} clipPayouts={payouts.clipPayouts} isPot={isPot} bounties={payouts.bounties || []} cycleId={cycleRow.id} />}
         </div>
 
         {/* Change log */}

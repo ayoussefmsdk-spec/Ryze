@@ -1,0 +1,71 @@
+import { NextResponse } from 'next/server';
+import { hasSession } from '../../../../../lib/auth.mjs';
+import { query } from '../../../../../lib/db.mjs';
+import { bountyRuleLabel } from '../../../../../core/payout.mjs';
+
+export const dynamic = 'force-dynamic';
+
+const clean = (b) => {
+  const name = String(b.name || '').trim().slice(0, 40);
+  const mode = b.mode === 'fixed' ? 'fixed' : 'multiplier';
+  const multiplier = Math.round(Math.min(10, Math.max(1.01, Number(b.multiplier) || 2)) * 100) / 100;
+  const cpmCents = Math.max(0, Math.round((Number(b.cpmDollars) || 0) * 100));
+  if (!name) return { error: 'Give the bounty a name (e.g. "great clips").' };
+  if (mode === 'fixed' && cpmCents <= 0) return { error: 'A fixed-rate bounty needs a CPM above $0.' };
+  return { name, mode, multiplier, cpmCents };
+};
+const log = (cycleId, field, oldV, newV, note) => query(
+  `insert into cycle_changes (cycle_id, field, old_value, new_value, note) values ($1, $2, $3, $4, $5)`,
+  [cycleId, field, oldV, newV, note],
+);
+
+/** GET — the cycle's bounties with how many clips each has. */
+export async function GET(_req, { params }) {
+  if (!hasSession()) return NextResponse.json({ ok: false }, { status: 401 });
+  const { rows } = await query(
+    `select b.id, b.name, b.mode, b.multiplier, b.cpm_cents, count(c.id)::int as clips
+       from bounties b left join clips c on c.bounty_id = b.id
+      where b.cycle_id = $1 group by b.id order by b.created_at`,
+    [params.id],
+  );
+  return NextResponse.json({ ok: true, bounties: rows.map((r) => ({ ...r, multiplier: Number(r.multiplier), cpmCents: Number(r.cpm_cents) })) });
+}
+
+/** POST { name, mode: 'multiplier'|'fixed', multiplier?, cpmDollars? } — create. */
+export async function POST(req, { params }) {
+  if (!hasSession()) return NextResponse.json({ ok: false }, { status: 401 });
+  const v = clean(await req.json().catch(() => ({})));
+  if (v.error) return NextResponse.json({ ok: false, error: v.error }, { status: 400 });
+  const { rows } = await query(
+    `insert into bounties (cycle_id, name, mode, multiplier, cpm_cents) values ($1, $2, $3, $4, $5) returning *`,
+    [params.id, v.name, v.mode, v.multiplier, v.cpmCents],
+  );
+  await log(params.id, 'bounty', '', `${v.name} ${bountyRuleLabel(v)}`, 'Bounty created');
+  return NextResponse.json({ ok: true, bounty: rows[0] });
+}
+
+/** PATCH { id, name, mode, multiplier?, cpmDollars? } — edit the rule. */
+export async function PATCH(req, { params }) {
+  if (!hasSession()) return NextResponse.json({ ok: false }, { status: 401 });
+  const b = await req.json().catch(() => ({}));
+  const v = clean(b);
+  if (v.error) return NextResponse.json({ ok: false, error: v.error }, { status: 400 });
+  const { rows: before } = await query(`select * from bounties where id = $1 and cycle_id = $2`, [b.id, params.id]);
+  if (!before[0]) return NextResponse.json({ ok: false, error: 'Bounty not found' }, { status: 404 });
+  await query(
+    `update bounties set name = $1, mode = $2, multiplier = $3, cpm_cents = $4 where id = $5 and cycle_id = $6`,
+    [v.name, v.mode, v.multiplier, v.cpmCents, b.id, params.id],
+  );
+  await log(params.id, 'bounty', `${before[0].name} ${bountyRuleLabel(before[0])}`, `${v.name} ${bountyRuleLabel(v)}`, 'Bounty changed — payouts recalculated');
+  return NextResponse.json({ ok: true });
+}
+
+/** DELETE { id } — remove the bounty; its clips simply go back to the normal rate. */
+export async function DELETE(req, { params }) {
+  if (!hasSession()) return NextResponse.json({ ok: false }, { status: 401 });
+  const b = await req.json().catch(() => ({}));
+  const { rows } = await query(`delete from bounties where id = $1 and cycle_id = $2 returning name, mode, multiplier, cpm_cents`, [b.id, params.id]);
+  if (!rows[0]) return NextResponse.json({ ok: false, error: 'Bounty not found' }, { status: 404 });
+  await log(params.id, 'bounty', `${rows[0].name} ${bountyRuleLabel(rows[0])}`, '', 'Bounty removed — its clips pay the normal rate again');
+  return NextResponse.json({ ok: true });
+}

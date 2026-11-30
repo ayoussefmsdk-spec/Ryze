@@ -29,6 +29,29 @@ export function computeClipPayoutCents({ views, cpmCents, minViewFloor = 0, maxP
 }
 
 /**
+ * effectiveCpmCents({ baseCpmCents, bounty }) — the CPM a clip actually pays.
+ * bounty: null | { mode: 'multiplier', multiplier } | { mode: 'fixed', cpmCents }
+ *   multiplier → base × multiplier (e.g. 2 = "double CPM"); rounded to a cent
+ *   fixed      → that CPM regardless of platform/base
+ */
+export function effectiveCpmCents({ baseCpmCents, bounty = null }) {
+  const base = toNonNegInt(baseCpmCents);
+  if (!bounty) return base;
+  if (bounty.mode === 'fixed') return toNonNegInt(bounty.cpmCents ?? bounty.cpm_cents);
+  const m = Number(bounty.multiplier);
+  if (!Number.isFinite(m) || m <= 0) return base;
+  return Math.round(base * m);
+}
+
+/** Human rule for a bounty: "×2" or "$1.50 CPM". */
+export function bountyRuleLabel(bounty) {
+  if (!bounty) return '';
+  if (bounty.mode === 'fixed') return `${formatCents(toNonNegInt(bounty.cpmCents ?? bounty.cpm_cents))} CPM`;
+  const m = Number(bounty.multiplier) || 1;
+  return `×${Number.isInteger(m) ? m : m.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}`;
+}
+
+/**
  * computeClipperCycleTotalCents(clipPayoutCents[], maxPerClipperCents)
  * Sum of already-rounded per-clip payouts, capped per clipper if set.
  */

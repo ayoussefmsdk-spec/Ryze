@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import ScheduleEditor from './ScheduleEditor.jsx';
+import BountyEditor from './BountyEditor.jsx';
 
 const PLATFORMS = ['youtube', 'tiktok', 'instagram', 'facebook', 'twitter', 'other'];
 
 /** Mid-cycle settings editor — every change recalculates live + is change-logged. */
-export default function CycleSettings({ cycle, cpm }) {
+export default function CycleSettings({ cycle, cpm, bounties = [] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -130,6 +131,12 @@ export default function CycleSettings({ cycle, cpm }) {
               </label>
             ))}
           </div>
+        </div>
+      )}
+
+      {cycle.payout_model === 'cpm' && (
+        <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+          <BountyEditor cycleId={cycle.id} bounties={bounties} />
         </div>
       )}
 

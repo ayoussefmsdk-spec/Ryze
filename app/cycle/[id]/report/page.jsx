@@ -76,6 +76,26 @@ export default async function ReportPage({ params }) {
         </tbody>
       </table>
 
+      {(p.perBounty || []).some((b) => b.clips > 0) && (
+        <>
+          <h2 style={{ fontSize: 17 }}>Bounties</h2>
+          <table className="rpt-table" style={{ marginBottom: 26 }}>
+            <thead><tr><th>Bounty</th><th>Rule</th><th className="rpt-num">Clips</th><th className="rpt-num">Views</th><th className="rpt-num">Payout</th></tr></thead>
+            <tbody>
+              {p.perBounty.filter((b) => b.clips > 0).map((b) => (
+                <tr key={b.id}>
+                  <td>🏆 {b.name}</td>
+                  <td>{b.mode === 'fixed' ? `fixed ${formatCents(b.cpmCents)} CPM` : `×${b.multiplier} the platform CPM`}</td>
+                  <td className="rpt-num">{b.clips}</td>
+                  <td className="rpt-num">{nfmt(b.views)}</td>
+                  <td className="rpt-num">{formatCents(b.payoutCents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+
       <h2 style={{ fontSize: 17 }}>By clipper</h2>
       <table className="rpt-table">
         <thead><tr><th>#</th><th>Clipper</th><th className="rpt-num">Clips</th><th className="rpt-num">Views</th><th className="rpt-num">Payout</th><th>Status</th></tr></thead>

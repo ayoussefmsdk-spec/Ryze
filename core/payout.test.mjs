@@ -100,3 +100,15 @@ test('maxPaidViews: pays only capped views, full views still reported', () => {
     10000,
   );
 });
+
+test('bounty: multiplier and fixed CPM, labels', async () => {
+  const { effectiveCpmCents, bountyRuleLabel } = await import('./payout.mjs');
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70 }), 70);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: { mode: 'multiplier', multiplier: 2 } }), 140);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: { mode: 'multiplier', multiplier: 1.5 } }), 105);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: { mode: 'fixed', cpmCents: 150 } }), 150);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: { mode: 'multiplier', multiplier: 0 } }), 70); // nonsense → base
+  assert.equal(bountyRuleLabel({ mode: 'multiplier', multiplier: 2 }), '×2');
+  assert.equal(bountyRuleLabel({ mode: 'multiplier', multiplier: 1.5 }), '×1.5');
+  assert.equal(bountyRuleLabel({ mode: 'fixed', cpm_cents: 150 }), '$1.50 CPM');
+});

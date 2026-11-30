@@ -372,3 +372,18 @@ update clips c set
 -- heartbeat, so a long but healthy run is never reported as lost).
 alter table check_runs add column if not exists progress text;
 alter table check_runs add column if not exists heartbeat_at timestamptz;
+
+-- Bounties: a named rate boost inside a cycle ("great clips ×2", or a fixed
+-- CPM). Tagged clips pay at the bounty rate; their views count everywhere as
+-- usual. Additive only: nothing existing changes.
+create table if not exists bounties (
+  id          uuid primary key default gen_random_uuid(),
+  cycle_id    uuid not null references cycles(id) on delete cascade,
+  name        text not null,
+  mode        text not null default 'multiplier',   -- multiplier | fixed
+  multiplier  numeric(6,2) not null default 2,
+  cpm_cents   int not null default 0,
+  created_at  timestamptz not null default now()
+);
+alter table clips add column if not exists bounty_id uuid references bounties(id) on delete set null;
+create index if not exists clips_bounty_idx on clips (bounty_id);
