@@ -116,3 +116,17 @@ test('bounty: multiplier and fixed CPM, labels', async () => {
   assert.equal(bountyRuleLabel({ mode: 'multiplier', multiplier: 1.5 }), '×1.5');
   assert.equal(bountyRuleLabel({ mode: 'fixed', cpm_cents: 150 }), '$1.50 CPM');
 });
+
+test('bounty: per-platform overrides on top of the default', async () => {
+  const { effectiveCpmCents, bountyRuleLabel } = await import('./payout.mjs');
+  const mult = { mode: 'multiplier', multiplier: 2, platformValues: { youtube: 1.5 } };
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: mult, platform: 'tiktok' }), 140);  // default ×2
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: mult, platform: 'youtube' }), 105); // override ×1.5
+  const fixed = { mode: 'fixed', cpm_cents: 150, platform_values: { youtube: 120 } };
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: fixed, platform: 'tiktok' }), 150);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: fixed, platform: 'youtube' }), 120);
+  assert.equal(bountyRuleLabel(mult), '×2 · per platform');
+  assert.equal(bountyRuleLabel(mult, 'youtube'), '×1.5');
+  assert.equal(bountyRuleLabel(fixed, 'youtube'), '$1.20 CPM');
+  assert.equal(bountyRuleLabel({ mode: 'fixed', cpm_cents: 150 }), '$1.50 CPM');
+});

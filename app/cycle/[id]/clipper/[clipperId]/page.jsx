@@ -35,7 +35,7 @@ export default async function ClipperInCyclePage({ params }) {
     `select c.id, c.platform, c.url, c.status, c.views, c.likes, c.comments, c.engagement, c.flags,
             c.account_handle, c.thumbnail_url, c.caption, c.posted_at, c.created_at,
             c.last_checked_at, c.manual_override, c.bounty_id,
-            b.name as bounty_name, b.mode as bounty_mode, b.multiplier as bounty_multiplier, b.cpm_cents as bounty_cpm_cents
+            b.name as bounty_name, b.mode as bounty_mode, b.multiplier as bounty_multiplier, b.cpm_cents as bounty_cpm_cents, b.platform_values as bounty_platform_values
        from clips c left join bounties b on b.id = c.bounty_id
       where c.cycle_id = $1 and c.clipper_id = $2
       order by c.views desc, c.created_at desc`,

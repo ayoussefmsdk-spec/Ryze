@@ -64,7 +64,7 @@ export default async function CyclePage({ params }) {
     ),
     query(
       `select c.*, cl.name as clipper_name,
-              b.name as bounty_name, b.mode as bounty_mode, b.multiplier as bounty_multiplier, b.cpm_cents as bounty_cpm_cents
+              b.name as bounty_name, b.mode as bounty_mode, b.multiplier as bounty_multiplier, b.cpm_cents as bounty_cpm_cents, b.platform_values as bounty_platform_values
          from clips c join clippers cl on cl.id = c.clipper_id
          left join bounties b on b.id = c.bounty_id
         where c.cycle_id = $1

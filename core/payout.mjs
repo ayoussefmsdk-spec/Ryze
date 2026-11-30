@@ -36,21 +36,36 @@ export function computeClipPayoutCents({ views, cpmCents, minViewFloor = 0, maxP
  *   multiplier → base × multiplier (e.g. 2 = "double CPM"); NOT rounded here
  *   fixed      → that CPM regardless of platform/base
  */
-export function effectiveCpmCents({ baseCpmCents, bounty = null }) {
-  const base = toNonNegInt(baseCpmCents);
-  if (!bounty) return base;
-  if (bounty.mode === 'fixed') return toNonNegInt(bounty.cpmCents ?? bounty.cpm_cents);
-  const m = Number(bounty.multiplier);
-  if (!Number.isFinite(m) || m <= 0) return base;
-  return base * m; // may be fractional — computeClipPayoutCents rounds once per clip
+/** The bounty's value for a platform: its per-platform override when set,
+ *  else its default. (multiplier → a factor; fixed → cents) */
+export function bountyValueFor(bounty, platform = null) {
+  const pv = bounty?.platformValues ?? bounty?.platform_values ?? null;
+  const override = platform && pv && pv[platform] != null ? Number(pv[platform]) : null;
+  if (bounty?.mode === 'fixed') {
+    return override != null && override > 0 ? override : toNonNegInt(bounty.cpmCents ?? bounty.cpm_cents);
+  }
+  const m = override != null && override > 0 ? override : Number(bounty?.multiplier);
+  return Number.isFinite(m) && m > 0 ? m : 1;
 }
 
-/** Human rule for a bounty: "×2" or "$1.50 CPM". */
-export function bountyRuleLabel(bounty) {
+export function effectiveCpmCents({ baseCpmCents, bounty = null, platform = null }) {
+  const base = toNonNegInt(baseCpmCents);
+  if (!bounty) return base;
+  const v = bountyValueFor(bounty, platform);
+  if (bounty.mode === 'fixed') return v;
+  return base * v; // may be fractional — computeClipPayoutCents rounds once per clip
+}
+
+/** Human rule for a bounty: "×2" or "$1.50 CPM" — for a platform when given
+ *  (its own value), else the default plus "· per platform" if overrides exist. */
+export function bountyRuleLabel(bounty, platform = null) {
   if (!bounty) return '';
-  if (bounty.mode === 'fixed') return `${formatCents(toNonNegInt(bounty.cpmCents ?? bounty.cpm_cents))} CPM`;
-  const m = Number(bounty.multiplier) || 1;
-  return `×${Number.isInteger(m) ? m : m.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}`;
+  const fmtM = (m) => `×${Number.isInteger(m) ? m : m.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}`;
+  const v = bountyValueFor(bounty, platform);
+  const core = bounty.mode === 'fixed' ? `${formatCents(v)} CPM` : fmtM(v);
+  const pv = bounty.platformValues ?? bounty.platform_values ?? null;
+  const hasOverrides = pv && Object.keys(pv).length > 0;
+  return !platform && hasOverrides ? `${core} · per platform` : core;
 }
 
 /**

@@ -1,5 +1,7 @@
 'use client';
 
+import { bountyRuleLabel } from '../core/payout.mjs';
+
 import { useState } from 'react';
 
 const PLAT = {
@@ -125,7 +127,7 @@ export default function PortalPlatforms({ clips, byPlatform, showMoney = true })
                     }}>{st.label}</span>
                     {c.bounty_name && (
                       <span style={{ position: 'absolute', bottom: 6, left: 6, fontSize: 10, fontWeight: 650, color: 'var(--honey)', background: 'rgba(10,8,6,0.85)', border: '1px solid var(--honey)', borderRadius: 999, padding: '1px 7px', maxWidth: 'calc(100% - 12px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        🏆 {c.bounty_name} {c.bounty_mode === 'fixed' ? `$${(Number(c.bounty_cpm_cents) / 100).toFixed(2)} CPM` : `×${Number(c.bounty_multiplier)}`}
+                        🏆 {c.bounty_name} {bountyRuleLabel({ mode: c.bounty_mode, multiplier: c.bounty_multiplier, cpm_cents: c.bounty_cpm_cents, platform_values: c.bounty_platform_values }, c.platform)}
                       </span>
                     )}
                   </div>

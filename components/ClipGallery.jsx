@@ -161,7 +161,7 @@ function ClipChart({ history }) {
 
 /** 🏆 badge text for a clip row that carries its bounty (joined in SQL). */
 const bountyTag = (c) => (c.bounty_name
-  ? `🏆 ${c.bounty_name} ${bountyRuleLabel({ mode: c.bounty_mode, multiplier: c.bounty_multiplier, cpm_cents: c.bounty_cpm_cents })}`
+  ? `🏆 ${c.bounty_name} ${bountyRuleLabel({ mode: c.bounty_mode, multiplier: c.bounty_multiplier, cpm_cents: c.bounty_cpm_cents, platform_values: c.bounty_platform_values }, c.platform)}`
   : null);
 
 /** Assign/unassign clips to a bounty — one request, then refresh. */

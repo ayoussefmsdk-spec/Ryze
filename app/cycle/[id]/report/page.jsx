@@ -85,7 +85,12 @@ export default async function ReportPage({ params }) {
               {p.perBounty.filter((b) => b.clips > 0).map((b) => (
                 <tr key={b.id}>
                   <td>🏆 {b.name}</td>
-                  <td>{b.mode === 'fixed' ? `fixed ${formatCents(b.cpmCents)} CPM` : `×${b.multiplier} the platform CPM`}</td>
+                  <td>
+                    {b.mode === 'fixed' ? `fixed ${formatCents(b.cpmCents)} CPM` : `×${b.multiplier} the platform CPM`}
+                    {Object.keys(b.platformValues || {}).length > 0 && (
+                      <span style={{ color: '#666' }}> ({Object.entries(b.platformValues).map(([pl, v]) => `${pl}: ${b.mode === 'fixed' ? formatCents(v) : `×${v}`}`).join(', ')})</span>
+                    )}
+                  </td>
                   <td className="rpt-num">{b.clips}</td>
                   <td className="rpt-num">{nfmt(b.views)}</td>
                   <td className="rpt-num">{formatCents(b.payoutCents)}</td>
