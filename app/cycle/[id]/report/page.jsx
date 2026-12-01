@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { requireSession } from '../../../../lib/auth.mjs';
 import { query } from '../../../../lib/db.mjs';
 import { computeCyclePayouts } from '../../../../lib/payouts.mjs';
-import { formatCents } from '../../../../core/payout.mjs';
+import { formatCents, bountyRuleLabel } from '../../../../core/payout.mjs';
 import PrintButton from '../../../../components/PrintButton.jsx';
 
 export const dynamic = 'force-dynamic';
@@ -93,9 +93,9 @@ export default async function ReportPage({ params }) {
                     )}
                   </td>
                   <td>
-                    {b.mode == null ? 'platform CPM' : b.mode === 'fixed' ? `fixed ${formatCents(b.cpmCents)} CPM` : `×${b.multiplier} the platform CPM`}
+                    {b.mode == null ? 'platform CPM' : bountyRuleLabel(b)}
                     {Object.keys(b.platformValues || {}).length > 0 && (
-                      <span style={{ color: '#666' }}> ({Object.entries(b.platformValues).map(([pl, v]) => `${pl}: ${b.mode === 'fixed' ? formatCents(v) : `×${v}`}`).join(', ')})</span>
+                      <span style={{ color: '#666' }}> ({Object.keys(b.platformValues).map((pl) => `${pl}: ${bountyRuleLabel(b, pl)}`).join(', ')})</span>
                     )}
                   </td>
                   <td className="rpt-num">{b.clips}</td>

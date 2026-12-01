@@ -12,8 +12,8 @@ const PLAT_LABEL = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram
 function BountyForm({ initial = null, busy, onSave, onCancel }) {
   const [name, setName] = useState(initial?.name || '');
   const [mode, setMode] = useState(initial?.mode || 'multiplier');
-  const [multiplier, setMultiplier] = useState(initial ? String(initial.multiplier) : '2');
-  const [cpm, setCpm] = useState(initial?.mode === 'fixed' ? String((initial.cpmCents || 0) / 100) : '');
+  const [multiplier, setMultiplier] = useState(initial ? (Number(initial.multiplier) > 1 ? String(initial.multiplier) : '') : '2');
+  const [cpm, setCpm] = useState(initial?.mode === 'fixed' && initial.cpmCents > 0 ? String(initial.cpmCents / 100) : '');
   const [perPlatform, setPerPlatform] = useState(Object.keys(initial?.platformValues || {}).length > 0);
   const [pv, setPv] = useState(() => Object.fromEntries(PLATFORMS.map((p) => {
     const v = initial?.platformValues?.[p];
@@ -38,8 +38,8 @@ function BountyForm({ initial = null, busy, onSave, onCancel }) {
           <option value="fixed">fixed CPM ($)</option>
         </select>
         {isFixed
-          ? <input className="field" style={{ width: 90, padding: '7px 10px', fontSize: 13 }} inputMode="decimal" placeholder="$ / 1,000" title="default fixed CPM" value={cpm} onChange={(e) => setCpm(e.target.value)} />
-          : <input className="field" style={{ width: 80, padding: '7px 10px', fontSize: 13 }} inputMode="decimal" title="default multiplier, e.g. 2 = double" value={multiplier} onChange={(e) => setMultiplier(e.target.value)} />}
+          ? <input className="field" style={{ width: 110, padding: '7px 10px', fontSize: 13 }} inputMode="decimal" placeholder={perPlatform ? 'default (optional)' : '$ / 1,000'} title="default fixed CPM — optional when per-platform values are set" value={cpm} onChange={(e) => setCpm(e.target.value)} />
+          : <input className="field" style={{ width: 110, padding: '7px 10px', fontSize: 13 }} inputMode="decimal" placeholder={perPlatform ? 'default (optional)' : '×, e.g. 2'} title="default multiplier, e.g. 2 = double — optional when per-platform values are set" value={multiplier} onChange={(e) => setMultiplier(e.target.value)} />}
         <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, whiteSpace: 'nowrap' }}>
           <input type="checkbox" checked={perPlatform} onChange={(e) => setPerPlatform(e.target.checked)} /> different per platform
         </label>
@@ -47,7 +47,7 @@ function BountyForm({ initial = null, busy, onSave, onCancel }) {
       {perPlatform && (
         <div className="grid" style={{ gap: 5 }}>
           <span className="muted" style={{ fontSize: 12 }}>
-            {isFixed ? 'CPM per platform ($ / 1,000 views)' : 'Multiplier per platform'} — leave a box blank to use the default above.
+            {isFixed ? 'CPM per platform ($ / 1,000 views)' : 'Multiplier per platform'} — blank or 0 = the default above; with no default, that platform just pays its normal rate.
           </span>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6 }}>
             {PLATFORMS.map((p) => (
@@ -113,7 +113,7 @@ export default function BountyEditor({ cycleId, bounties = [] }) {
     const pv = b.platformValues || {};
     const keys = Object.keys(pv);
     if (!keys.length) return null;
-    return keys.map((p) => `${PLAT_LABEL[p] || p} ${bountyRuleLabel(b, p)}`).join(' · ');
+    return PLATFORMS.map((p) => `${PLAT_LABEL[p]} ${bountyRuleLabel(b, p)}`).join(' · ');
   };
 
   return (
@@ -135,7 +135,7 @@ export default function BountyEditor({ cycleId, bounties = [] }) {
                     <button className="btn secondary" disabled={busy} onClick={() => remove(b)} style={{ padding: '2px 9px', fontSize: 12, color: 'var(--crit)' }}>Remove</button>
                   </span>
                 </div>
-                {perPlatformText(b) && <div className="muted" style={{ fontSize: 11.5 }}>{perPlatformText(b)} — others use the default</div>}
+                {perPlatformText(b) && <div className="muted" style={{ fontSize: 11.5 }}>{perPlatformText(b)}</div>}
               </div>
             )
           ))}

@@ -130,3 +130,16 @@ test('bounty: per-platform overrides on top of the default', async () => {
   assert.equal(bountyRuleLabel(fixed, 'youtube'), '$1.20 CPM');
   assert.equal(bountyRuleLabel({ mode: 'fixed', cpm_cents: 150 }), '$1.50 CPM');
 });
+
+test('bounty: no default + per-platform values → unlisted platforms stay on the normal rate', async () => {
+  const { effectiveCpmCents, bountyRuleLabel } = await import('./payout.mjs');
+  const b = { mode: 'fixed', cpm_cents: 0, platform_values: { youtube: 200, tiktok: 200, twitter: 140 } };
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: b, platform: 'youtube' }), 200);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: b, platform: 'twitter' }), 140);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: b, platform: 'other' }), 70); // not boosted
+  assert.equal(bountyRuleLabel(b, 'other'), 'normal rate');
+  assert.equal(bountyRuleLabel(b), 'per platform');
+  const m = { mode: 'multiplier', multiplier: 1, platform_values: { tiktok: 2 } };
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: m, platform: 'tiktok' }), 140);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: m, platform: 'youtube' }), 70);
+});

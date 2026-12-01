@@ -8,34 +8,47 @@ export const dynamic = 'force-dynamic';
 const clean = (b) => {
   const name = String(b.name || '').trim();
   const mode = b.mode === 'fixed' ? 'fixed' : 'multiplier';
-  const mRaw = Number(b.multiplier);
-  const multiplier = Math.round(mRaw * 100) / 100;
-  const cpmCents = Math.max(0, Math.round((Number(b.cpmDollars) || 0) * 100));
   if (!name) return { error: 'Give the bounty a name (e.g. "great clips").' };
   if (name.length > 40) return { error: 'Keep the name under 40 characters.' };
-  if (mode === 'multiplier' && !(Number.isFinite(mRaw) && mRaw >= 1.01 && mRaw <= 10)) {
-    return { error: 'The multiplier must be between 1.01 and 10 (2 = double the CPM).' };
-  }
-  if (mode === 'fixed' && cpmCents <= 0) return { error: 'A fixed-rate bounty needs a CPM above $0.' };
-  // Per-platform overrides: blank = use the default. Values are multipliers
-  // (1.01–10) or dollars (>0, stored as cents) depending on the mode.
+
+  // Per-platform values first: blank or 0 = "no boost on that platform"
+  // (it stays on the normal rate, or the default below when there is one).
   const PLATFORMS = ['youtube', 'tiktok', 'instagram', 'twitter', 'other'];
   const platformValues = {};
   for (const [plat, raw] of Object.entries(b.platformValues && typeof b.platformValues === 'object' ? b.platformValues : {})) {
     if (!PLATFORMS.includes(plat)) continue;
     const str = String(raw ?? '').trim();
-    if (str === '') continue;
+    if (str === '' || Number(str) === 0) continue;
     const n = Number(str);
     if (mode === 'multiplier') {
-      if (!(Number.isFinite(n) && n >= 1.01 && n <= 10)) return { error: `${plat}: the multiplier must be between 1.01 and 10.` };
+      if (!(Number.isFinite(n) && n >= 1.01 && n <= 10)) return { error: `${plat}: the multiplier must be between 1.01 and 10 (or 0 / blank for no boost).` };
       platformValues[plat] = Math.round(n * 100) / 100;
     } else {
       const c = Math.round(n * 100);
-      if (!(Number.isFinite(n) && c > 0)) return { error: `${plat}: the CPM must be above $0.` };
+      if (!(Number.isFinite(n) && c > 0)) return { error: `${plat}: the CPM must be above $0 (or 0 / blank for no boost).` };
       platformValues[plat] = c;
     }
   }
-  return { name, mode, multiplier: mode === 'multiplier' ? multiplier : 2, cpmCents, platformValues };
+  const hasPlatformValues = Object.keys(platformValues).length > 0;
+
+  // The default is optional once per-platform values exist: a platform with
+  // no value then simply stays on the normal rate.
+  const dStr = String(mode === 'multiplier' ? b.multiplier ?? '' : b.cpmDollars ?? '').trim();
+  const dNum = dStr === '' ? 0 : Number(dStr);
+  let multiplier = 1; // ×1 = no default boost
+  let cpmCents = 0;   // $0 = no default boost
+  if (mode === 'multiplier') {
+    if (dNum !== 0) {
+      if (!(Number.isFinite(dNum) && dNum >= 1.01 && dNum <= 10)) return { error: 'The multiplier must be between 1.01 and 10 (2 = double the CPM).' };
+      multiplier = Math.round(dNum * 100) / 100;
+    } else if (!hasPlatformValues) return { error: 'Set a multiplier (e.g. 2 = double), or per-platform values.' };
+  } else {
+    if (dNum !== 0) {
+      cpmCents = Math.round(dNum * 100);
+      if (!(Number.isFinite(dNum) && cpmCents > 0)) return { error: 'The fixed CPM must be above $0.' };
+    } else if (!hasPlatformValues) return { error: 'Set a fixed CPM (e.g. 1.50), or per-platform values.' };
+  }
+  return { name, mode, multiplier, cpmCents, platformValues };
 };
 /** Bounties only make sense on CPM cycles (pot/placement have no CPM). */
 const cpmCycle = async (cycleId) => {

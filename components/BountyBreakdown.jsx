@@ -1,12 +1,8 @@
-import { formatCents } from '../core/payout.mjs';
+import { formatCents, bountyRuleLabel } from '../core/payout.mjs';
 
 const PLAT_LABEL = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', twitter: 'X', other: 'Other' };
 const nf = (n) => Number(n || 0).toLocaleString('en-US');
-const ruleOf = (b, plat = null) => {
-  const pv = b.platformValues || {};
-  const v = plat && pv[plat] != null ? pv[plat] : (b.mode === 'fixed' ? b.cpmCents : b.multiplier);
-  return b.mode === 'fixed' ? `${formatCents(v)} CPM` : `×${v}`;
-};
+const ruleOf = (b, plat = null) => bountyRuleLabel(b, plat);
 
 /** Server-safe: each bounty's clips / views / payout per platform, plus the
  *  same for clips on the normal rate — so bounty reach vs normal reach is
@@ -57,7 +53,7 @@ export default function BountyBreakdown({ perBounty = [], noBounty = null, isPot
                           <span>{nf(d.views)} <span className="muted" style={{ fontSize: 11 }}>views</span></span>
                           <span className="muted" style={{ fontSize: 11.5 }}>
                             {d.clips} clip{d.clips === 1 ? '' : 's'}{!isPot && ` · ${formatCents(d.payoutCents)}`}
-                            {r.isBounty && r.platformValues?.[p] != null && ` · ${ruleOf(r, p)}`}
+                            {r.isBounty && ` · ${ruleOf(r, p)}`}
                           </span>
                         </div>
                       ) : <span className="muted">—</span>}
