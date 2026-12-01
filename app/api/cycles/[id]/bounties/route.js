@@ -13,7 +13,7 @@ const clean = (b) => {
 
   // Per-platform values first: blank or 0 = "no boost on that platform"
   // (it stays on the normal rate, or the default below when there is one).
-  const PLATFORMS = ['youtube', 'tiktok', 'instagram', 'twitter', 'other'];
+  const PLATFORMS = ['youtube', 'tiktok', 'instagram', 'facebook', 'twitter', 'other'];
   const platformValues = {};
   for (const [plat, raw] of Object.entries(b.platformValues && typeof b.platformValues === 'object' ? b.platformValues : {})) {
     if (!PLATFORMS.includes(plat)) continue;

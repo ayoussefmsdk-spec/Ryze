@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { bountyRuleLabel } from '../core/payout.mjs';
 
-// Facebook is track-only ($0) — a bounty never pays it, so it has no box here.
-const PLATFORMS = ['youtube', 'tiktok', 'instagram', 'twitter', 'other'];
-const PLAT_LABEL = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', twitter: 'X', other: 'Other' };
+// Facebook included on purpose: untagged FB clips pay the cycle's Facebook
+// CPM (usually $0), but a bounty can give chosen FB clips a real rate.
+const PLATFORMS = ['youtube', 'tiktok', 'instagram', 'facebook', 'twitter', 'other'];
+const PLAT_LABEL = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', twitter: 'X', other: 'Other' };
 
 /** One bounty's form (create or edit): default rule + optional per-platform values. */
 function BountyForm({ initial = null, busy, onSave, onCancel }) {
