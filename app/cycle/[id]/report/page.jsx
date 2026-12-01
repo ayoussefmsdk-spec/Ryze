@@ -82,11 +82,18 @@ export default async function ReportPage({ params }) {
           <table className="rpt-table" style={{ marginBottom: 26 }}>
             <thead><tr><th>Bounty</th><th>Rule</th><th className="rpt-num">Clips</th><th className="rpt-num">Views</th><th className="rpt-num">Payout</th></tr></thead>
             <tbody>
-              {p.perBounty.filter((b) => b.clips > 0).map((b) => (
+              {[...p.perBounty.filter((b) => b.clips > 0), ...(p.noBounty ? [{ id: 'none', name: 'Normal rate (no bounty)', mode: null, byPlatform: p.noBounty.byPlatform, clips: p.noBounty.clips, views: p.noBounty.views, payoutCents: p.noBounty.payoutCents }] : [])].map((b) => (
                 <tr key={b.id}>
-                  <td>🏆 {b.name}</td>
                   <td>
-                    {b.mode === 'fixed' ? `fixed ${formatCents(b.cpmCents)} CPM` : `×${b.multiplier} the platform CPM`}
+                    {b.mode ? `🏆 ${b.name}` : b.name}
+                    {Object.keys(b.byPlatform || {}).length > 0 && (
+                      <div style={{ color: '#666', fontSize: 12, marginTop: 2 }}>
+                        {Object.entries(b.byPlatform).map(([pl, d]) => `${pl}: ${d.clips} clips · ${nfmt(d.views)} views · ${formatCents(d.payoutCents)}`).join(' · ')}
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    {b.mode == null ? 'platform CPM' : b.mode === 'fixed' ? `fixed ${formatCents(b.cpmCents)} CPM` : `×${b.multiplier} the platform CPM`}
                     {Object.keys(b.platformValues || {}).length > 0 && (
                       <span style={{ color: '#666' }}> ({Object.entries(b.platformValues).map(([pl, v]) => `${pl}: ${b.mode === 'fixed' ? formatCents(v) : `×${v}`}`).join(', ')})</span>
                     )}

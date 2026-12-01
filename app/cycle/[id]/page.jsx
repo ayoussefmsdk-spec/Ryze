@@ -22,6 +22,7 @@ import CycleSettings from '../../../components/CycleSettings.jsx';
 import { gmtLabel } from '../../../lib/tz.mjs';
 import ClipGallery from '../../../components/ClipGallery.jsx';
 import ClearAllFlags from '../../../components/ClearAllFlags.jsx';
+import BountyBreakdown from '../../../components/BountyBreakdown.jsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -299,6 +300,9 @@ export default async function CyclePage({ params }) {
             ))}
           </div>
         )}
+
+        <BountyBreakdown perBounty={payouts.perBounty || []} noBounty={payouts.noBounty || null} isPot={isPot} />
+
 
         {/* Leaderboard */}
         <div className="card grid" style={{ gap: 6 }}>
