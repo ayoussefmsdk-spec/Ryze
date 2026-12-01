@@ -299,3 +299,35 @@ test('backup scan paging stops cleanly if the scraper rejects the date option', 
     globalThis.fetch = realFetch;
   }
 });
+
+test('page scan in date mode keeps paging until it reaches an old reel', async () => {
+  const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
+  const t0 = Date.parse('2026-12-01T12:00:00Z');
+  const all = Array.from({ length: 120 }, (_, i) => ({
+    url: `https://www.facebook.com/reel/${8000000000000 + i}`,
+    time: new Date(t0 - i * 18 * 3600_000).toISOString(), // one reel every 18h → 120 reels ≈ 90 days
+    viewsCount: 500 + i,
+  }));
+  const target = all[100]; // ~75 days back — far beyond a 20-post window
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  process.env.APIFY_RETRY_WAIT_MS = '1';
+  globalThis.fetch = async (url, init) => {
+    const actor = String(url).match(/acts\/([^/]+)\//)[1];
+    if (actor.includes('reels')) return new Response(JSON.stringify([{ error: 'no_items', errorDescription: 'Empty or private data for provided input' }]), { status: 200 });
+    const input = JSON.parse(init.body);
+    let pool = all;
+    if (input.onlyPostsOlderThan) pool = all.filter((p) => Date.parse(p.time) < Date.parse(input.onlyPostsOlderThan));
+    return new Response(JSON.stringify(pool.slice(0, 35)), { status: 200 });
+  };
+  try {
+    const shallow = await scanFacebookPage('61588659748451', 20);
+    assert.equal(shallow.length, 20, 'normal mode stops at n');
+    const deep = await scanFacebookPage('61588659748451', 20, { untilDate: Date.parse(target.time) - 86_400_000 });
+    assert.ok(deep.some((p) => p.url === target.url), 'date mode reaches the old reel');
+    assert.ok(deep.length >= 101, `kept everything back to the date (${deep.length})`);
+    assert.ok(deep.oldestReached <= Date.parse(target.time));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
