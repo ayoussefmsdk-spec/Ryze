@@ -11,6 +11,7 @@ import TrendChart from '../../../../../components/TrendChart.jsx';
 import DayBars from '../../../../../components/DayBars.jsx';
 import ClipGallery from '../../../../../components/ClipGallery.jsx';
 import AccountBreakdown from '../../../../../components/AccountBreakdown.jsx';
+import BountyBreakdown from '../../../../../components/BountyBreakdown.jsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,8 +83,10 @@ export default async function ClipperInCyclePage({ params }) {
   }
   const engagement = engViews > 0 ? engInter / engViews : null;
 
+  const bountyViews = (mine?.perBounty || []).reduce((a, b) => a + b.views, 0);
   const tiles = [
     ['Views (this cycle)', nf(totalViews)],
+    ...(bountyViews > 0 ? [['🏆 Views in bounties', nf(bountyViews), true]] : []),
     ['Clips', `${approved.length} live · ${clips.length - approved.length} other`],
     ['Engagement', formatEngagement(engagement)],
     ['Earning (this cycle)', mine ? formatCents(mine.payoutCents) : '—', true],
@@ -147,6 +150,12 @@ export default async function ClipperInCyclePage({ params }) {
               <span className="muted" style={{ fontSize: 12.5 }}>views per posting account, this cycle</span>
             </div>
             <AccountBreakdown clips={clips} byPlatform={mine?.byPlatform || {}} />
+          </div>
+        )}
+
+        {mine && (
+          <div className="grid" style={{ gap: 10 }}>
+            <BountyBreakdown perBounty={mine.perBounty || []} noBounty={mine.noBounty || null} isPot={false} title={`🏆 ${clipper.name}'s bounty breakdown`} />
           </div>
         )}
 

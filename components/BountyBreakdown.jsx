@@ -7,7 +7,7 @@ const ruleOf = (b, plat = null) => bountyRuleLabel(b, plat);
 /** Server-safe: each bounty's clips / views / payout per platform, plus the
  *  same for clips on the normal rate — so bounty reach vs normal reach is
  *  always exact. Views are never changed by a bounty; only the rate is. */
-export default function BountyBreakdown({ perBounty = [], noBounty = null, isPot = false }) {
+export default function BountyBreakdown({ perBounty = [], noBounty = null, isPot = false, title = '🏆 Bounty breakdown' }) {
   const rows = perBounty.filter((b) => b.clips > 0);
   if (!rows.length || !noBounty) return null;
   const platforms = [...new Set([...rows, noBounty].flatMap((r) => Object.keys(r.byPlatform || {})))];
@@ -24,7 +24,7 @@ export default function BountyBreakdown({ perBounty = [], noBounty = null, isPot
   return (
     <div className="card grid" style={{ gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0 }}>🏆 Bounty breakdown</h2>
+        <h2 style={{ margin: 0 }}>{title}</h2>
         <span className="muted" style={{ fontSize: 12.5 }}>
           clips · views{isPot ? '' : ' · payout'} per platform, bountied vs normal — views are the same either way, only the rate differs
         </span>
