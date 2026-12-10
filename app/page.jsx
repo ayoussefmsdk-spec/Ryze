@@ -114,6 +114,18 @@ export default async function DashboardPage() {
           </div>
         </div>
 
+        {/* Backup reminder — the hosting plan keeps no backups, so a stale one matters */}
+        {sys && (!sys.lastBackupAt || Date.now() - new Date(sys.lastBackupAt).getTime() > 7 * 86_400_000) && (
+          <div className="card" style={{ borderColor: 'var(--warn, #f6a64b)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '10px 16px' }}>
+            <span style={{ fontSize: 13.5, color: 'var(--warn, #f6a64b)' }}>
+              ⚠ {sys.lastBackupAt
+                ? `Your last backup is ${Math.floor((Date.now() - new Date(sys.lastBackupAt).getTime()) / 86_400_000)} days old.`
+                : 'You have never downloaded a backup of your data.'}
+            </span>
+            <a className="btn secondary" href="/api/system/backup" download style={{ marginLeft: 'auto', fontSize: 13, textDecoration: 'none' }}>⬇ Download backup</a>
+          </div>
+        )}
+
         {/* Apify outage warning — impossible to miss when tracking is degraded */}
         {d.apify?.apifyFailing && (
           <div className="card" style={{ borderColor: 'var(--crit)', display: 'grid', gap: 6 }}>

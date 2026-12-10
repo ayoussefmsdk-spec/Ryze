@@ -391,3 +391,6 @@ create index if not exists clips_bounty_idx on clips (bounty_id);
 -- Per-platform values inside a bounty ({"youtube": 1.5} for a multiplier
 -- bounty, {"youtube": 120} cents for a fixed one); missing = the default.
 alter table bounties add column if not exists platform_values jsonb not null default '{}';
+
+-- When the manager last downloaded a full backup (System → Backup).
+alter table app_settings add column if not exists last_backup_at timestamptz;
