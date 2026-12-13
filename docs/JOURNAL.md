@@ -16,6 +16,7 @@
 - Titre retenu (30/11/2026) : « Conception d'un système informatisé pour améliorer la planification, le suivi et la sécurité des biothérapies chez l'enfant ».
 - Documents : `docs/PLAN-PRESENTATION.md` (programme version 2, en attente de validation par la Pr), `docs/RESUME-CONGRES.md` (version A « problématique, étapes, solution, apports », recommandée ; version B plan scientifique classique ; mots-clés retirés à la demande), `docs/VIDEO-SCENARIO.md`, `docs/CONTEXTE-PRESENTATION.md`.
 - 13/12/2026 : déroulé voulu par l'utilisateur : (1) diapositives : l'HDJ, les MICI, les traitements et leurs risques ; (2) une vidéo de mise en situation qui montre le problème lors d'une perfusion (à concevoir, pas encore commencée) ; (3) diapositives : la solution, le système mis en place ; (4) la vidéo longue de démonstration de l'application ; (5) diapositives : avantages et conclusion. `docs/PLAN-PRESENTATION.md` (version 2) est à réaligner sur ce déroulé.
+- 13/12/2026 : durée accordée confirmée : 15 minutes. Répartition proposée : contexte 2 min 30, mise en situation 1 min 30, solution 1 min 30, démonstration 4 min 30 (la vidéo longue peut garder sa durée), avantages et conclusion 2 min 30, soit 12 min 30 et 2 min 30 de marge ou de questions.
 
 ## Vidéos
 - 09/11/2026 : deux films rendus et envoyés (version 2) : long 4 min 36, court 1 min 31, 1080p 60 i/s, sous-titres français, sans voix ni musique, base vitrine, horloge figée au 9/11/2026.
