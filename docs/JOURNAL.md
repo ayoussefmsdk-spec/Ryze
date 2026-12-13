@@ -1,0 +1,39 @@
+# Journal du projet HDJ
+
+> Une ligne par décision ou par livrable, la plus récente en bas. C'est la mémoire fiable du projet : la tenir à jour.
+
+## Préférences de l'utilisateur
+- Écrit en français et en anglais mêlés ; répondre en français, simplement.
+- Veut être consulté avant un travail important (questions d'abord), puis un résultat prêt à l'emploi.
+- Quand la session tourne sur le modèle le plus puissant : garder celui-ci pour l'orchestration et la rédaction, confier l'exécution à des agents du modèle inférieur.
+
+## Présentation (journée des maladies digestives)
+- Orateur : Youssef Moussaddek, seul, avec diapositives puis la vidéo longue commentée ; 10 à 15 minutes ; présenté par la Pr Bensabahia. Auteurs : Youssef Moussaddek et Ahmed Traifi ; encadrement : Pr Bensabahia.
+- État réel à dire : l'outil est **installé dans l'unité, pas encore utilisé en routine** ; aucun résultat chiffré d'efficacité.
+- Mention de l'intelligence artificielle : une phrase discrète.
+- Raison de l'application locale : coût d'un hébergement et absence de service informatique.
+- Contexte clinique donné par l'utilisateur : 4 molécules, une séance toutes les 8 semaines environ, contrôles à 3, 6 et 12 mois. Pas de chiffres du service.
+- Titre retenu (30/11/2026) : « Conception d'un système informatisé pour améliorer la planification, le suivi et la sécurité des biothérapies chez l'enfant ».
+- Documents : `docs/PLAN-PRESENTATION.md` (programme version 2, en attente de validation par la Pr), `docs/RESUME-CONGRES.md` (version A « problématique, étapes, solution, apports », recommandée ; version B plan scientifique classique ; mots-clés retirés à la demande), `docs/VIDEO-SCENARIO.md`, `docs/CONTEXTE-PRESENTATION.md`.
+
+## Vidéos
+- 09/11/2026 : deux films rendus et envoyés (version 2) : long 4 min 36, court 1 min 31, 1080p 60 i/s, sous-titres français, sans voix ni musique, base vitrine, horloge figée au 9/11/2026.
+- Ces fichiers ne sont plus dans le dossier temporaire : toute modification passe par un nouveau rendu (`video/longue.js`, `video/courte.js`). L'application a changé depuis (code de secours) : faire d'abord un essai à 24 i/s.
+- À venir : voix off (il faut une clé de synthèse vocale, à fournir par les secrets de l'environnement, jamais dans la conversation) ; retouches de scénario à la demande.
+
+## Application et paquets
+- 09/11/2026 : nom affiché « HDJ » ; pluriels, puberté pédiatrique (« adulte » à partir de 18 ans, sinon dernier Tanner connu), IPP `HDJ-AAAA-0001`, journal des actions affiché dans Équipe & codes.
+- 27/11/2026 : code de secours à accès complet (utilisateur virtuel « Accès de secours », jamais écrit dans la base, insensible à la casse, connexion journalisée) ; paquet Mac ; constructeur des deux zips.
+- 28/11/2026 : décisions de l'utilisateur : garder le nom « Accès de secours » (pas « ADMIN ») ; ne pas durcir l'installateur Windows (il décompresse lui-même dans `C:\`) ; garder le dépôt public et le code de secours actuel, le PC n'étant pas accessible physiquement.
+- 04/12/2026 : carnet patient vierge envoyé en PDF (livret A4 recto verso et pages A5) ; les téléphones y sont en pointillés faute de connaître les vrais numéros.
+
+## Incidents
+- 27/11/2026 : sur le PC du service, l'icône a affiché « fichier déplacé » ; l'équipe a réinstallé. Cause non établie (antivirus, emplacement provisoire ou PC qui s'efface au redémarrage) : l'utilisateur n'a pas encore vérifié `chemin.txt` ni l'historique de protection. Les données de l'ancienne installation sont dans son dossier `donnees`.
+- Lien de démonstration : après un import « Remplacer toute la base », le code demandé est celui du fichier importé ; le code de secours permet d'entrer.
+
+## Questions ouvertes
+- Ligne des auteurs du résumé : ordre et initiale du prénom de la Pr Bensabahia.
+- Validation du programme et du résumé par la Pr ; limite de mots du livre du congrès.
+- Règles cliniques à valider : seuil de 18 ans pour la puberté ; prémédications proposées en doses adultes (à passer au poids) ; conduite à tenir du compte rendu quand un dosage est hors cible sans remarque.
+- Paquet Mac à essayer sur un vrai Mac.
+- Codes d'accès affichés en clair dans Équipe & codes (voulu ; masquage possible).

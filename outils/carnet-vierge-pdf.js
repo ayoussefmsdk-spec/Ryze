@@ -1,0 +1,20 @@
+const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
+const [depot, sortie] = process.argv.slice(2);
+(async () => {
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+  const ctx = await b.newContext({ viewport: { width: 1500, height: 1000 }, locale: 'fr-FR' }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + depot + '/app/index.html'); await p.waitForTimeout(700);
+  await p.fill('#login-code', 'MED001'); await p.press('#login-code', 'Enter'); await p.waitForSelector('.shell');
+  await p.click('[data-go="patients"]'); await p.click('[data-go="carnetPatient"]');
+  const pret = async () => { await p.evaluate(() => document.fonts.ready.then(() => true)); await p.waitForTimeout(500); };
+  const pdf = async nom => { await pret(); await p.emulateMedia({ media: 'print' }); const buf = await p.pdf({ format: 'A4', preferCSSPageSize: true, printBackground: true }); await p.emulateMedia({ media: 'screen' }); fs.writeFileSync(path.join(sortie, nom), buf); };
+  await pret();
+  const info = await p.evaluate(() => { const w = document.querySelector('.carnet-wrap.livret'); return { pages: w.querySelectorAll('.page').length, deborde: [...w.querySelectorAll('.page')].filter(e => e.scrollHeight - e.clientHeight > 1).length, sansPolice: w.classList.contains('sans-police'), texte: w.innerText.length }; });
+  await pdf('Carnet-patient-vierge_pages-A5.pdf');
+  await p.click('[data-action="carnetVue"][data-v="a4"]');
+  await pdf('Carnet-patient-vierge_livret-A4-recto-verso.pdf');
+  const ordre = await p.evaluate(() => [...document.querySelectorAll('.livret .sheet')].map(s => [...s.querySelectorAll('.page')].map(x => (x.className.match(/\bp\d\b/) || [''])[0] + (x.dataset.n ? '#' + x.dataset.n : '')).join(' | ')));
+  console.log(JSON.stringify(info), '\nfeuilles :', JSON.stringify(ordre), '\nerreurs JS :', errs.length);
+  await b.close();
+})();

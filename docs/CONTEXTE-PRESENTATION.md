@@ -41,17 +41,17 @@
 
 ## 4. Comment c'est construit (pour la partie technique)
 
-- **Application web locale** : HTML, CSS et JavaScript, sans framework ni dépendance externe ; ~1,1 Mo de code, ~7 700 lignes.
+- **Application web locale** : HTML, CSS et JavaScript, sans framework ni dépendance externe ; ~1,2 Mo de code, ~7 800 lignes.
 - Tourne dans **Microsoft Edge en mode application** (fenêtre dédiée, icône sur le Bureau, sans barre d'adresse) : aucun serveur, **aucune connexion Internet**, polices intégrées.
-- Installation : copier un dossier dans `C:\HDJ`, lancer `Installer.bat` ; pas de droits administrateur ; mise à jour par `Mettre-a-jour.bat` sans toucher aux données.
+- Installation : copier un dossier dans `C:\HDJ`, lancer `Installer.bat` ; pas de droits administrateur ; mise à jour par `Mettre-a-jour.bat` sans toucher aux données. Un paquet Mac existe aussi (même application ; la base passe d'un ordinateur à l'autre par export puis import).
 - **Données** : sur le PC uniquement (stockage du navigateur dans un profil dédié) ; **sauvegarde automatique** sur clé USB ou disque après chaque modification (copie complète du jour, 90 jours puis une par mois) ; export manuel ; copie de sécurité automatique avant toute opération destructrice.
-- **Sécurité** : code personnel par utilisateur, deux niveaux de droits, session propre à chaque fenêtre, journal des actions (suppressions conservées), aucune donnée transmise à l'extérieur, version anonymisée des statistiques.
+- **Sécurité** : code personnel par utilisateur, deux niveaux de droits, session propre à chaque fenêtre, journal des actions consultable et exportable (suppressions conservées), code de secours pour le cas où tous les codes seraient perdus, aucune donnée transmise à l'extérieur, version anonymisée des statistiques.
 
 ## 5. Qualité et méthode
 
 - Développé d'août à octobre 2026 (≈ 100 versions enregistrées), **piloté par le médecin** (chaque règle clinique et chaque document décidés par l'équipe), avec un **assistant de programmation par intelligence artificielle** (Claude Code) pour l'écriture du code, les vérifications et la documentation.
 - **Audit complet du code** : 230 problèmes identifiés et corrigés ; relectures adversariales indépendantes à chaque étape (≈ 40 problèmes supplémentaires corrigés) ; audit de mise en service (sécurité des données, paquet Windows, performance) avec 3 points bloquants corrigés avant l'installation.
-- **174 contrôles automatiques** de non-régression (5 suites : base et sauvegarde, dossier, documents, hors ligne, sécurité), relancés à chaque modification.
+- **201 contrôles automatiques** de non-régression (5 suites : base et sauvegarde, dossier, documents, hors ligne, sécurité), relancés à chaque modification.
 - Performance mesurée : chaque action < 0,2 s sur un PC lent avec la taille actuelle de la base.
 
 ## 6. Limites honnêtes et perspectives
@@ -85,3 +85,7 @@
 ## 8. Ce que la nouvelle conversation devra vous demander
 
 Durée exacte et format (oral, poster, e-poster), public (pédiatres, gastro-entérologues, pharmaciens, direction), langue, nombre de patients et de séances depuis la mise en service, temps gagné observé, anecdotes ou cas marquants (anonymisés), noms des auteurs et de l'encadrant, charte graphique imposée par le congrès.
+
+## 9. Où en est la préparation
+
+L'état à jour (titre retenu, programme, résumé du congrès, vidéos, questions ouvertes) est tenu dans `docs/JOURNAL.md`. Documents liés : `docs/PLAN-PRESENTATION.md`, `docs/RESUME-CONGRES.md`, `docs/VIDEO-SCENARIO.md`.
