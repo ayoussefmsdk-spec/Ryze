@@ -54,5 +54,18 @@
 
 Environ 190 mots : un débit calme (deux mots par seconde) laisse des respirations entre les scènes. Musique conseillée : nappe discrète sans paroles, qui s'allège à la scène 9.
 
-## 5. Suite prévue
-La démonstration de l'application reprendra les mêmes points dans le même ordre : ce qui est prévu en un écran, la dose calculée au poids du jour avec alerte d'écart, l'historique des cures, la réaction toujours visible, les constantes enregistrées dans la séance, le dossier consultable par toute l'équipe. Possible ensuite : ajouter « Adam, 9 ans » à la base de démonstration avec ces chiffres, pour que le public retrouve le même enfant.
+## 5. Le concept d'ensemble : la même matinée, deux fois
+Les deux vidéos de la présentation forment une paire. La première raconte la matinée d'Adam **sur papier** ; la seconde (`docs/VIDEO-REPONSE.md`) rejoue **la même matinée avec HDJ**, avec le même enfant et les mêmes chiffres.
+
+Six repères numérotés relient les deux films. Dans la vidéo d'ouverture, chaque difficulté laisse une pastille numérotée, discrète, dans la marge droite ; à la scène 9, les six pastilles se rassemblent avec les feuilles. Dans la démonstration, chaque pastille revient et se coche au moment où l'application répond.
+
+| Repère | Dans la vidéo d'ouverture | Scène |
+|---|---|---|
+| ① | Chercher ce qui est prévu, page par page | 1 |
+| ② | Recalculer la dose à la main | 2 |
+| ③ | Aller aux archives pour les cures précédentes | 3 |
+| ④ | Une information critique enfouie | 4 |
+| ⑤ | Des constantes notées, enregistrées nulle part | 6 |
+| ⑥ | Personne ne retrouve rien, aucun suivi, tout recommence | 7 |
+
+Le chronomètre d'attente (40 minutes) n'est pas un repère numéroté : il sera comparé, à la fin de la démonstration, au temps réellement écoulé à l'écran.
