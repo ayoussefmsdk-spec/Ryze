@@ -533,7 +533,8 @@ class Studio {
   async carton(o = {}) {
     if (this.sousTitreActif()) await this.effacerSousTitre();
     const entree = o.entree != null ? o.entree : 0, sortie = o.sortie != null ? o.sortie : 0.4, duree = o.duree != null ? o.duree : 3;
-    const { html, n } = this.htmlCarton(o);
+    /* option facultative html (+ nItems) : contenu déjà construit (éléments animés marqués data-i="0…n-1", textes échappés par l'appelant) */
+    const { html, n } = o.html != null ? { html: `<div class="vs-c">${o.html}</div>`, n: +o.nItems || 0 } : this.htmlCarton(o);
     const delais = Array.from({ length: n }, (_, i) => (o.cascade === false ? 0 : i * (o.ecart || 0.3)));
     const c = { v: ++this.cartonV, html, cascade: o.cascade !== false, delais, f0: this.f, fIn: this.f + this.n(entree), fOut: null, fEnd: null, sortieContenu: !!o.sortieContenu };
     this.cartonEtat = c; const debut = this.t;

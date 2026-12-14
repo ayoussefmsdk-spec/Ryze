@@ -26,6 +26,7 @@
 ## Vidéos
 - 09/11/2026 : deux films rendus et envoyés (version 2) : long 4 min 36, court 1 min 31, 1080p 60 i/s, sous-titres français, sans voix ni musique, base vitrine, horloge figée au 9/11/2026.
 - Fiche détaillée des deux films (chapitres, minutages, sous-titres, patients montrés) : `docs/VIDEO-FICHE.md`. C'est le repère commun pour toute demande de modification.
+- 14/12/2026 : **vidéo d'ouverture animée, version 1**, rendue et envoyée : `HDJ-ouverture.mp4`, 1 min 56, 1080p 60 i/s, sans son, Adam sur papier, six repères, 40 minutes d'attente. Code et réglages (textes, chiffres, durées dans l'objet CONFIG) : `video/situation/`. Points perfectibles relevés : personnages un peu raides, écran partagé chargé, fondus entre scènes. Le film « La même matinée, avec HDJ » est en cours de tournage (`video/matinee.js`).
 - Ces fichiers ne sont plus dans le dossier temporaire : toute modification passe par un nouveau rendu (`video/longue.js`, `video/courte.js`). L'application a changé depuis (code de secours) : faire d'abord un essai à 24 i/s.
 - À venir : voix off (il faut une clé de synthèse vocale, à fournir par les secrets de l'environnement, jamais dans la conversation) ; retouches de scénario à la demande.
 
