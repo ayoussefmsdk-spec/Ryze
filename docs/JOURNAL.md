@@ -36,6 +36,7 @@
 - 04/12/2026 : carnet patient vierge envoyé en PDF (livret A4 recto verso et pages A5) ; les téléphones y sont en pointillés faute de connaître les vrais numéros.
 - 14/12/2026 : champ facultatif « SpO₂ (%) » dans la séance (saisie, détail, correction tracée, courbe à l'écran ; non imprimé, comme TA, FC et T°). Base `demo/matinee.json` : la vitrine inchangée plus **Adam BOUKILI** (fictif, 9 ans, dossier 2026-00148, infliximab 5 mg/kg, six séances, réaction le 14/09/2026, séance du 9/11 à 8 h 00 sur le fauteuil 3 ; 28 kg saisis donnent 140 mg contre 125 mg prévus, écart signalé). 211 contrôles.
 - À traiter avant la démonstration « matinée » : « Réaction antérieure » absente de l'en-tête du dossier et de la fenêtre de séance ; poids, taille et IMC affichés avec un point au lieu d'une virgule ; prémédications proposées en doses adultes (décision du médecin attendue).
+- 14/12/2026 : décision du médecin : la liste des prémédications affiche **les noms sans dose** (« Paracétamol », « Paracétamol + dexchlorphéniramine », « Paracétamol + dexchlorphéniramine + hydrocortisone »), avec l'aide « Dose et voie selon la prescription ». Les séances déjà réalisées gardent leur libellé d'origine. Des doses au poids pourront être ajoutées plus tard sur ses chiffres.
 
 ## Incidents
 - 27/11/2026 : sur le PC du service, l'icône a affiché « fichier déplacé » ; l'équipe a réinstallé. Cause non établie (antivirus, emplacement provisoire ou PC qui s'efface au redémarrage) : l'utilisateur n'a pas encore vérifié `chemin.txt` ni l'historique de protection. Les données de l'ancienne installation sont dans son dossier `donnees`.
@@ -44,6 +45,6 @@
 ## Questions ouvertes
 - Ligne des auteurs du résumé : ordre et initiale du prénom de la Pr Bensabahia.
 - Validation du programme et du résumé par la Pr ; limite de mots du livre du congrès.
-- Règles cliniques à valider : seuil de 18 ans pour la puberté ; prémédications proposées en doses adultes (à passer au poids) ; conduite à tenir du compte rendu quand un dosage est hors cible sans remarque.
+- Règles cliniques à valider : seuil de 18 ans pour la puberté ; textes de prémédication des protocoles (doses fixes à relire) ; conduite à tenir du compte rendu quand un dosage est hors cible sans remarque.
 - Paquet Mac à essayer sur un vrai Mac.
 - Codes d'accès affichés en clair dans Équipe & codes (voulu ; masquage possible).
