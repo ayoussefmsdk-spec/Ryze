@@ -535,11 +535,11 @@ function vPlanning(t, V) {
   const xn = 28 + largeur(V.ligne, 27, true) + 44;
   pages += `<text x="${r1(xn)}" y="${yl}" font-size="31" font-weight="700" font-style="italic" fill="${C.encre}">${esc(V.noms[0])}</text>`;
   const ws = largeur(V.noms[1], 31, true), ecr = clamp((t - 1.35) / 0.6);
-  pages += `<defs><clipPath id="ecr2"><rect x="${r1(xn - 10)}" y="${yl - 60}" width="${r1(ecr * (ws + 30))}" height="80"/></clipPath></defs>`;
-  pages += `<text x="${r1(xn + 12)}" y="${yl - 9}" font-size="31" font-weight="700" font-style="italic" fill="${C.encreRouge}" transform="rotate(-5 ${r1(xn + 12)} ${yl - 9})" clip-path="url(#ecr2)">${esc(V.noms[1])}</text>`;
+  pages += `<defs><clipPath id="ecr2"><rect x="${r1(xn - 10)}" y="${yl - 80}" width="${r1(ecr * (ws + 30))}" height="80"/></clipPath></defs>`;
+  pages += `<text x="${r1(xn + 14)}" y="${yl - 25}" font-size="31" font-weight="700" font-style="italic" fill="${C.encreRouge}" transform="rotate(-5 ${r1(xn + 14)} ${yl - 25})" clip-path="url(#ecr2)">${esc(V.noms[1])}</text>`;
   const cer = clamp((t - 2.05) / 0.55), lc = 640;
-  const ecx = xn + ws / 2 + 6, ecy = yl - 16;
-  pages += `<ellipse cx="${r1(ecx)}" cy="${ecy}" rx="${r1(ws / 2 + 24)}" ry="40" fill="none" stroke="${C.rouge}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${lc}" stroke-dashoffset="${r1(lc * (1 - easeInOut(cer)))}" transform="rotate(-4 ${r1(ecx)} ${ecy})"/>`;
+  const ecx = xn + ws / 2 + 8, ecy = yl - 22;
+  pages += `<ellipse cx="${r1(ecx)}" cy="${ecy}" rx="${r1(ws / 2 + 26)}" ry="48" fill="none" stroke="${C.rouge}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${lc}" stroke-dashoffset="${r1(lc * (1 - easeInOut(cer)))}" transform="rotate(-4 ${r1(ecx)} ${ecy})"/>`;
   s += `<g transform="translate(70 190) rotate(-1.5 440 310)"><rect x="4" y="16" width="900" height="640" rx="14" fill="#000" opacity="0.35"/>${pages}</g>`;
   return s;
 }
@@ -605,7 +605,7 @@ function liste(f) {
   let taille = 37;
   const larg = col => Math.max(...col.map(x => largeur(x, taille)));
   const total = () => 2 * (taille * 1.18 + taille * 0.6) + larg(L.colonnes[0]) + larg(L.colonnes[1]) + 70;
-  while (total() > 1700 && taille > 30) taille -= 0.5;
+  while (total() > 1780 && taille > 30) taille -= 0.5;
   const ic = taille * 1.18, gap = taille * 0.6, cg = 70;
   const xs0 = (W - total()) / 2, xs1 = xs0 + ic + gap + larg(L.colonnes[0]) + cg;
   let k = 0;

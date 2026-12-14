@@ -11,7 +11,8 @@
       + [liste refaite] + [origine 106 → 116 s], coupes sur les images
       noires des fondus ; un seul encodage final (CRF 16, preset slow).
    3. Musique : la nappe d'origine a une période de 16,000 s ; on insère
-      deux périodes (32 s) au point de 84 s, fondu enchaîné de 0,3 s.
+      deux périodes (32 s, prises de 68 à 100 s) au point de 84 s,
+      fondus enchaînés de 0,3 s.
    4. Contrôles : ffprobe, planche, comparaisons côte à côte, images,
       niveaux sonores par tranches, identité des images reprises.
    La vidéo d'origine n'est jamais copiée dans le dépôt.
@@ -37,6 +38,7 @@ const POLICE = '/usr/share/fonts/opentype/inter/Inter-Bold.otf';
 const COUPES = { insertion: 2520, debutListe: 2790, finListe: 3180, total: 3480 };
 const PERIODE = 16;            // période de la nappe musicale (s), mesurée par autocorrélation
 const FONDU_AUDIO = 0.3;       // fondu enchaîné au raccord musical (s)
+const SOURCE_BOUCLE = 68;      // début des deux périodes recopiées : 68 → 100 s (84 − 16 ; sans le tic-tac de 53–61 s)
 
 function args() {
   const a = process.argv.slice(2), o = { controle: true };
@@ -106,10 +108,14 @@ function assembler(o, ajout, liste, sortie) {
     `[2:v]setpts=PTS-STARTPTS[v3]`,
     `[0:v]trim=start_frame=${C.finListe}:end_frame=${C.total},setpts=PTS-STARTPTS[v4]`,
     `[v0][v1][v2][v3][v4]concat=n=5:v=1:a=0,fps=${IPS},format=yuv420p[v]`,
-    // musique : origine jusqu'à 84 s (+x/2), puis reprise 32 s plus tôt (deux périodes), fondu enchaîné
+    // musique : origine jusqu'à 84 s, puis deux périodes prises de 68 à 100 s (passage sans
+    // bruitage ; 68 = 84 − 16, donc même point du cycle), puis origine de 84 s à la fin ;
+    // fondus enchaînés de x s centrés sur chaque raccord.
     `[0:a]atrim=0:${(tIns + x / 2).toFixed(3)},asetpts=PTS-STARTPTS[a0]`,
-    `[0:a]atrim=start=${(tIns - d - x / 2).toFixed(3)},asetpts=PTS-STARTPTS[a1]`,
-    `[a0][a1]acrossfade=d=${x}:c1=tri:c2=tri[a]`,
+    `[0:a]atrim=start=${(SOURCE_BOUCLE - x / 2).toFixed(3)}:end=${(SOURCE_BOUCLE + d + x / 2).toFixed(3)},asetpts=PTS-STARTPTS[a1]`,
+    `[0:a]atrim=start=${(tIns - x / 2).toFixed(3)},asetpts=PTS-STARTPTS[a2]`,
+    `[a0][a1]acrossfade=d=${x}:c1=tri:c2=tri[a01]`,
+    `[a01][a2]acrossfade=d=${x}:c1=tri:c2=tri[a]`,
   ].join(';');
   ff(['-i', o.origine, '-i', ajout, '-i', liste, '-filter_complex', filtre, '-map', '[v]', '-map', '[a]',
     '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', String(IPS),
@@ -190,7 +196,7 @@ async function main() {
       .concat([{ nom: 'origine 84 → 93 s (« Huit semaines plus tard… », cycle)', debut_s: deb.b / IPS, fin_s: deb.liste / IPS },
         { nom: 'liste refaite (10 lignes)', debut_s: deb.liste / IPS, fin_s: deb.c / IPS },
         { nom: 'origine 106 → 116 s (question finale)', debut_s: deb.c / IPS, fin_s: nTot / IPS }]),
-    musique: { periode_s: PERIODE, periodes_inserees: 2, insere_s: 2 * PERIODE, au_s: C.insertion / IPS, fondu_s: FONDU_AUDIO,
+    musique: { periode_s: PERIODE, periodes_inserees: 2, insere_s: 2 * PERIODE, au_s: C.insertion / IPS, source_s: [SOURCE_BOUCLE, SOURCE_BOUCLE + 2 * PERIODE], fondu_s: FONDU_AUDIO,
       montee_finale_origine_s: 106, montee_finale_v2_s: 106 + 2 * PERIODE, question_finale_v2_s: deb.c / IPS },
     rendu_s: Math.round((Date.now() - t0) / 1000),
   };
@@ -220,7 +226,9 @@ async function main() {
       .map(([a, b]) => ({ origine_s: a, v2_s: +b.toFixed(3), ecart_moyen: ecartImages(o.origine, a, sortie, b) }));
     // niveau sonore par tranches de 1 s autour des raccords
     const rv = rmsTranches(sortie, 1), ro = rmsTranches(o.origine, 1);
-    mn.son = { rms_v2_db_par_seconde: rv, rms_origine_db_par_seconde: ro };
+    // attendu : v2[t] = origine[t] avant 84 s, origine[t − 16] ensuite (musique périodique)
+    const ecarts = rv.map((v, t) => +(v - ro[t < 84 ? t : (t < 116 ? t - 16 : t - 32)]).toFixed(2));
+    mn.son = { ecart_max_db_par_seconde: Math.max(...ecarts.slice(0, -1).map(Math.abs)), rms_v2_db_par_seconde: rv, rms_origine_db_par_seconde: ro };
   }
   fs.writeFileSync(path.join(o.sortie, 'minutage.json'), JSON.stringify(mn, null, 2));
   console.log(`Fini : ${sortie} (${(fs.statSync(sortie).size / 1e6).toFixed(1)} Mo, ${(nTot / IPS).toFixed(2)} s)`);
