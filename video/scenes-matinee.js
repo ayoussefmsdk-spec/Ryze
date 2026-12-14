@@ -1,320 +1,343 @@
 /* =====================================================================
    HDJ — video/scenes-matinee.js : film « La même matinée, avec HDJ »
-   (docs/VIDEO-REPONSE.md), réponse à la vidéo d'ouverture
-   (docs/VIDEO-SITUATION.md § 5). Rendu par video/matinee.js.
+   (docs/VIDEO-REPONSE.md, version 2), réponse à la vidéo d'ouverture
+   (video/ouverture/, charte mesurée dans video/ouverture/CHARTE.md).
+   Rendu par video/matinee.js.
 
    La matinée d'Adam BOUKILI (dossier fictif 2026-00148, base
-   demo/matinee.json) rejouée dans l'application réelle, dans l'ordre des
-   six repères ① à ⑥ de la vidéo d'ouverture : chaque repère est annoncé
-   par un carton de rappel (« Sur papier : … »), puis sa pastille se coche
-   au moment où l'application répond.
+   demo/matinee.json, mardi 10/11/2026, 8 h 30) rejouée dans l'application
+   réelle, dans l'ordre des dix problèmes de la vidéo d'ouverture. Chaque
+   problème : un court carton sombre avec l'étiquette rouge « ✕ problème »
+   (même pilule, même texte que la vidéo d'ouverture), puis l'application ;
+   l'étiquette reste en haut à gauche et bascule au vert « ✓ » au moment
+   où l'application répond ; le compteur « Problèmes résolus : N / 10 »
+   saute.
 
-   Calques propres à ce film (ajoutés aux calques du studio, dans
-   #vs-racine, jamais zoomés avec l'application) :
-     - colonne des six pastilles à la marge droite ;
-     - chronomètre « 8 h 00 · 0:47 · temps réel » en haut à droite : il
-       compte le temps DU FILM (numéro d'image / ips), donc la même valeur
-       à 24 et à 60 i/s, du tableau de bord à la fin du repère ④ ;
-     - halo vert d'eau autour de l'élément qui répond.
-   Entre le départ et l'arrêt du chronomètre : aucune rampe de vitesse
-   (saisies et défilements à vitesse réelle), cartons compris.
+   Codes visuels repris de la vidéo d'ouverture (Inter Bold, étiquette,
+   compteur, pastille d'heure, sous-titre, fondus au noir, cartons à halo
+   chaud) : un calque SVG (#vm, dans #vs-racine du studio, jamais zoomé)
+   recalculé en Node à chaque image (numéro d'image → temps du film).
+   Le studio garde : application, curseur, zooms, défilements.
 
-   CONFIGURATION : tout ce qui peut changer (repères, textes, dessin,
-   compteur, valeurs saisies, date) est dans l'objet CONFIG ci-dessous.
+   Règle : rien de l'application n'est retouché à l'image.
+
+   CONFIGURATION : tout ce qui peut changer (problèmes, textes, couleurs,
+   valeurs saisies, date) est dans l'objet CONFIG ci-dessous.
    ===================================================================== */
 'use strict';
 const studio = require('./studio');
 const { cadrer, marquer } = require('./scenes');
-const { esc } = studio;
 
 const W = 1920, H = 1080;
-const ZONE = { haut: 74, bas: H - 236 };      /* zone utile : sous la barre du haut, au-dessus du sous-titre */
 const MODAL = '#modal-root';
 
 /* =====================================================================
-   CONFIGURATION DU FILM — tout ce qui peut changer est ici
-   (liste et ordre des repères, textes, dessin des repères, compteur,
-   valeurs saisies, date et heure, cartons d'ouverture et de fin).
-   Les scènes (plus bas) n'ont pas à être réécrites.
+   CONFIGURATION DU FILM
    ===================================================================== */
 const CONFIG = {
-  /* date et heure de la page (horloge figée) ; code de connexion (Dr Y. MOUSSADDEK) */
-  horloge: '2026-11-09T08:00:00',
-  code: 'AAA111',
+  horloge: '2026-11-10T08:30:00',   /* date et heure de la page (figées) */
+  code: 'AAA111',                   /* Dr Y. MOUSSADDEK */
 
-  /* les repères, DANS L'ORDRE du film. `scene` choisit l'écran de l'application qui répond
-     (scènes disponibles : journee, dose, archives, reaction, constantes, equipe — voir SCENES) ;
-     `rappel` : texte du carton avant le repère ; `sousTitre` : [ligne 1 (gras), ligne 2] ;
-     `etiquette` : texte du repère dans la colonne (dessin « etiquette » ; {n} = numéro) ;
-     `prevu` : durée visée du segment en secondes (contrôlée par controle.js, ± 10 %). */
-  reperes: [
-    { scene: 'journee', rappel: 'Sur papier : un registre, page par page.', sousTitre: ['Tout ce qui est prévu, sur un écran', 'séance, dose, fauteuil, prélèvements du jour'], prevu: 22 },
-    { scene: 'dose', rappel: 'Sur papier : un calcul à la main.', sousTitre: ['La dose se calcule au poids du jour', '140 mg au lieu de 125 mg : l’écart est signalé'], prevu: 25 },
-    { scene: 'archives', rappel: 'Sur papier : les archives.', sousTitre: ['Toutes les cures précédentes, en un clic', 'dates, doses, poids, tolérance'], prevu: 20 },
-    { scene: 'reaction', rappel: 'Sur papier : une ligne enfouie.', sousTitre: ['L’information critique ne peut plus être manquée', 'réaction de la cure précédente, prémédication : visibles partout'], prevu: 25 },
-    { scene: 'constantes', rappel: 'Sur papier : une feuille volante.', sousTitre: ['Les constantes sont enregistrées', 'dans la séance, au nom de la personne qui les a prises'], prevu: 25 },
-    { scene: 'equipe', rappel: 'Sur papier : personne ne retrouve rien.', sousTitre: ['Toute l’équipe voit le même dossier', 'évolution, prochaine séance, carnet remis à la famille'], prevu: 35 }
+  /* les dix problèmes, DANS L'ORDRE du film.
+     etiquette : texte EXACT de l'étiquette de la vidéo d'ouverture ;
+     sousTitre : [ligne 1 (mots orange entre *astérisques*), ligne 2] ;
+     scene : écran de l'application qui répond (voir SCENES en fin de fichier) ;
+     prevu : durée visée du segment (carton compris), contrôlée par controle.js (± 10 %). */
+  problemes: [
+    { scene: 'journee', etiquette: 'Registre papier : information difficile à trouver', sousTitre: ['Tout ce qui est prévu, *sur un écran*', 'séance, dose, fauteuil : sans chercher'], prevu: 12 },
+    { scene: 'archives', etiquette: 'Historique éparpillé dans les archives', sousTitre: ['Toutes les cures précédentes, *en un clic*', 'dates, doses, poids, tolérance'], prevu: 14 },
+    { scene: 'critiques', etiquette: 'Informations critiques invisibles', sousTitre: ["L'information critique ne peut plus être *manquée*", 'réaction de la dernière cure, prémédication : visibles partout'], prevu: 16 },
+    { scene: 'dose', etiquette: 'Dose recalculée à la main', sousTitre: ['La dose se calcule *au poids du jour*', "140 mg au lieu de 125 mg : l'écart est signalé"], prevu: 13 },
+    { scene: 'prelevements', etiquette: 'Contrôles et prélèvements oubliés', sousTitre: ["Les contrôles se rappellent *d'eux-mêmes*", 'à prélever avant la perfusion, retards signalés'], prevu: 23 },
+    { scene: 'temps', etiquette: "Temps perdu pour le patient et l'équipe", sousTitre: null /* écrit au rendu d'après le chronomètre : voir sousTitreTemps */, prevu: 9 },
+    { scene: 'constantes', etiquette: 'Données de surveillance perdues', sousTitre: ['Les constantes sont *enregistrées*', 'dans la séance, au nom de la personne qui les a prises'], prevu: 25 },
+    { scene: 'partage', etiquette: 'Aucun partage entre soignants', sousTitre: ["Toute l'équipe voit *le même dossier*", "l'évolution du patient, d'une cure à l'autre"], prevu: 24 },
+    { scene: 'planning', etiquette: 'Planning tenu à la main', sousTitre: ['Un fauteuil, *un enfant*', 'créneaux sans double réservation, prochaine cure déjà planifiée'], prevu: 26 },
+    { scene: 'famille', etiquette: 'Aucun document pour la famille', sousTitre: ['La famille repart *avec son carnet*', 'prochaine cure, examens, quoi surveiller : en français et en arabe'], prevu: 24 }
   ],
 
-  /* dessin des repères. forme 'pastille' : rond numéroté gris → vert d'eau (en cours) → coche blanche ;
-     forme 'etiquette' : étiquette `texteAttente` (couleur attente) → `texteFait` (couleur fait).
-     colonne : position de la colonne à la marge droite (px) */
-  marque: {
-    forme: 'pastille',
-    couleurs: { attente: '#C9D2CF', actif: '#1C9C8A', fait: '#1C9C8A', texte: '#FFFFFF' },
-    texteAttente: '{n}',            /* ex. pour l'étiquette : '✕ problème' ou '✕ {n}' */
-    texteFait: '✓',                 /* étiquette seulement (la pastille dessine une coche) */
-    taille: 54,                     /* diamètre de la pastille / hauteur de l'étiquette (px) */
-    colonne: { right: 28, top: 322, gap: 22 }
-  },
-
-  /* compteur (chronomètre du temps du film) */
+  compteur: 'Problèmes résolus : ',       /* suivi de « N / total » */
   chrono: {
-    heure: '8 h 00',                /* heure affichée à côté du compteur */
     mention: 'temps réel',
     fin: 'La perfusion peut commencer',
-    arretApres: 'reaction'          /* scène dont la réponse arrête le compteur (il démarre au premier écran de l'application) */
+    arretApres: 'temps'                   /* scène dont la réponse arrête le chronomètre */
+  },
+  /* sous-titre du problème « temps perdu », écrit d'après la valeur mesurée (secondes) */
+  sousTitreTemps: s => [s < 120 ? 'Prêt en moins de *deux minutes*' : `Prêt en *${enClair(s)}*`, 'temps réel du film, sans accélération'],
+
+  saisie: { poids: '28', lot: 'RMS26L047', ta: '105/65', fc: '92', temp: '37,4', spo2: '98' },
+
+  ouverture: { l1: 'La même matinée.', l2: 'Avec HDJ.', date: 'Mardi, 8 h 30', prevu: 8 },
+  fin: {
+    titreListe: "Avec HDJ, à l'hôpital de jour :",
+    papier: 'Sur papier', papierValeur: "1 heure d'attente",
+    hdj: 'Avec HDJ', hdjSous: 'temps réel du film, du tableau de bord à la perfusion',
+    phrase: ['Tout au même endroit.', 'En un clic.', "Pour toute l'équipe."],
+    prevu: 23
   },
 
-  /* valeurs saisies dans la fenêtre de séance (texte frappé tel quel) */
-  saisie: { poids: '28', lot: 'RMS26L047', ta: '100/60', fc: '88', temp: '36,8', spo2: '99' },
-
-  ouverture: { l1: 'La même matinée.', l2: 'Avec HDJ.', heure: '8 h 00', prevu: 8 },
-  fin: { papier: 'Sur papier', attente: '40 min', attenteSous: 'd’attente', hdj: 'Avec HDJ', hdjSous: 'du tableau de bord à la perfusion', phrase: 'Tout au même endroit. En un clic. Pour toute l’équipe.', prevu: 20 },
-
-  couleurs: { fond: '#14332E', accent: '#1C9C8A', texteCarton: '#F4F1EA' }
+  /* couleurs (vidéo d'ouverture, CHARTE.md) ; vert : bascule « problème résolu » */
+  couleurs: { orange: '#fd9737', rouge: '#df3632', rougeBord: '#dc3732', rougeFond: '#1e0b09', rougeChiffre: '#e33839', vert: '#2fb37a', vertFond: '#0a1d14', pilule: '#030a0c' }
 };
 const HORLOGE = CONFIG.horloge, CODE = CONFIG.code;
-/* repères numérotés 1…N dans l'ordre de CONFIG.reperes */
-const REPERES = CONFIG.reperes.map((r, i) => Object.assign({ n: i + 1 }, r));
+const PROBLEMES = CONFIG.problemes.map((r, i) => Object.assign({ n: i + 1 }, r));
+const NB = PROBLEMES.length;
+const C = CONFIG.couleurs;
 
-const borne = (v, a, b) => Math.max(a, Math.min(b, v));
-const lisse = t => { t = borne(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
-const sortieDouce = t => { t = borne(t, 0, 1); return 1 - Math.pow(1 - t, 3); };
+/* zone utile de l'application : sous l'étiquette (y 114), au-dessus du sous-titre (y 870) */
+const ZONE = { haut: 132, bas: 852 };
+
+/* ---------------------------------------------------------------- outils */
+const borne = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lisse = t => { t = borne(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const easeOut = x => 1 - Math.pow(1 - borne(x), 3);
+const back = (x, s) => { const c3 = s + 1; return 1 + c3 * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2); };
+const r1 = x => Math.round(x * 10) / 10;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const mmss = s => { s = Math.max(0, Math.floor(s + 1e-6)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const enClair = s => { s = Math.max(0, Math.floor(s + 1e-6)); const m = Math.floor(s / 60), r = s % 60; return m ? `${m} min ${String(r).padStart(2, '0')} s` : `${r} s`; };
-const COCHE = '<svg viewBox="0 0 24 24"><path d="M5.5 12.5 L10 17 L18.5 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const glisse = (t, t0, amp) => { const p = borne((t - t0) / 0.5); return { o: borne((t - t0) / 0.27), dx: -amp * (1 - back(p, 3.2)) }; };
 
-/* ---------------------------------------------------------------------
-   Dessin des repères (HTML statique : colonne, cartons) et CSS des calques
-   --------------------------------------------------------------------- */
-const texteRepere = (r, t) => String(t).replace(/\{n\}/g, r.n);
-function marqueHTML(r, cls = '', attrs = '') {
-  const M = CONFIG.marque;
-  if (M.forme === 'etiquette') return `<div class="vm-m vm-e ${cls}" ${attrs}><i class="ac"></i><b class="at">${esc(texteRepere(r, r.etiquette || M.texteAttente))}</b><span class="fa">${esc(texteRepere(r, M.texteFait))}</span></div>`;
-  return `<div class="vm-m vm-p ${cls}" ${attrs}><i class="ac"></i><b class="at">${esc(texteRepere(r, M.texteAttente))}</b><span class="fa">${COCHE}</span></div>`;
+/* largeurs de texte (Inter Bold), mesurées dans la page puis gardées en cache */
+const LARGEURS = new Map();
+async function mesurer(st, liste) {
+  const manque = liste.filter(([t, s]) => !LARGEURS.has(s + '|' + t));
+  if (!manque.length) return;
+  const r = await st.page.evaluate(async l => { await document.fonts.load('700 40px Inter'); const c = document.createElement('canvas').getContext('2d'); return l.map(([t, s, w]) => { c.font = `${w || 700} ${s}px Inter`; return c.measureText(t).width; }); }, manque);
+  manque.forEach(([t, s], i) => LARGEURS.set(s + '|' + t, r[i]));
 }
-function cssCalques() {
-  const M = CONFIG.marque, c = M.couleurs, t = M.taille, A = CONFIG.couleurs.accent, Tc = CONFIG.couleurs.texteCarton;
-  return `
-#vm{position:absolute;left:0;top:0;width:100%;height:100%;z-index:9}
-#vm>div{position:absolute;display:none}
-.vm-m{position:relative;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Sans',sans-serif;font-weight:600;color:${c.texte};line-height:1;box-shadow:0 3px 10px rgba(16,28,26,.22);background:${c.attente}}
-.vm-m .ac,.vm-m .fa{position:absolute;inset:0;border-radius:inherit}
-.vm-m .at{position:relative;font-weight:600}
-.vm-p{width:${t}px;height:${t}px;border-radius:50%;font-size:${Math.round(t * 0.48)}px}
-.vm-p .ac{background:${c.actif};opacity:0}
-.vm-p .fa{background:${c.fait};opacity:0}
-.vm-p .fa svg{position:absolute;left:18%;top:18%;width:64%;height:64%}
-.vm-p .fa svg path{stroke-dasharray:24;stroke-dashoffset:24}
-.vm-e{height:${t}px;padding:0 ${Math.round(t * 0.4)}px;border-radius:${t / 2}px;font-size:${Math.round(t * 0.42)}px;white-space:nowrap}
-.vm-e .ac{inset:-5px;box-shadow:0 0 0 3px #fff,0 0 22px ${c.actif};opacity:0}
-.vm-e .fa{background:${c.fait};display:flex;align-items:center;justify-content:center;opacity:0}
-#vm-col{right:${M.colonne.right}px;top:${M.colonne.top}px;flex-direction:column;align-items:flex-end;gap:${M.colonne.gap}px}
-#vm-chrono{right:22px;top:72px;min-width:236px;background:rgba(255,255,255,.95);color:#14332E;border-radius:14px;padding:12px 18px 10px;box-shadow:0 6px 20px rgba(16,28,26,.22);font-family:'IBM Plex Sans',sans-serif;border-left:5px solid ${A}}
-#vm-chrono .h{display:flex;align-items:baseline;gap:14px;white-space:nowrap}
-#vm-chrono .heure{font-size:22px;font-weight:600;color:#14332E}
-#vm-chrono .sep{width:1px;height:26px;background:#C9D2CF;align-self:center}
-#vm-chrono .t{font-size:34px;font-weight:600;color:${A};font-variant-numeric:tabular-nums;letter-spacing:.01em}
-#vm-chrono.fige .t{color:#14332E}
-#vm-chrono .m{font-size:15px;color:#4A5B57;margin-top:2px;letter-spacing:.02em}
-#vm-msg{right:22px;top:176px;background:${A};color:#fff;font-family:'IBM Plex Sans',sans-serif;font-size:21px;font-weight:600;padding:10px 18px;border-radius:12px;box-shadow:0 6px 18px rgba(16,28,26,.25);white-space:nowrap}
-#vm-halo{border:4px solid ${A};border-radius:14px;box-shadow:0 0 0 6px rgba(28,156,138,.22),0 0 30px rgba(28,156,138,.55)}
-.vm-m.grande{transform:scale(${(150 / t).toFixed(3)});margin:${Math.round((150 - t) / 2)}px 0;box-shadow:0 4px 12px rgba(0,0,0,.3)}
-.vm-m.grande .ac{opacity:1}
-.vm-m.faite .fa{opacity:1}.vm-m.faite .at{opacity:0}.vm-m.faite .fa svg path{stroke-dashoffset:0}
-.vm-rappel{font-size:54px;font-weight:500;line-height:1.2;color:${Tc};text-wrap:balance;max-width:1500px}
-.vm-titre2{color:#7FD3C4 !important}
-.vm-rang{display:flex;gap:30px;justify-content:center;align-items:center;flex-wrap:wrap;max-width:1700px}
-.vm-rang .vm-m{box-shadow:none}
-.vm-rang.grand .vm-m{transform:scale(1.35);margin:0 ${Math.round(t * 0.2)}px}
-.vm-heure{font-size:40px;font-weight:600;color:rgba(255,255,255,.9);letter-spacing:.02em}
-.vm-rang.coches{gap:40px}
-.vm-rang.coches .vm-m{transform:scale(${(118 / t).toFixed(3)});margin:0 ${Math.round((118 - t) / 2)}px}
-.vm-cols{display:grid;grid-template-columns:620px 620px;gap:64px}
-.vm-cols>div{border-radius:24px;padding:40px 36px 44px;text-align:center}
-.vm-cols .pap{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18)}
-.vm-cols .hdj{background:rgba(28,156,138,.22);border:2px solid ${A}}
-.vm-cols .lab{font-size:40px;font-weight:600;color:${Tc}}
-.vm-cols .val{font-size:112px;font-weight:600;line-height:1.1;margin-top:18px;color:#fff;font-variant-numeric:tabular-nums}
-.vm-cols .pap .val{color:#E9B8A8}
-.vm-cols .hdj .val{color:#7FD3C4}
-.vm-cols .sous{font-size:30px;color:rgba(255,255,255,.82);margin-top:10px}
-.vm-phrase{font-size:72px;font-weight:600;line-height:1.3;color:${Tc};max-width:1600px}
-.vm-phrase span{display:block}
-`;
-}
+const largeur = (t, s) => { const k = s + '|' + t; if (!LARGEURS.has(k)) throw new Error(`largeur non mesurée : « ${t} » (${s} px)`); return LARGEURS.get(k); };
+const morceaux = txt => String(txt).split('*').map((x, i) => ({ t: x, o: i % 2 === 1 })).filter(x => x.t);
+const sansEtoiles = txt => String(txt).replace(/\*/g, '');
 
-/* ---------------------------------------------------------------------
-   Calques du film, côté page (installés dans chaque document) :
-   window.__studio.appliquer est enveloppé pour appliquer aussi e.vm.
-   cfg = { css, colonne } (construits en Node à partir de CONFIG)
-   --------------------------------------------------------------------- */
-function installerCalquesMatinee(cfg) {
-  const S = window.__studio; if (!S || S.vmInstalle || !cfg) return; S.vmInstalle = true;
-  const $ = id => document.getElementById(id);
+/* ---------------------------------------------------------------- dessin (SVG), d'après video/ouverture/scenes.js */
+const CROIX = (cx, cy, r, couleur) => { const a = r * 0.36; return `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r)}" fill="${couleur}"/><path d="M${r1(cx - a)} ${r1(cy - a)} L${r1(cx + a)} ${r1(cy + a)} M${r1(cx + a)} ${r1(cy - a)} L${r1(cx - a)} ${r1(cy + a)}" stroke="#fff" stroke-width="${r1(r * 0.21)}" stroke-linecap="round"/>`; };
+const COCHE = (cx, cy, r, couleur, k = 1) => { const p = `M${r1(cx - r * 0.42)} ${r1(cy + r * 0.02)} L${r1(cx - r * 0.12)} ${r1(cy + r * 0.32)} L${r1(cx + r * 0.44)} ${r1(cy - r * 0.3)}`; return `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(r)}" fill="${couleur}"/><path d="${p}" stroke="#fff" stroke-width="${r1(r * 0.21)}" stroke-linecap="round" stroke-linejoin="round" fill="none" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${(1 - borne(k)).toFixed(3)}"/>`; };
+const melange = (a, b, k) => { const h = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); const A = h(a), B = h(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * borne(k)).toString(16).padStart(2, '0')).join(''); };
+
+/* étiquette : rouge « ✕ » ; v ∈ [0,1] : bascule au vert « ✓ » (couleurs, croix → coche) ; s : échelle (saut) */
+function etiquetteSVG(txt, y, v, o = {}) {
+  const w = largeur(txt, 32.2), bw = 14 + 40 + 13 + w + 40;
+  const bord = melange(C.rougeBord, C.vert, v), fond = melange(C.rougeFond, C.vertFond, v);
+  const cx = 74, cy = y + 32;
+  const signe = v < 0.5 ? CROIX(cx, cy, 20, melange(C.rouge, C.vert, v * 2)).replace(/stroke="#fff"/, `stroke="#fff" opacity="${(1 - v * 2).toFixed(3)}"`) : COCHE(cx, cy, 20, C.vert, (v - 0.5) * 2);
+  const s = o.s || 1, ox = 41.5 + (bw - 3) / 2;
+  return `<g transform="translate(${r1(o.dx || 0)} 0) translate(${r1(ox)} ${cy}) scale(${s.toFixed(4)}) translate(${r1(-ox)} ${-cy})" opacity="${(o.op == null ? 1 : o.op).toFixed(3)}">
+    <rect x="41.5" y="${y + 1.5}" width="${r1(bw - 3)}" height="61" rx="30.5" fill="${fond}" fill-opacity="0.93" stroke="${bord}" stroke-width="3"/>
+    ${signe}
+    <text x="107" y="${y + 42.5}" font-size="32.2" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
+}
+function compteurSVG(n, s) {
+  const base = CONFIG.compteur, val = `${n} / ${NB}`;
+  const w = largeur(base + val, 29), bw = w + 46, x0 = 1880 - bw;
+  return `<g transform="translate(${r1(x0 + bw / 2)} 82) scale(${s.toFixed(4)}) translate(${r1(-x0 - bw / 2)} -82)">
+    <rect x="${r1(x0)}" y="50" width="${r1(bw)}" height="64" rx="32" fill="${C.pilule}" fill-opacity="0.82"/>
+    <text x="${r1(x0 + 21)}" y="92.5" font-size="29" font-weight="700" fill="#fff" style="white-space:pre">${esc(base)}<tspan fill="${C.vert}">${n}</tspan> / ${NB}</text></g>`;
+}
+/* pastille d'heure de la vidéo d'ouverture (x 1709 → 1880, y 160 → 215), ici chronomètre « temps réel » */
+function chronoSVG(txt, fige) {
+  const wm = largeur(CONFIG.chrono.mention, 21), wt = largeur('0:00', 32), bw = 55 + wt + 14 + wm + 22, x0 = 1880 - bw;
+  return `<g><rect x="${r1(x0)}" y="160" width="${r1(bw)}" height="55" rx="27.5" fill="${C.pilule}" fill-opacity="0.82"/>
+    <circle cx="${r1(x0 + 29)}" cy="187.5" r="12.5" fill="none" stroke="#fff" stroke-width="3"/><path d="M${r1(x0 + 29)} 180 L${r1(x0 + 29)} 188 L${r1(x0 + 35)} 192" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="${r1(x0 + 55)}" y="199" font-size="32" font-weight="700" fill="${fige ? C.vert : '#fff'}" style="font-variant-numeric:tabular-nums">${esc(txt)}</text>
+    <text x="${r1(x0 + 55 + wt + 14)}" y="196" font-size="21" font-weight="700" fill="#aab4b6">${esc(CONFIG.chrono.mention)}</text></g>`;
+}
+function messageSVG(txt, op, dy) {
+  const w = largeur(txt, 26), bw = w + 40 + 36, x0 = 1880 - bw, y = 230 + dy;
+  return `<g opacity="${op.toFixed(3)}"><rect x="${r1(x0)}" y="${r1(y)}" width="${r1(bw)}" height="52" rx="26" fill="${C.vertFond}" fill-opacity="0.93" stroke="${C.vert}" stroke-width="3"/>
+    ${COCHE(x0 + 30, y + 26, 14, C.vert, 1)}<text x="${r1(x0 + 54)}" y="${r1(y + 35)}" font-size="26" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
+}
+/* sous-titre : bandeau noir 87 % centré en bas, Inter Bold 46,3 px, mots-clés orange ; ligne 2 plus petite dessous */
+function sousTitreSVG(l1, l2, op, s) {
+  const m = morceaux(l1), w1 = largeur(sansEtoiles(l1), 46.3), w2 = l2 ? largeur(l2, 30) : 0;
+  const bw = Math.max(w1, w2) + 74, x0 = 960 - bw / 2, h = l2 ? 139 : 93, y0 = 1009 - h;
+  const ts = m.map(x => `<tspan fill="${x.o ? C.orange : '#fff'}">${esc(x.t)}</tspan>`).join('');
+  return `<g opacity="${op.toFixed(3)}" transform="translate(960 ${r1(y0 + h / 2)}) scale(${s.toFixed(4)}) translate(-960 ${r1(-(y0 + h / 2))})">
+    <rect x="${r1(x0)}" y="${y0}" width="${r1(bw)}" height="${h}" rx="22" fill="#010304" fill-opacity="0.87"/>
+    <text x="960" y="${l2 ? y0 + 62 : 978}" font-size="46.3" font-weight="700" text-anchor="middle" style="white-space:pre">${ts}</text>
+    ${l2 ? `<text x="960" y="${y0 + 111}" font-size="30" font-weight="700" fill="#fff" fill-opacity="0.78" text-anchor="middle">${esc(l2)}</text>` : ''}</g>`;
+}
+function haloSVG(b, op) {
+  return `<g opacity="${op.toFixed(3)}"><rect x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.width)}" height="${r1(b.height)}" rx="14" fill="none" stroke="${C.orange}" stroke-opacity="0.28" stroke-width="14"/>
+    <rect x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.width)}" height="${r1(b.height)}" rx="14" fill="none" stroke="${C.orange}" stroke-width="4"/></g>`;
+}
+/* fonds des cartons (relevés sur l'original) */
+let NUM = 0;
+const fondChaud = (cy = 540, centre = '#2f2212', r = 1100) => { const id = 'fc' + (NUM++); return `<defs><radialGradient id="${id}" cx="960" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${centre}"/><stop offset="0.5" stop-color="#1a140d"/><stop offset="0.85" stop-color="#090b0c"/><stop offset="1" stop-color="#060a0b"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#${id})"/>`; };
+const fondListe = () => { const id = 'fl' + (NUM++); return `<defs><radialGradient id="${id}" cx="960" cy="0" r="1060" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#10291c"/><stop offset="0.45" stop-color="#0e1a13"/><stop offset="0.9" stop-color="#0c0d0c"/><stop offset="1" stop-color="#0b0b0b"/></radialGradient></defs><rect width="${W}" height="${H}" fill="#090a0a"/><rect width="${W}" height="${H}" fill="url(#${id})"/>`; };
+
+/* ---------------------------------------------------------------- calque dans la page */
+function installerCalqueSVG() {
+  const S = window.__studio; if (!S || S.vmInstalle) return; S.vmInstalle = true;
   const injecter = () => {
-    if (!document.getElementById('vm-style')) { const s = document.createElement('style'); s.id = 'vm-style'; s.textContent = cfg.css; (document.head || document.body).appendChild(s); }
-    const r = $('vs-racine'); if (!r) return;
-    if ($('vm') && $('vm').parentNode === r) return;
-    const d = document.createElement('div'); d.id = 'vm';
-    d.innerHTML = `<div id="vm-col">${cfg.colonne}</div>`
-      + '<div id="vm-chrono"><div class="h"><span class="heure"></span><span class="sep"></span><span class="t"></span></div><div class="m"></div></div><div id="vm-msg"></div><div id="vm-halo"></div>';
-    r.appendChild(d);
-  };
-  const vis = (el, on, disp) => { const v = on ? (disp || 'block') : 'none'; if (el.style.display !== v) el.style.display = v; };
-  const vm = e => {
-    injecter(); if (!$('vm')) return;
-    const col = $('vm-col'); vis(col, !!e.col, 'flex');
-    if (e.col) {
-      col.style.opacity = e.col.o;
-      [...col.children].forEach((p, k) => { const x = e.col.p[k]; if (!x) return; p.style.transform = `scale(${x.s})`; p.querySelector('.ac').style.opacity = x.t; p.querySelector('.at').style.opacity = x.num; p.querySelector('.fa').style.opacity = x.fa; const pa = p.querySelector('path'); if (pa) pa.style.strokeDashoffset = (24 * (1 - x.coche)).toFixed(2); });
-    }
-    const ch = $('vm-chrono'); vis(ch, !!e.chrono);
-    if (e.chrono) { const c = e.chrono; ch.style.opacity = c.o; ch.classList.toggle('fige', !!c.fige); const q = s => ch.querySelector(s); if (q('.heure').textContent !== c.heure) q('.heure').textContent = c.heure; if (q('.t').textContent !== c.txt) q('.t').textContent = c.txt; if (q('.m').textContent !== c.mention) q('.m').textContent = c.mention; }
-    const m = $('vm-msg'); vis(m, !!e.msg);
-    if (e.msg) { if (m.textContent !== e.msg.txt) m.textContent = e.msg.txt; m.style.opacity = e.msg.o; m.style.transform = `translateY(${e.msg.y}px)`; }
-    const h = $('vm-halo'); vis(h, !!e.halo);
-    if (e.halo) { h.style.left = e.halo.x + 'px'; h.style.top = e.halo.y + 'px'; h.style.width = e.halo.w + 'px'; h.style.height = e.halo.h + 'px'; h.style.opacity = e.halo.o; }
+    const r = document.getElementById('vs-racine'); if (!r) return null;
+    let d = document.getElementById('vm');
+    if (!d || d.parentNode !== r) { if (d) d.remove(); d = document.createElement('div'); d.id = 'vm'; d.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:9'; d.innerHTML = '<svg id="vm-svg" xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" style="position:absolute;left:0;top:0;font-family:Inter,sans-serif;font-kerning:normal"></svg>'; r.appendChild(d); d.dataset.v = ''; }
+    return d;
   };
   const a = S.appliquer;
-  S.appliquer = e => { const p = a(e); try { if (e && e.vm) vm(e.vm); } catch (x) { /* calque facultatif */ } return p; };
+  S.appliquer = e => { const p = a(e); try { if (e && e.vm != null) { const d = injecter(); if (d && d.dataset.v !== e.vm) { d.firstChild.innerHTML = e.vm; d.dataset.v = e.vm; } } } catch (x) { /* calque facultatif */ } return p; };
 }
 
-/* ---------------------------------------------------------------------
-   Calques du film, côté Node : état calculé pour chaque image
-   --------------------------------------------------------------------- */
+/* ---------------------------------------------------------------- état du calque (Node), une image = un pas */
 async function installer(st) {
-  st.vm = { col: { f0: null, f1: null }, actif: null, fActif: 0, coches: {}, chrono: { f0: null, fFin: null, fCache: null }, msg: null, halo: null };
+  st.vm = { etq: null, cpt: { n: 0, f0: null, fPop: -1e9, cache: null }, chrono: { f0: null, fFin: null, fCache: null }, msg: null, st: null, halo: null, carte: null, noir: [], resolus: {}, bascules: {} };
   const etat0 = st.etat.bind(st);
-  st.etat = () => { const e = etat0(); e.vm = etatVM(st); return e; };
-  const cfg = { css: cssCalques(), colonne: REPERES.map(r => marqueHTML(r)).join('') };
-  await st.contexte.addInitScript(installerCalquesMatinee, cfg);
-  await st.page.evaluate(installerCalquesMatinee, cfg);
-  /* messages de l'application (toasts de 4 s en temps réel) masqués : leur durée à l'image dépendrait de la vitesse de rendu */
+  st.etat = () => { const e = etat0(); e.vm = svgImage(st); return e; };
+  await st.contexte.addInitScript(installerCalqueSVG);
+  await st.page.evaluate(installerCalqueSVG);
+  /* messages de l'application (toasts) masqués : leur durée à l'image dépendrait de la vitesse de rendu (minuteries en temps réel) */
   await st.page.addStyleTag({ content: '#toast-root{display:none !important}' });
+  /* largeurs nécessaires au dessin */
+  const L = [];
+  PROBLEMES.forEach(r => { L.push([r.etiquette, 32.2]); if (r.sousTitre) { L.push([sansEtoiles(r.sousTitre[0]), 46.3]); L.push([r.sousTitre[1], 30]); } });
+  for (let n = 0; n <= NB; n++) L.push([CONFIG.compteur + `${n} / ${NB}`, 29]);
+  L.push([CONFIG.chrono.mention, 21], ['0:00', 32], [CONFIG.chrono.fin, 26]);
+  await mesurer(st, L);
   await st.appliquer(false);
 }
 
-function etatVM(st) {
-  const V = st.vm, f = st.f, ips = st.ips, k = (a, d) => borne((f - a) / Math.max(1, d * ips), 0, 1), e = {};
-  if (V.col.f0 != null && f >= V.col.f0) {
-    let o = lisse(k(V.col.f0, 0.5)); if (V.col.f1 != null && f >= V.col.f1) o *= 1 - lisse(k(V.col.f1, 0.4));
-    if (o > 0.001) e.col = { o: +o.toFixed(3), p: REPERES.map(r => etatMarque(V, r.n, f, k)) };
+function svgImage(st) {
+  NUM = 0;
+  const V = st.vm, f = st.f, ips = st.ips, t = f / ips, k = (a, d) => borne((f - a) / Math.max(1, d * ips));
+  let s = '';
+  /* carton plein écran (sous les pilules) */
+  if (V.carte && f >= V.carte.f0) s += V.carte.dessin((f - V.carte.f0) / ips, st);
+  /* halo de surlignage */
+  if (V.halo && f >= V.halo.f0) { let o = easeOut(k(V.halo.f0, 0.25)); if (V.halo.f1 != null && f >= V.halo.f1) o *= 1 - lisse(k(V.halo.f1, 0.3)); if (o > 0.001) s += haloSVG(V.halo.b, o); }
+  /* étiquette en haut à gauche */
+  const E = V.etq;
+  if (E && f >= E.f0) {
+    const g = glisse(t, E.f0 / ips, 26);
+    const v = E.fVert != null && f >= E.fVert ? lisse(k(E.fVert, 0.35)) : 0;
+    const saut = E.fVert != null && f >= E.fVert ? 1 + 0.13 * (1 - easeOut(k(E.fVert, 0.5))) * Math.min(1, (f - E.fVert) / Math.max(1, 0.06 * ips)) : 1;
+    let op = g.o; if (E.f1 != null && f >= E.f1) op *= 1 - lisse(k(E.f1, 0.27));
+    if (op > 0.001) s += etiquetteSVG(E.txt, 50, v, { dx: g.dx, s: saut, op });
   }
-  const C = V.chrono;
-  if (C.f0 != null && f >= C.f0) {
-    let o = lisse(k(C.f0, 0.4)); if (C.fCache != null && f >= C.fCache) o *= 1 - lisse(k(C.fCache, 0.4));
-    const fin = C.fFin != null ? Math.min(f, C.fFin) : f;
-    if (o > 0.001) e.chrono = { o: +o.toFixed(3), heure: CONFIG.chrono.heure, mention: CONFIG.chrono.mention, txt: mmss((fin - C.f0) / ips), fige: C.fFin != null && f >= C.fFin };
+  /* compteur */
+  const K = V.cpt;
+  if (K.f0 != null && f >= K.f0 && !(K.cache != null && f >= K.cache)) {
+    const sc = f >= K.fPop ? 1 + 0.13 * (1 - easeOut(k(K.fPop, 0.5))) : 1;
+    s += `<g opacity="${easeOut(k(K.f0, 0.3)).toFixed(3)}">${compteurSVG(K.n, sc)}</g>`;
   }
-  if (V.msg && f >= V.msg.f0) {
-    const ke = sortieDouce(k(V.msg.f0, 0.4)); let o = ke; if (f >= V.msg.f1) o *= 1 - lisse(k(V.msg.f1, 0.4));
-    if (o > 0.001) e.msg = { txt: V.msg.txt, o: +o.toFixed(3), y: +(-10 * (1 - ke)).toFixed(2) };
+  /* chronomètre */
+  const Ch = V.chrono;
+  if (Ch.f0 != null && f >= Ch.f0 && !(Ch.fCache != null && f >= Ch.fCache)) {
+    const fin = Ch.fFin != null ? Math.min(f, Ch.fFin) : f;
+    s += `<g opacity="${easeOut(k(Ch.f0, 0.3)).toFixed(3)}">${chronoSVG(mmss((fin - Ch.f0) / ips), Ch.fFin != null && f >= Ch.fFin)}</g>`;
   }
-  if (V.halo && f >= V.halo.f0) {
-    let o = sortieDouce(k(V.halo.f0, 0.25)); if (V.halo.f1 != null && f >= V.halo.f1) o *= 1 - lisse(k(V.halo.f1, 0.3));
-    if (o > 0.001) { const b = V.halo.b; e.halo = { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), o: +o.toFixed(3) }; }
-  }
-  return e;
+  if (V.msg && f >= V.msg.f0) { const ke = easeOut(k(V.msg.f0, 0.4)); let o = ke; if (V.msg.f1 != null && f >= V.msg.f1) o *= 1 - lisse(k(V.msg.f1, 0.4)); if (o > 0.001) s += messageSVG(V.msg.txt, o, -8 * (1 - ke)); }
+  /* sous-titre */
+  const S = V.st;
+  if (S && f >= S.f0) { const p = borne((f - S.f0) / (0.25 * ips)); let o = p; if (S.f1 != null && f >= S.f1) o *= 1 - borne((f - S.f1) / (0.27 * ips)); if (o > 0.001) s += sousTitreSVG(S.l1, S.l2, o, 0.965 + 0.035 * easeOut(p)); }
+  /* fondu au noir (par-dessus tout) */
+  let noir = 0; V.noir.forEach(n => { if (f >= n.f0 && f <= n.f1) noir = Math.max(noir, n.fn((f - n.f0) / Math.max(1, n.f1 - n.f0))); });
+  if (noir > 0.001) s += `<rect width="${W}" height="${H}" fill="#000" opacity="${borne(noir).toFixed(4)}"/>`;
+  return s;
 }
-/* état d'un repère de la colonne : t = mise en avant (en cours), num = texte « attente », fa = couche « fait », coche = tracé de la coche, s = échelle */
-function etatMarque(V, i, f, k) {
-  const pastille = CONFIG.marque.forme !== 'etiquette';
-  const fc = V.coches[i];
-  if (fc != null && f >= fc) {
-    const kk = k(fc, 0.5), coche = sortieDouce((kk - 0.2) / 0.8);
-    const s = kk >= 1 ? 1 : 1.12 * (1 - kk) + kk + 0.22 * Math.sin(Math.PI * kk);
-    return { t: pastille ? 1 : +(1 - kk).toFixed(3), s: +s.toFixed(3), num: +(1 - borne(kk / 0.35, 0, 1)).toFixed(3), fa: pastille ? 1 : +coche.toFixed(3), coche: +coche.toFixed(3) };
-  }
-  if (V.actif === i && f >= V.fActif) { const ka = lisse(k(V.fActif, 0.35)); return { t: +ka.toFixed(3), s: +(1 + 0.12 * ka).toFixed(3), num: 1, fa: 0, coche: 0 }; }
-  return { t: 0, s: 1, num: 1, fa: 0, coche: 0 };
+
+/* ---------------------------------------------------------------- outils de mise en scène */
+/* sous-titre (au moins 3 s à l'écran ; jamais deux à la fois) */
+async function tenir(st, min = 3.05) { const S = st.vm.st; if (!S || S.f1 != null) return; const vu = (st.f - S.f0) / st.ips; if (vu < min) await st.attendre(min - vu); }
+async function sousTitre(st, l1, l2) {
+  await mesurer(st, [[sansEtoiles(l1), 46.3]].concat(l2 ? [[l2, 30]] : []));
+  const S = st.vm.st; let f0 = st.f;
+  if (S && S.f1 == null) { await tenir(st); S.f1 = st.f; f0 = st.f + st.n(0.27); }
+  st.vm.st = { l1, l2: l2 || '', f0, f1: null };
+  (st.vm.journalST = st.vm.journalST || []).push(st.vm.st);
 }
+async function effacerSousTitre(st) { const S = st.vm.st; if (S && S.f1 == null) { await tenir(st); S.f1 = st.f; } }
 
-
-/* ---------------------------------------------------------------------
-   Outils de mise en scène
-   --------------------------------------------------------------------- */
-/* sous-titre visible au moins 3 s avant d'être remplacé (le studio garantit 2,5 s) */
-async function tenir(st, min = 3.05) { const s = st.sousTitreActif(); if (!s) return; const vu = (st.f - s.f0) / st.ips; if (vu < min) await st.attendre(min - vu); }
-async function sousTitre(st, r) { await tenir(st); await st.sousTitre(...r.sousTitre); }
-
-/* boîte d'écran (zoom compris) d'un élément, ou de son texte seul (o.texte ; o.tous : tous les éléments correspondants) */
+/* boîte d'écran (zoom compris) d'un élément, ou de son texte seul (o.texte) */
 async function boiteDe(st, cible, o = {}) {
   const b = o.texte ? await st.page.locator(cible).evaluateAll((els, premier) => { if (premier) els = els.slice(0, 1); const R = []; els.forEach(el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (!n.nodeValue.trim()) continue; const r = document.createRange(); r.selectNodeContents(n); [...r.getClientRects()].forEach(x => { if (x.width && x.height) R.push(x); }); } }); if (!R.length) return null; const x = Math.min(...R.map(b => b.left)), y = Math.min(...R.map(b => b.top)), x2 = Math.max(...R.map(b => b.right)), y2 = Math.max(...R.map(b => b.bottom)); return { x, y, width: x2 - x, height: y2 - y }; }, !o.tous)
     : await st.boite(cible);
   if (!b) throw new Error('Boîte introuvable : ' + cible);
   return b;
 }
-/* halo vert d'eau autour d'une boîte d'écran (ou d'un élément), pendant `duree` s ; la caméra ne bouge pas pendant ce temps */
+async function unionBoites(st, cibles) {
+  const B = []; for (const c of cibles) B.push(await st.boite(c));
+  const x = Math.min(...B.map(b => b.x)), y = Math.min(...B.map(b => b.y)), x2 = Math.max(...B.map(b => b.x + b.width)), y2 = Math.max(...B.map(b => b.y + b.height));
+  return { x, y, width: x2 - x, height: y2 - y };
+}
+/* halo orange autour d'une boîte d'écran (ou d'un élément), `duree` s ; la caméra ne bouge pas pendant ce temps */
 async function halo(st, cible, duree = 1.6, o = {}) {
   const b0 = cible && typeof cible === 'object' && 'width' in cible ? cible : await boiteDe(st, cible, o);
   const p = o.marge != null ? o.marge : 10;
-  /* bord droit avant la colonne des pastilles (x ≥ 1820) */
-  const b = { x: borne(b0.x - p, 6, W - 20), y: borne(b0.y - p, 6, H - 20) }; b.width = Math.min(1808, b0.x + b0.width + p) - b.x; b.height = Math.min(H - 6, b0.y + b0.height + p) - b.y;
+  const b = { x: borne(b0.x - p, 8, W - 20), y: borne(b0.y - p, 8, H - 20) }; b.width = Math.min(W - 8, b0.x + b0.width + p) - b.x; b.height = Math.min(H - 8, b0.y + b0.height + p) - b.y;
   st.vm.halo = { b, f0: st.f, f1: null };
   await st.attendre(Math.max(0.3, duree - 0.3));
   st.vm.halo.f1 = st.f; await st.attendre(0.3);
   st.vm.halo = null;
 }
-/* zoom sur une boîte du contenu (coordonnées à 1×), centrée dans la zone utile au-dessus du sous-titre */
+/* halo qui reste pendant la bascule au vert : renvoie la fonction qui l'éteint */
+function haloDebut(st, b0, marge = 10) {
+  const b = { x: borne(b0.x - marge, 8, W - 20), y: borne(b0.y - marge, 8, H - 20) }; b.width = Math.min(W - 8, b0.x + b0.width + marge) - b.x; b.height = Math.min(H - 8, b0.y + b0.height + marge) - b.y;
+  st.vm.halo = { b, f0: st.f, f1: null };
+  return async () => { if (!st.vm.halo) return; st.vm.halo.f1 = st.f; await st.attendre(0.3); st.vm.halo = null; };
+}
+/* zoom sur une boîte du contenu (coordonnées à 1×), centrée dans la zone utile ; o.ancre = { x, ecran } : le point x du contenu est placé à l'abscisse `ecran` */
 async function zoomBoite(st, b, echelle, duree = 1.0, o = {}) {
   const yZ = (ZONE.haut + ZONE.bas) / 2 + (o.dy || 0), uc = { x: b.x + b.width / 2 + (o.dx || 0), y: b.y + b.height / 2 };
   const cy = uc.y + H / (2 * echelle) - yZ / echelle;
-  /* o.ancre = { x, ecran } : le point x du contenu est placé à l'abscisse `ecran` (pour que la colonne des pastilles tombe sur une marge vide) */
   const cx = o.ancre ? o.ancre.x - o.ancre.ecran / echelle + W / (2 * echelle) : uc.x;
   await st.zoom({ x: cx, y: cy }, echelle, duree);
 }
+const cadre = (st, cible, echelle, o = {}) => cadrer(st, cible, echelle, Object.assign({ haut: ZONE.haut, bas: ZONE.bas }, o));
 /* curseur posé juste sous un élément (jamais sur le texte commenté) */
 async function curseurSous(st, cible, duree = 0.6, o = {}) {
   const b = cible && typeof cible === 'object' && 'width' in cible ? cible : await st.boite(cible);
   await st.deplacer(b.x + Math.min(b.width * (o.fx != null ? o.fx : 0.45), 360), b.y + b.height + (o.dy != null ? o.dy : 20), duree);
 }
-/* fenêtre de séance ouverte : aucun champ pré-sélectionné à l'image, menus « ⋯ » refermés */
 async function nettoyer(st) { await st.coulisse(p => p.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); document.querySelectorAll('details.menu[open]').forEach(d => d.removeAttribute('open')); })); }
-/* le repère r se coche ; si c'est la scène qui arrête le compteur (CONFIG.chrono.arretApres), le compteur se fige et le message s'affiche */
-async function cocher(st, r, apres = 0.6) {
-  st.vm.coches[r.n] = st.f; if (st.vm.actif === r.n) st.vm.actif = null;
-  if (r.scene === CONFIG.chrono.arretApres && st.vm.chrono.f0 != null && st.vm.chrono.fFin == null) {
-    st.vm.chrono.fFin = st.f;
-    st.vm.msg = { txt: CONFIG.chrono.fin, f0: st.f, f1: st.f + st.n(3.4) };
-    await st.attendre(Math.max(apres, 3.6)); return;
+const rampePermise = st => st.vm.chrono.f0 == null || st.vm.chrono.fFin != null;
+
+/* fondus au noir de la vidéo d'ouverture : 0,367 s d'assombrissement, une image noire, 0,4 s d'éclaircissement */
+/* chaque fondu est noté (st.vm.fondus, en images) : controle.js les reconnaît comme noirs voulus */
+const noterFondu = (st, f0, f1) => { const F = st.vm.fondus = st.vm.fondus || []; const d = F[F.length - 1]; if (d && f0 <= d[1] + 1) d[1] = Math.max(d[1], f1); else F.push([f0, f1]); };
+async function versNoir(st, d = 0.367) { const N = Math.max(1, st.n(d)), f0 = st.f; st.vm.noir.push({ f0, f1: f0 + N, fn: x => x }); await st.images(N); st.vm.noir.push({ f0: st.f, f1: 1e12, fn: () => 1 }); await st.images(1); noterFondu(st, f0, st.f); }
+async function depuisNoir(st, d = 0.4) { const N = Math.max(1, st.n(d)), f0 = st.f; st.vm.noir = [{ f0, f1: f0 + N, fn: x => 1 - x }]; await st.images(N); st.vm.noir = []; noterFondu(st, f0, st.f); }
+
+/* bascule au vert de l'étiquette en cours + saut du compteur ; arrêt du chronomètre si c'est la scène prévue */
+async function resoudre(st, r, apres = 0.6) {
+  const V = st.vm;
+  V.etq.fVert = st.f; V.cpt.n = Object.keys(V.resolus).length + 1; V.cpt.fPop = st.f; V.resolus[r.n] = true; V.bascules[r.n] = st.f;
+  if (r.scene === CONFIG.chrono.arretApres && V.chrono.f0 != null && V.chrono.fFin == null) {
+    V.chrono.fFin = st.f;
+    V.msg = { txt: CONFIG.chrono.fin, f0: st.f + st.n(0.3), f1: null };
   }
   await st.attendre(apres);
 }
-/* rampes de vitesse permises seulement une fois le compteur arrêté */
-const rampePermise = st => st.vm.chrono.f0 == null || st.vm.chrono.fFin != null;
 
-/* carton de rappel : grand repère + « Sur papier : … » ; le repère de la colonne passe « en cours ».
-   La colonne apparaît avec le premier rappel ; le compteur démarre quand le premier écran de l'application apparaît. */
-async function rappel(st, r, pendant, o = {}) {
-  await tenir(st);
-  if (st.vm.col.f0 == null) st.vm.col.f0 = st.f;
-  st.vm.actif = r.n; st.vm.fActif = st.f;
-  const html = `<div data-i="0">${marqueHTML(r, 'grande')}</div><p class="vm-rappel" data-i="1">${esc(r.rappel)}</p>`; /* data-i sur une enveloppe : la cascade du carton ne doit pas écraser l'échelle du repère */
-  await st.carton({ type: 'rappel', titre: `Rappel ${r.n}`, html, nItems: 2, entree: o.entree != null ? o.entree : 0.3, duree: o.duree != null ? o.duree : 1.45, sortie: 0.45, ecart: 0.2,
-    pendant: async (p, s) => { s.cam = { s: 1, cx: W / 2, cy: H / 2 }; s.vm.halo = null; if (pendant) await pendant(p, s);
-      await p.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && !a.closest('#modal-root')) a.blur(); document.querySelectorAll('details.menu[open]').forEach(d => d.removeAttribute('open')); }); await s.stable(); } });
-  if (st.vm.chrono.f0 == null) st.vm.chrono.f0 = st.f;
+/* carton d'un problème : fond chaud, étiquette rouge centrée (agrandie), fondus au noir ; `pendant` s'exécute dans le noir.
+   Puis l'application revient ; l'étiquette entre en haut à gauche (même glissement), le sous-titre 0,43 s après le noir. */
+async function carton(st, r, pendant, o = {}) {
+  await effacerSousTitre(st);
+  if (st.vm.etq && st.vm.etq.f1 == null) st.vm.etq.f1 = st.f;
+  await versNoir(st);
+  st.cacherCurseur();
+  st.vm.halo = null; st.vm.msg = st.vm.msg && st.vm.msg.f1 == null ? Object.assign(st.vm.msg, { f1: st.f }) : st.vm.msg;
+  const ech = 1.5, txt = r.etiquette, w = largeur(txt, 32.2), bw = 14 + 40 + 13 + w + 40;
+  st.vm.carte = { f0: st.f, dessin: (t) => {
+    const g = glisse(t, 0.3, 26 * ech);
+    const cx = 41.5 + (bw - 3) / 2;
+    return fondChaud() + `<g transform="translate(${r1(960 - cx * ech + g.dx)} ${r1(540 - 82 * ech)}) scale(${ech})">${etiquetteSVG(txt, 50, 0, { op: g.o })}</g>`;
+  } };
+  await depuisNoir(st);
+  await st.attendre(o.duree != null ? o.duree : 1.5);
+  await versNoir(st);
+  st.vm.carte = null;
+  await st.coulisse(async (p, s) => { s.cam = { s: 1, cx: W / 2, cy: H / 2 }; if (pendant) await pendant(p, s); await p.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && !a.closest('#modal-root')) a.blur(); document.querySelectorAll('details.menu[open]').forEach(d => d.removeAttribute('open')); }); await s.stable(); });
+  if (st.vm.chrono.f0 == null && o.demarrer) st.vm.chrono.f0 = st.f;   /* le chronomètre part avec le tableau de bord */
   st.montrerCurseur();
+  const f0 = st.f;
+  st.vm.etq = { txt, f0: f0 + st.n(0.43), fVert: null, f1: null };
+  await depuisNoir(st);
+  const ligne = r.sousTitre || [];
+  if (ligne.length) { await st.attendre(Math.max(0, 0.43 - 0.4)); await sousTitre(st, ligne[0], ligne[1]); }
 }
-/* mises en état en coulisse (pendant un carton) : les scènes restent jouables dans un autre ordre */
-async function versDossier(st, p, tab = 'plan') { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('patient', { id: st.adam, tab }); await p.evaluate(() => { (document.scrollingElement || document.documentElement).scrollTop = 0; }); }
-async function fenetreSeanceOuverte(st, p) { return p.evaluate(() => !!document.querySelector('#modal-root form [name="poids"]')); }
 
-/* ---------------------------------------------------------------------
-   Préparation, ouverture (0)
-   --------------------------------------------------------------------- */
+/* ---------------------------------------------------------------- préparation, ouverture */
 async function preparer(st) {
   await installer(st);
   await st.coulisse(async p => {
@@ -329,141 +352,166 @@ async function preparer(st) {
 async function ouverture(st) {
   st.cacherCurseur();
   const O = CONFIG.ouverture;
-  const html = `<h1 class="vs-titre" data-i="0">${esc(O.l1)}</h1><h1 class="vs-titre vm-titre2" data-i="1">${esc(O.l2)}</h1>`
-    + `<div class="vm-rang grand" data-i="2">${REPERES.map(r => marqueHTML(r)).join('')}</div><p class="vm-heure" data-i="3">${esc(O.heure)}</p>`;
-  await st.carton({ type: 'ouverture', titre: O.l1 + ' ' + O.l2, html, nItems: 4, entree: 0, duree: 7.5, sortie: 0.5, sortieContenu: true, ecart: 0.7 });
+  await mesurer(st, [[O.l1, 80], [O.l2, 80]]);
+  st.vm.noir = [{ f0: 0, f1: st.n(0.4), fn: x => 1 - x }]; noterFondu(st, 0, st.n(0.4));
+  st.vm.carte = { f0: st.f, dessin: (t) => {
+    const a1 = borne((t - 0.3) / 0.5), a2 = borne((t - 1.3) / 0.5), a3 = borne((t - 2.2) / 0.6);
+    return fondChaud() +
+      `<text x="960" y="430" font-size="80" font-weight="700" fill="#fff" text-anchor="middle" opacity="${a1.toFixed(3)}">${esc(O.l1)}</text>` +
+      `<text x="960" y="530" font-size="80" font-weight="700" fill="#fff" text-anchor="middle" opacity="${a2.toFixed(3)}">${esc(O.l2)}</text>` +
+      `<rect x="${r1(960 - 180 * a3)}" y="583" width="${r1(360 * a3)}" height="3" fill="#f69c3c"/>` +
+      `<text x="960" y="663" font-size="46" font-weight="500" fill="${C.orange}" text-anchor="middle" opacity="${a3.toFixed(3)}">${esc(O.date)}</text>`;
+  } };
+  st.vm.cpt = { n: 0, f0: st.f + st.n(2.6), fPop: -1e9, cache: null };
+  await st.attendre(O.prevu);   /* le carton reste affiché jusqu'au noir du premier problème */
 }
 
-/* ---------------------------------------------------------------------
-   ① Ma journée
-   --------------------------------------------------------------------- */
+/* =====================================================================
+   SCÈNES (une par problème) — chacune reçoit r = { n, etiquette, sousTitre, ... }
+   ===================================================================== */
 const JOURNEE = 'section.card:has(h2:has-text("Ma journée"))';
+const ligneAdam = st => marquer(st, 'adam-ligne', () => [...document.querySelectorAll('.jour-row')].find(r => r.querySelector('.type-seance') && /BOUKILI Adam/.test(r.innerText)));
+const ligneCtrl = st => marquer(st, 'adam-ctrl', () => [...document.querySelectorAll('.jour-row')].find(r => r.querySelector('.type-ctrl') && /BOUKILI Adam/.test(r.innerText)));
+
+/* 1 · registre → « Ma journée » */
 async function sceneJournee(st, r) {
-  await rappel(st, r, async p => { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard'); });
-  st.cur.x = 1180; st.cur.y = 640;
-  await sousTitre(st, r);
-  await st.attendre(2.6);
-  const ligne = await marquer(st, 'adam-ligne', () => [...document.querySelectorAll('.jour-row')].find(r => r.querySelector('.type-seance') && /BOUKILI Adam/.test(r.innerText)));
-  const texte = `${ligne} > div >> nth=0`;
+  await carton(st, r, async () => { await st.page.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard'); }, { demarrer: true });
+  st.cur.x = 1180; st.cur.y = 700;
+  await st.attendre(1.6);
+  const ligne = await ligneAdam(st), texte = `${ligne} > div >> nth=0`;
   const b = await boiteDe(st, texte, { texte: true });
-  await st.deplacer(b.x + 120, b.y + 10, 0.9);
-  /* badges « Aujourd'hui » (x ≥ 1306) hors champ : la colonne des pastilles tombe sur une marge vide */
-  await zoomBoite(st, { x: 270, y: b.y - 70, width: b.x + b.width - 270 + 20, height: b.height + 70 }, 1.6, 1.3, { ancre: { x: 1300, ecran: W } });
-  await curseurSous(st, texte, 0.7, { fx: 0.5, dy: 26 });
-  await st.attendre(0.8);
-  await halo(st, texte, 2.6, { texte: true, marge: 14 });
-  await cocher(st, r, 2.2);
-  /* prélèvement du jour : le dosage d'Adam, deux lignes plus bas */
-  const ctrl = await marquer(st, 'adam-ctrl', () => [...document.querySelectorAll('.jour-row')].find(r => r.querySelector('.type-ctrl') && /BOUKILI Adam/.test(r.innerText)));
-  await st.dezoom(0.7);
-  const bc = await boiteDe(st, `${ctrl} > div >> nth=0`, { texte: true });
-  await zoomBoite(st, { x: 270, y: bc.y - 40, width: 620, height: bc.height + 40 }, 1.5, 0.9, { ancre: { x: 1300, ecran: W } });
-  await curseurSous(st, `${ctrl} > div >> nth=0`, 0.6, { fx: 0.5, dy: 24 });
-  await halo(st, `${ctrl} > div >> nth=0`, 2.2, { texte: true, marge: 12 });
-  await st.attendre(0.8);
-  await st.dezoom(0.7);
-  await st.attendre(1.6);
-}
-
-/* ---------------------------------------------------------------------
-   ② La dose au poids du jour
-   --------------------------------------------------------------------- */
-async function sceneDose(st, r) {
-  /* depuis le tableau de bord (ligne d'Adam marquée par la scène journee) : un clic sur le nom ; sinon le dossier est préparé en coulisse */
-  let surTdb = false;
-  await rappel(st, r, async p => { surTdb = await p.evaluate(() => !document.querySelector('#modal-root .modal') && !!document.querySelector('[data-vs="adam-ligne"]')); if (!surTdb) await versDossier(st, p); });
-  await sousTitre(st, r);
-  await st.attendre(0.9);
-  if (surTdb) await st.naviguer(`[data-vs="adam-ligne"] button:has-text("BOUKILI Adam")`, { attente: 1.6 });
-  else await st.attendre(1.6);
-  await st.cliquer('.page-actions [data-action="cureEnregistrer"]', { apres: 0.2 });
-  await corrigerPlaceholder(st); await nettoyer(st);
-  await st.attendre(2.2);
-  /* zoom sur le poids du jour et le calcul de la dose, puis le poids frappé à vitesse normale */
-  const zp = await unionBoites(st, [`${MODAL} input[name="poids"]`, `${MODAL} #calc-dose`, `${MODAL} input[name="mgkg"]`]);
-  await zoomBoite(st, { x: zp.x, y: zp.y - 30, width: zp.width, height: zp.height + 30 }, 1.5, 1.3);
+  await st.deplacer(b.x + 160, b.y + b.height + 30, 0.9);
+  /* badges « Aujourd'hui » et boutons hors champ à droite */
+  await zoomBoite(st, { x: 150, y: b.y - 90, width: b.x + b.width - 150, height: b.height + 90 }, 1.6, 1.2, { ancre: { x: 1290, ecran: W } });
+  await curseurSous(st, texte, 0.6, { fx: 0.5, dy: 26 });
   await st.attendre(0.6);
-  await st.taper(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids, { effacer: true, rampe: false, caracteresParSeconde: 4, apres: 1.4 });
-  await curseurSous(st, `${MODAL} #calc-dose`, 0.7, { fx: 0.3, dy: 22 });
-  await st.attendre(0.5);
-  await halo(st, `${MODAL} #calc-dose`, 2.8, { marge: 8 });
-  await cocher(st, r, 0.5);
-  await st.attendre(3.0);
-  await st.dezoom(0.7);
-  await st.attendre(2.0);
+  const fin = haloDebut(st, await boiteDe(st, texte, { texte: true }), 14);
+  await st.attendre(1.2);
+  await resoudre(st, r, 1.6);
+  await fin();
+  await st.attendre(0.4);
 }
-/* défaut de l'application (signalé) : l'exemple du champ Température s'affiche « 36.8 » (point décimal) ; il est montré « 36,8 » dans le film */
-async function corrigerPlaceholder(st) { await st.coulisse(p => p.evaluate(() => { const t = document.querySelector('#modal-root input[name="temp"]'); if (t && /\d\.\d/.test(t.placeholder)) t.placeholder = t.placeholder.replace('.', ','); })); }
 
-/* ---------------------------------------------------------------------
-   ③ Les cures précédentes
-   --------------------------------------------------------------------- */
+/* 2 · archives → un clic sur le nom : la liste des cures */
 async function sceneArchives(st, r) {
-  await rappel(st, r, async p => { await versDossier(st, p); });
-  await sousTitre(st, r);
-  st.cur.x = 1000; st.cur.y = 600;
-  await st.attendre(1.6);
-  await st.vers('tbody tr:has-text("16/02/2026 08:00") >> td >> nth=1', 0.8);
-  await st.attendre(1.4);
-  /* défilement court et lent, à vitesse réelle, jusqu'à la séance du 14/09 */
-  const s30 = 'tbody tr:has-text("14/09/2026 08:00")';
-  await st.defiler(s30, { duree: 4.2, rampe: false, position: 0.32 });
-  await st.attendre(0.8);
-  const tdm = 'tbody tr:has-text("14/09/2026"):has-text("Dosage")';
-  const b = await unionBoites(st, [`${s30} >> td >> nth=0`, `${s30} >> td >> nth=3`, `${tdm} >> td >> nth=0`, `${tdm} >> td >> nth=3`]);
-  await zoomBoite(st, b, 1.4, 1.1);
-  const u = await unionBoites(st, [`${s30} >> td >> nth=0`, `${s30} >> td >> nth=3`, `${tdm} >> td >> nth=0`, `${tdm} >> td >> nth=3`]);
-  await curseurSous(st, u, 0.7, { fx: 0.5, dy: 24 });
-  await st.attendre(0.6);
-  await halo(st, u, 2.6, { marge: 6 });
-  await cocher(st, r, 0.6);
-  await st.attendre(2.0);
-}
-async function unionBoites(st, cibles) {
-  const B = []; for (const c of cibles) B.push(await st.boite(c));
-  const x = Math.min(...B.map(b => b.x)), y = Math.min(...B.map(b => b.y)), x2 = Math.max(...B.map(b => b.x + b.width)), y2 = Math.max(...B.map(b => b.y + b.height));
-  return { x, y, width: x2 - x, height: y2 - y };
+  await carton(st, r, null);
+  await st.attendre(0.5);
+  await st.naviguer('[data-vs="adam-ligne"] button:has-text("BOUKILI Adam")', { attente: 1.0 });
+  st.cur.x = Math.min(st.cur.x, 1200);
+  /* deux cures voisines (S2, S6) : au-dessus d'elles, rien que des lignes de texte ; la barre de boutons et les « ⋯ » restent hors champ */
+  const r0 = 'tbody tr:has-text("28/04/2026 08:30")', r1_ = 'tbody tr:has-text("26/05/2026 08:30")';
+  await st.defiler(r0, { duree: 0.8, rampe: false, position: 0.45 });
+  const cellules = [`${r0} >> td >> nth=0`, `${r0} >> td >> nth=3`, `${r1_} >> td >> nth=0`, `${r1_} >> td >> nth=3`];
+  await zoomBoite(st, await unionBoites(st, cellules), 1.5, 1.1);
+  const u2 = await unionBoites(st, cellules);
+  await curseurSous(st, u2, 0.6, { fx: 0.5, dy: 24 });
+  const fin = haloDebut(st, u2, 6);
+  await st.attendre(1.2);
+  await resoudre(st, r, 1.0);
+  await fin();
+  await st.dezoom(0.7);
+  /* défilement court et lent (vitesse réelle) jusqu'à la cure n° 5 */
+  await st.defiler('tbody tr:has-text("15/09/2026 08:30")', { duree: 3.0, rampe: false, position: 0.4 });
+  await st.attendre(1.0);
 }
 
-/* ---------------------------------------------------------------------
-   ④ L'information critique
-   --------------------------------------------------------------------- */
-async function sceneReaction(st, r) {
-  await rappel(st, r, async p => { await versDossier(st, p); });
-  await sousTitre(st, r);
-  st.cur.x = 1100; st.cur.y = 420;
-  await st.attendre(1.4);
+/* 3 · informations critiques → pastille de l'en-tête, puis encadré de la fenêtre de séance */
+async function sceneCritiques(st, r) {
+  await carton(st, r, async p => { await p.evaluate(() => { (document.scrollingElement || document.documentElement).scrollTop = 0; }); });
+  st.cur.x = 1100; st.cur.y = 450;
+  await st.attendre(0.8);
   const pas = 'section.card .reac-ant';
-  /* bord droit de l'en-tête (x 1567) à 1 800 px : la colonne des pastilles tombe sur la marge vide ; à 1,45× le nom d'Adam reste dans le champ */
   const bp = await st.boite(pas);
   await zoomBoite(st, { x: bp.x, y: bp.y - 60, width: bp.width, height: bp.height + 120 }, 1.45, 1.1, { ancre: { x: 1572, ecran: 1800 } });
   await curseurSous(st, pas, 0.6, { fx: 0.4, dy: 18 });
-  await st.attendre(0.4);
   await halo(st, pas, 2.2, { marge: 8 });
-  await st.attendre(0.8);
   await st.dezoom(0.7);
-  await st.attendre(0.4);
   await st.cliquer('.page-actions [data-action="cureEnregistrer"]', { apres: 0.2 });
-  await corrigerPlaceholder(st); await nettoyer(st);
+  await nettoyer(st);
   await st.attendre(0.6);
-  await cadrer(st, `${MODAL} .reac-encadre`, 1.5, { fixe: true, duree: 1.0, curseur: false });
+  await cadre(st, `${MODAL} .reac-encadre`, 1.5, { fixe: true, duree: 1.0, curseur: false });
   await curseurSous(st, `${MODAL} .reac-encadre`, 0.6, { fx: 0.5, dy: 24 });
-  await st.attendre(0.4);
-  await halo(st, `${MODAL} .reac-encadre`, 3.0, { marge: 8 });
-  await st.attendre(2.8);
-  /* fin du repère (si CONFIG.chrono.arretApres = 'reaction' : la perfusion peut commencer, le compteur s'arrête) */
-  await cocher(st, r, 0.8);
+  const fin = haloDebut(st, await st.boite(`${MODAL} .reac-encadre`), 8);
+  await st.attendre(1.6);
+  await resoudre(st, r, 2.0);
+  await fin();
+  await st.dezoom(0.6);
 }
 
-/* ---------------------------------------------------------------------
-   ⑤ Les constantes
-   --------------------------------------------------------------------- */
+/* 4 · dose → poids du jour, 140 mg, écart signalé */
+async function sceneDose(st, r) {
+  await carton(st, r, async (p, s) => { if (!(await p.evaluate(() => !!document.querySelector('#modal-root form [name="poids"]')))) { await versDossier(st, p); await p.click('.page-actions [data-action="cureEnregistrer"]'); await s.stable(); } });
+  await nettoyer(st);
+  await st.attendre(0.6);
+  const zp = await unionBoites(st, [`${MODAL} input[name="poids"]`, `${MODAL} #calc-dose`, `${MODAL} input[name="mgkg"]`]);
+  await zoomBoite(st, { x: zp.x, y: zp.y - 30, width: zp.width, height: zp.height + 30 }, 1.45, 1.1);
+  await st.attendre(0.4);
+  await st.taper(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids, { effacer: true, rampe: false, caracteresParSeconde: 4, apres: 1.0 });
+  await curseurSous(st, `${MODAL} #calc-dose`, 0.6, { fx: 0.3, dy: 22 });
+  const fin = haloDebut(st, await st.boite(`${MODAL} #calc-dose`), 8);
+  await st.attendre(1.4);
+  await resoudre(st, r, 2.2);
+  await fin();
+  await st.dezoom(0.6);
+}
+async function versDossier(st, p, tab = 'plan') { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('patient', { id: st.adam, tab }); await p.evaluate(() => { (document.scrollingElement || document.documentElement).scrollTop = 0; }); }
+
+/* 5 · contrôles et prélèvements → dosage du jour, « À traiter », feuille du jour */
+async function scenePrelevements(st, r) {
+  await carton(st, r, async p => { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard'); });
+  st.cur.x = 1180; st.cur.y = 700;
+  await st.attendre(0.6);
+  const ctrl = await ligneCtrl(st), texte = `${ctrl} > div >> nth=0`;
+  const bc = await boiteDe(st, texte, { texte: true });
+  await zoomBoite(st, { x: 150, y: bc.y - 40, width: 700, height: bc.height + 40 }, 1.5, 1.0, { ancre: { x: 1290, ecran: W } });
+  await curseurSous(st, texte, 0.6, { fx: 0.5, dy: 24 });
+  await halo(st, texte, 2.0, { texte: true, marge: 12 });
+  await st.dezoom(0.6);
+  /* les retards remontent seuls */
+  const aTraiter = 'section.card:has(h2:has-text("À traiter"))';
+  await cadre(st, aTraiter, 1.35, { duree: 1.0, curseur: false, dx: -60 });
+  const al = `${aTraiter} .alert-row:has-text("Contrôle en retard")`;
+  await curseurSous(st, `${al} >> nth=1`, 0.6, { fx: 0.5, dy: 14 });
+  await halo(st, await unionBoites(st, [`${al} >> nth=0`, `${al} >> nth=1`]), 2.0, { marge: 8 });
+  await st.dezoom(0.6);
+  /* la feuille du jour : à prélever AVANT la perfusion */
+  await st.naviguer(`${JOURNEE} button:has-text("Voir le planning")`, { attente: 0.4 });
+  await st.naviguer('button:has-text("Imprimer la feuille")', { attente: 0.6 });
+  const cell = await marquer(st, 'adam-al', () => { const tr = [...document.querySelectorAll('tr')].find(t => /BOUKILI Adam/.test(t.innerText) && t.querySelector('.fp-al')); return tr && tr.querySelector('.fp-al'); });
+  const bcell = await st.boite(cell);
+  /* la colonne « Traitement · dose prévue » (dose recalculée sur le dernier poids) reste hors champ, à gauche */
+  st.camLibre = true;   /* le cadre déborde à droite de la feuille (fond de page) */
+  await zoomBoite(st, { x: bcell.x, y: bcell.y, width: bcell.width, height: bcell.height }, 1.8, 1.1, { ancre: { x: bcell.x - 4, ecran: 30 } });
+  await st.deplacer((await st.boite(cell)).x + (await st.boite(cell)).width + 40, (await st.boite(cell)).y + 40, 0.6);
+  const fin = haloDebut(st, await st.boite(`${cell} .fp-avant`), 8);
+  await st.attendre(1.4);
+  await resoudre(st, r, 2.0);
+  await fin();
+  await st.dezoom(0.6);
+  st.camLibre = false;
+}
+
+/* 6 · temps perdu → la fenêtre de séance est prête : la perfusion peut commencer, le chronomètre s'arrête */
+async function sceneTemps(st, r) {
+  await carton(st, r, async p => { await versDossier(st, p); });
+  st.cur.x = 1100; st.cur.y = 450;
+  await st.attendre(0.5);
+  await st.cliquer('.page-actions [data-action="cureEnregistrer"]', { apres: 0.2 });
+  await nettoyer(st);
+  await st.attendre(0.8);
+  await resoudre(st, r, 0.4);
+  /* sous-titre écrit d'après la valeur mesurée */
+  const s = (st.vm.chrono.fFin - st.vm.chrono.f0) / st.ips;
+  const [l1, l2] = CONFIG.sousTitreTemps(s);
+  await sousTitre(st, l1, l2);
+  await st.attendre(3.4);
+}
+
+/* 7 · données de surveillance → constantes saisies, séance enregistrée, détail signé */
 async function sceneConstantes(st, r) {
-  /* la fenêtre de séance reste ouverte depuis la scène précédente ; sinon elle est ouverte en coulisse */
-  await rappel(st, r, async p => { if (!(await fenetreSeanceOuverte(st, p))) { await versDossier(st, p); await p.click('.page-actions [data-action="cureEnregistrer"]'); await st.stable(); } });
-  await corrigerPlaceholder(st); await nettoyer(st);
-  await sousTitre(st, r);
-  await st.attendre(0.9);
+  await carton(st, r, async (p, s) => { if (!(await p.evaluate(() => !!document.querySelector('#modal-root form [name="poids"]')))) { await versDossier(st, p); await p.click('.page-actions [data-action="cureEnregistrer"]'); await s.stable(); } });
+  await nettoyer(st);
+  await st.attendre(0.6);
   const S = CONFIG.saisie, vite = { rampe: rampePermise(st), caracteresParSeconde: 9, vitesseMax: 2.5, apres: 0.1 };
   await st.taper(`${MODAL} input[name="poids"]`, S.poids, { effacer: true, rampe: false, caracteresParSeconde: 5, apres: 0.2 });
   await st.taper(`${MODAL} input[name="lot"]`, S.lot, vite);
@@ -472,113 +520,210 @@ async function sceneConstantes(st, r) {
   await st.taper(`${MODAL} input[name="temp"]`, S.temp, vite);
   await st.taper(`${MODAL} input[name="spo2"]`, S.spo2, vite);
   await st.vers(`${MODAL} select[name="tolerance"]`, 0.5);
-  await st.attendre(0.5);
+  await st.attendre(0.4);
   const champs = await unionBoites(st, [`${MODAL} input[name="ta"]`, `${MODAL} input[name="fc"]`, `${MODAL} select[name="tolerance"]`]);
   await halo(st, { x: champs.x, y: champs.y - 32, width: champs.width, height: champs.height + 32 }, 1.4, { marge: 10 });
   await st.cliquer(`${MODAL} button[type=submit]`, { apres: 0.3 });
   await st.stable();
-  await st.attendre(0.5);
-  /* la séance du jour, réalisée, dans le dossier ; son détail : constantes et nom de la personne */
-  const s38 = 'tbody tr:has-text("09/11/2026 08:00")';
-  await st.defiler(s38, { duree: 1.6, position: 0.4 });
-  await st.attendre(0.3);
-  await st.cliquer(`${s38} details.menu summary`, { apres: 0.2 });
-  await st.cliquer(`${s38} [data-action="cureDetail"]`, { apres: 0.1 });
-  await corrigerTemperature(st); await nettoyer(st);
+  await st.attendre(0.4);
+  const ligne = 'tbody tr:has-text("10/11/2026 08:30")';
+  await st.defiler(ligne, { duree: 1.4, position: 0.4 });
+  await st.attendre(0.2);
+  await st.cliquer(`${ligne} details.menu summary`, { apres: 0.2 });
+  await st.cliquer(`${ligne} [data-action="cureDetail"]`, { apres: 0.1 });
+  await nettoyer(st);
   await st.attendre(0.4);
   const lignes = await unionBoites(st, [`${MODAL} .modal-head`, `${MODAL} dd:has-text("Dr Y. MOUSSADDEK")`]);
-  await zoomBoite(st, { x: lignes.x, y: lignes.y, width: lignes.width, height: lignes.height }, 1.35, 1.0);
-  const k0 = await st.boite(`${MODAL} dd:has-text("TA ${CONFIG.saisie.ta}")`);
-  await st.deplacer(k0.x + 640, k0.y + k0.height / 2, 0.6);
-  const k = await unionBoites(st, [`${MODAL} dt:has-text("Constantes")`, `${MODAL} dd:has-text("TA ${CONFIG.saisie.ta}")`]);
+  await zoomBoite(st, lignes, 1.35, 1.0);
+  const ta = `${MODAL} dd:has-text("TA ${S.ta}")`;
+  const k0 = await st.boite(ta);
+  await st.deplacer(k0.x + 700, k0.y + k0.height / 2, 0.6);
+  const k = await unionBoites(st, [`${MODAL} dt:has-text("Constantes")`, ta]);
   const a = await unionBoites(st, [`${MODAL} dt:has-text("Administré par")`, `${MODAL} dd:has-text("Dr Y. MOUSSADDEK")`]);
-  const kt = await boiteDe(st, `${MODAL} dd:has-text("TA ${CONFIG.saisie.ta}")`, { texte: true });
-  const u = { x: k.x, y: k.y, width: Math.max(kt.x + kt.width, a.x + a.width) - k.x, height: a.y + a.height - k.y };
-  await halo(st, u, 2.0, { marge: 10 });
-  await cocher(st, r, 1.4);
+  const kt = await boiteDe(st, ta, { texte: true });
+  const fin = haloDebut(st, { x: k.x, y: k.y, width: Math.max(kt.x + kt.width, a.x + a.width) - k.x, height: a.y + a.height - k.y }, 10);
+  await st.attendre(1.4);
+  await resoudre(st, r, 2.0);
+  await fin();
   await st.dezoom(0.6);
 }
-/* défaut de l'application (signalé) : le détail de la séance affiche la température brute (« T° 36.8 », point décimal, sans unité) ; montrée « T° 36,8 °C » dans le film */
-async function corrigerTemperature(st) {
-  await st.coulisse(p => p.evaluate(() => { document.querySelectorAll('#modal-root dd').forEach(d => { const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (/T° \d+\.\d(?! °C)/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/T° (\d+)\.(\d)/, 'T° $1,$2 °C'); } }); }));
-}
 
-/* ---------------------------------------------------------------------
-   ⑥ Le même dossier pour toute l'équipe
-   --------------------------------------------------------------------- */
-async function sceneEquipe(st, r) {
-  await rappel(st, r, async p => { await versDossier(st, p, 'bilans'); });
-  await sousTitre(st, r);
+/* 8 · partage → le même dossier : courbes (CRP, calprotectine, poids) */
+async function scenePartage(st, r) {
+  await carton(st, r, async p => { await versDossier(st, p, 'bilans'); });
   st.cur.x = 1100; st.cur.y = 600;
   await st.attendre(0.4);
-  /* courbes : CRP puis calprotectine, depuis le début du traitement */
   await st.cliquer('[data-action="bioCourbes"]', { apres: 0.3 });
   await st.cliquer(`${MODAL} [data-action="courbesPeriode"][data-mois="0"]`, { apres: 0.3 });
   const crp = `${MODAL} .courbe-card:has-text("CRP")`;
-  await cadrer(st, crp, 1.6, { fixe: true, duree: 1.0, curseur: false });
+  await cadre(st, crp, 1.6, { fixe: true, duree: 1.0, curseur: false });
   await curseurSous(st, crp, 0.6, { fx: 0.5, dy: 18 });
   await halo(st, crp, 2.0, { marge: 4 });
-  await st.attendre(0.4);
   await st.dezoom(0.6);
   const calpro = `${MODAL} .courbe-card:has-text("Calprotectine")`;
-  await st.deplacer(760, 620, 0.5); /* pas de survol d'une autre courbe (infobulle) pendant le défilement */
-  await st.defiler(calpro, { duree: 1.2, position: 0.2 });
-  await cadrer(st, calpro, 1.6, { fixe: true, duree: 1.0, curseur: false });
+  await st.deplacer(760, 620, 0.5);
+  await st.defiler(calpro, { duree: 1.1, position: 0.2 });
+  await cadre(st, calpro, 1.6, { fixe: true, duree: 1.0, curseur: false });
   await curseurSous(st, calpro, 0.6, { fx: 0.5, dy: 18 });
   await halo(st, calpro, 2.0, { marge: 4 });
-  await st.attendre(0.4);
   await st.dezoom(0.6);
   await st.cliquer(`${MODAL} .modal-head [data-action="closeModal"]`, { apres: 0.2 });
-  /* la prochaine séance, déjà planifiée */
-  await st.naviguer('.tabs button:has-text("Synthèse")', { attente: 0.4 });
-  const prochaine = await marquer(st, 'adam-s46', () => [...document.querySelectorAll('li')].find(li => /Séance S46/.test(li.innerText) && /4 janv\. 2027/.test(li.innerText)));
-  await cadrer(st, prochaine, 1.6, { fixe: true, duree: 1.0, curseur: false });
-  await curseurSous(st, `${prochaine} .tl-btn`, 0.6, { fx: 0.5, dy: 16 });
-  await halo(st, `${prochaine} .tl-btn`, 2.0, { marge: 4 });
-  await st.attendre(0.3);
+  await st.cliquer('[data-action="cliniqueCourbes"]', { apres: 0.3 });
+  const poids = `${MODAL} .courbe-card:has-text("Poids") >> nth=0`;
+  await cadre(st, poids, 1.6, { fixe: true, duree: 1.0, curseur: false });
+  await curseurSous(st, poids, 0.6, { fx: 0.5, dy: 18 });
+  const fin = haloDebut(st, await st.boite(poids), 4);
+  await st.attendre(1.2);
+  await resoudre(st, r, 1.8);
+  await fin();
   await st.dezoom(0.6);
-  /* le carnet de la famille, en français et en arabe */
-  await st.naviguer('.page-actions [data-go="carnetPatient"]', { attente: 0.5 });
-  await cadrer(st, '.page.p1', 1.55, { duree: 1.0, hautEnHaut: true, curseur: false });
-  const titre = await boiteTitreCarnet(st);
-  await st.deplacer(titre.x + titre.width + 60, titre.y + titre.height / 2 + 6, 0.6); /* à droite du titre, hors du texte */
+}
+
+/* 9 · planning → la semaine des fauteuils ; un créneau plein est refusé, le suivant est proposé ; prochaine cure déjà planifiée */
+async function scenePlanning(st, r) {
+  await carton(st, r, async p => { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('planning'); });
+  st.cur.x = 1100; st.cur.y = 600;
   await st.attendre(0.6);
-  await halo(st, titre, 2.0, { marge: 10 });
-  await st.attendre(0.4);
+  await cadre(st, '.week', 1.3, { hautEnHaut: true, duree: 1.0, curseur: false });
+  await curseurSous(st, '.week', 0.6, { fx: 0.4, dy: -120 });
+  await st.attendre(1.4);
   await st.dezoom(0.6);
-  await st.defiler('.page.p2 >> nth=0', { duree: 1.3, position: 0.04 });
+  /* la prochaine cure d'Adam, déjà planifiée, puis un essai sur un créneau plein (rien n'est enregistré) */
+  await st.fonduEnchaine(0.4, async p => { await versDossier(st, p); });
+  const prochaine = 'tbody tr:has-text("05/01/2027 08:30")';
+  await st.defiler(prochaine, { duree: 1.2, position: 0.4 });
+  const u = await unionBoites(st, [`${prochaine} >> td >> nth=0`, `${prochaine} >> td >> nth=2`]);
+  await zoomBoite(st, u, 1.5, 0.9);
+  await curseurSous(st, await unionBoites(st, [`${prochaine} >> td >> nth=0`, `${prochaine} >> td >> nth=2`]), 0.6, { fx: 0.5, dy: 18 });
+  await halo(st, await unionBoites(st, [`${prochaine} >> td >> nth=0`, `${prochaine} >> td >> nth=2`]), 1.8, { marge: 6 });
+  await st.dezoom(0.6);
+  await st.cliquer(`${prochaine} button:has-text("Reporter")`, { apres: 0.3 });
+  await nettoyer(st);
+  await st.attendre(0.4);
+  /* date d'aujourd'hui et 11:00 : les quatre fauteuils sont occupés */
+  /* champs date et heure natifs : clic sur le premier segment (jour, heures), puis frappe */
+  for (const [nom, txt] of [['date', '10112026'], ['heure', '1100']]) {
+    const b = await st.boite(`${MODAL} input[name="${nom}"]`);
+    await st.deplacer(b.x + 22, b.y + b.height / 2, 0.5); await st.clic({ apres: 0.1 });
+    await st.taper(null, txt, { rampe: false, caracteresParSeconde: 7, apres: 0.3 });
+  }
+  await st.coulisse(p => p.evaluate(() => { const m = document.getElementById('modal-root'); ['date', 'heure'].forEach(n => m.querySelector(`[name=${n}]`).dispatchEvent(new Event('change', { bubbles: true }))); }));
+  await nettoyer(st);
+  await st.attendre(0.4);
+  const hint = `${MODAL} #creneau-hint`;
+  const zone = await unionBoites(st, [`${MODAL} input[name="date"]`, `${MODAL} input[name="heure"]`, hint]);
+  await zoomBoite(st, { x: zone.x, y: zone.y - 30, width: zone.width, height: zone.height + 30 }, 1.6, 1.0);
+  await curseurSous(st, hint, 0.6, { fx: 0.3, dy: 26 });
+  const fin = haloDebut(st, await boiteDe(st, hint, { texte: true }), 10);
+  await st.attendre(1.6);
+  await resoudre(st, r, 1.6);
+  await fin();
+  await st.dezoom(0.6);
+  await st.cliquer(`${MODAL} .modal-head [data-action="closeModal"]`, { apres: 0.4 });
+}
+
+/* 10 · famille → le carnet bilingue */
+async function sceneFamille(st, r) {
+  await carton(st, r, async p => { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('carnetPatient', { id: st.adam }); });
+  st.cur.x = 1300; st.cur.y = 600;
+  await st.attendre(0.4);
+  await cadre(st, '.page.p1', 1.5, { duree: 1.0, hautEnHaut: true, curseur: false });
+  const titre = await st.page.evaluate(() => { const p = document.querySelector('.page.p1'); const el = [...p.querySelectorAll('*')].find(e => /Mon carnet de suivi/.test(e.innerText || '') && (e.innerText || '').length < 60); const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; });
+  await st.deplacer(titre.x + titre.width + 60, titre.y + titre.height / 2 + 6, 0.6);
+  await halo(st, titre, 1.8, { marge: 10 });
+  await st.dezoom(0.6);
+  await st.defiler('.page.p2 >> nth=0', { duree: 1.1, position: 0.04 });
   const tab = '.page.p2 >> nth=0';
   const bt = await st.boite(`${tab} >> table.lv-tab`);
-  await zoomBoite(st, { x: bt.x, y: bt.y, width: bt.width, height: 330 }, 1.6, 1.0, { dy: -20 });
-  const lignes = await unionBoites(st, [`${tab} >> table.lv-tab thead`, `${tab} >> table.lv-tab tbody tr >> nth=6`]);
-  await curseurSous(st, lignes, 0.7, { fx: 0.6, dy: 20 });
-  await halo(st, lignes, 2.4, { marge: 6 });
-  await cocher(st, r, 0.8);
-  await st.attendre(1.0);
-}
-async function boiteTitreCarnet(st) {
-  return st.page.evaluate(() => { const p = document.querySelector('.page.p1'); const el = [...p.querySelectorAll('*')].find(e => /Mon carnet de suivi/.test(e.innerText || '') && (e.innerText || '').length < 60); const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; });
+  await zoomBoite(st, { x: bt.x, y: bt.y, width: bt.width, height: 300 }, 1.6, 1.0, { dy: -20 });
+  await st.attendre(1.4);
+  await st.dezoom(0.5);
+  await st.defiler('.page.conseils-page', { duree: 1.4, position: 0.06 });
+  await cadre(st, '.page.conseils-page', 1.4, { duree: 0.9, hautEnHaut: true, curseur: false });
+  await st.attendre(1.4);
+  await st.dezoom(0.5);
+  const carte = '.carte-in:has-text("Je suis sous biothérapie")';
+  /* bord droit de la page à x ≈ 1450 : le compteur et le chronomètre tombent sur la marge grise, pas sur les numéros de téléphone */
+  const bc = await st.boite(carte), droite = await st.page.locator(carte).first().evaluate(e => e.closest('.page').getBoundingClientRect().right);
+  await st.defiler(carte, { duree: 1.0, position: 0.3 });
+  const bc2 = await st.boite(carte); void bc;
+  await zoomBoite(st, bc2, 1.35, 1.0, { ancre: { x: droite + 10, ecran: 1450 } });
+  await curseurSous(st, carte, 0.6, { fx: 0.5, dy: 18 });
+  const fin = haloDebut(st, await st.boite(carte), 6);
+  await st.attendre(1.2);
+  await resoudre(st, r, 2.0);
+  await fin();
+  await st.dezoom(0.6);
 }
 
-/* ---------------------------------------------------------------------
-   7 · Carton final
-   --------------------------------------------------------------------- */
+/* ---------------------------------------------------------------- final */
 async function fin(st) {
-  await tenir(st);
-  const F = CONFIG.fin, V = st.vm;
-  const mesure = V.chrono.fFin != null && V.chrono.f0 != null ? (V.chrono.fFin - V.chrono.f0) / st.ips : 0; /* valeur figée du chronomètre, lue au rendu */
+  const V = st.vm, F = CONFIG.fin, ips = st.ips;
+  await effacerSousTitre(st);
+  if (V.etq && V.etq.f1 == null) V.etq.f1 = st.f;
+  await st.attendre(0.4);
+  const mesure = V.chrono.fFin != null && V.chrono.f0 != null ? (V.chrono.fFin - V.chrono.f0) / ips : 0; /* valeur figée du chronomètre, lue au rendu */
   st.mesure = { secondes: +mesure.toFixed(3), affiche: mmss(mesure), enClair: enClair(mesure) };
-  V.col.f1 = st.f; V.chrono.fCache = st.f;
-  const rang = `<div class="vm-rang coches">${REPERES.map((r, k) => `<div data-i="${k}">${marqueHTML(r, 'faite')}</div>`).join('')}</div>`;
-  await st.carton({ type: 'fin-reperes', titre: 'Repères cochés', html: rang, nItems: REPERES.length, entree: 0.4, duree: 4.5, sortie: 0.4, sortieContenu: true, ecart: 0.18 });
-  const cols = `<div class="vm-cols"><div class="pap" data-i="0"><div class="lab">${esc(F.papier)}</div><div class="val">${esc(F.attente)}</div><div class="sous">${esc(F.attenteSous)}</div></div>`
-    + `<div class="hdj" data-i="1"><div class="lab">${esc(F.hdj)}</div><div class="val">${esc(enClair(mesure))}</div><div class="sous">${esc(F.hdjSous)}</div></div></div>`;
-  await st.carton({ type: 'fin-comparaison', titre: `${F.attente} / ${enClair(mesure)}`, html: cols, nItems: 2, entree: 0, duree: 7.2, sortie: 0.45, sortieContenu: true, ecart: 0.9 });
-  await st.carton({ type: 'fin-phrase', titre: F.phrase, html: `<p class="vm-phrase">${F.phrase.split(/(?<=\.)\s+/).map((x, i) => `<span data-i="${i}">${esc(x)}</span>`).join('')}</p>`, nItems: F.phrase.split(/(?<=\.)\s+/).length, entree: 0, duree: 6.4, sortie: 0.6, sortieContenu: true, ecart: 0.6 });
+  await versNoir(st);
+  st.cacherCurseur(); V.halo = null; V.cpt.cache = st.f; V.chrono.fCache = st.f; if (V.msg) V.msg.f1 = st.f - 100;
+  /* 1) la liste : les dix étiquettes, vertes, sur deux colonnes (mise en page de la liste de la vidéo d'ouverture) */
+  const textes = PROBLEMES.map(r => r.etiquette), moitie = Math.ceil(NB / 2), cols = [textes.slice(0, moitie), textes.slice(moitie)];
+  const tailles = []; for (let s = 37; s >= 30; s -= 0.5) tailles.push(s);
+  await mesurer(st, [[F.titreListe, 62.5]].concat(...tailles.map(s => textes.map(x => [x, s]))));
+  let taille = 37; const larg = col => Math.max(...col.map(x => largeur(x, taille)));
+  const total = () => 2 * (taille * 1.18 + taille * 0.6) + larg(cols[0]) + larg(cols[1]) + 70;
+  while (total() > 1780 && taille > 30) taille -= 0.5;
+  const ic = taille * 1.18, gap = taille * 0.6, xs0 = (W - total()) / 2, xs1 = xs0 + ic + gap + larg(cols[0]) + 70;
+  V.carte = { f0: st.f, dessin: (t) => {
+    let s = fondListe();
+    const ot = borne((t - 0.4) / 0.33);
+    if (ot > 0) s += `<text x="960" y="149" font-size="62.5" font-weight="700" fill="#fff" text-anchor="middle" opacity="${ot.toFixed(3)}">${esc(F.titreListe)}</text>`;
+    let k = 0;
+    cols.forEach((col, c) => col.forEach((txt, i) => {
+      const t0 = 1.0 + k * 0.45; k++;
+      if (t < t0) return;
+      const g = glisse(t, t0, 12), x = (c ? xs1 : xs0) + g.dx, y = 262 + i * 100;
+      s += `<g opacity="${g.o.toFixed(3)}">${COCHE(x + ic / 2, y, ic / 2, C.vert, borne((t - t0 - 0.1) / 0.35))}<text x="${r1(x + ic + gap)}" y="${r1(y + taille * 0.36)}" font-size="${taille}" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
+    }));
+    return s;
+  } };
+  await depuisNoir(st, 0.47);
+  await st.attendre(1.0 + NB * 0.45 + 2.2);
+  await versNoir(st, 0.57);
+  /* 2) sur papier / avec HDJ */
+  const valHdj = enClair(mesure);
+  await mesurer(st, [[F.papier, 44], [F.hdj, 44], [F.papierValeur, 76], [valHdj, 76], [F.hdjSous, 26]]);
+  V.carte = { f0: st.f, dessin: (t) => {
+    let s = fondChaud(540, '#2a1d10');
+    const a = glisse(t, 0.4, 12), b = glisse(t, 1.3, 12), c = borne((t - 2.0) / 0.4);
+    const col = (cx, ok, lib, val, gg, sous) => `<g opacity="${gg.o.toFixed(3)}" transform="translate(${r1(gg.dx)} 0)">${ok ? COCHE(cx, 380, 34, C.vert, 1) : CROIX(cx, 380, 34, C.rouge)}
+      <text x="${cx}" y="500" font-size="44" font-weight="700" fill="#fff" text-anchor="middle">${esc(lib)}</text>
+      <text x="${cx}" y="610" font-size="76" font-weight="700" fill="${ok ? C.vert : C.rougeChiffre}" text-anchor="middle">${esc(val)}</text>${sous || ''}</g>`;
+    s += col(560, false, F.papier, F.papierValeur, a);
+    s += col(1360, true, F.hdj, valHdj, b, `<text x="1360" y="672" font-size="26" font-weight="700" fill="#fff" fill-opacity="${(0.7 * c).toFixed(3)}" text-anchor="middle">${esc(F.hdjSous)}</text>`);
+    s += `<rect x="959" y="330" width="2" height="360" fill="#fff" opacity="${(0.18 * c).toFixed(3)}"/>`;
+    return s;
+  } };
+  await depuisNoir(st);
+  await st.attendre(5.6);
+  await versNoir(st);
+  /* 3) la phrase, avec le halo chaud de la question finale de la vidéo d'ouverture */
+  await mesurer(st, F.phrase.map(x => [x, 72]));
+  V.carte = { f0: st.f, dessin: (t) => {
+    let s = fondChaud(420, '#4a3018', 1000);
+    F.phrase.forEach((l, i) => { const o = borne((t - 0.5 - i * 0.8) / 0.5); s += `<text x="960" y="${450 + i * 100}" font-size="72" font-weight="700" fill="${i === F.phrase.length - 1 ? C.orange : '#fff'}" text-anchor="middle" opacity="${o.toFixed(3)}">${esc(l)}</text>`; });
+    return s;
+  } };
+  await depuisNoir(st);
+  await st.attendre(5.4);
+  /* fin sur le noir */
+  await versNoir(st, 0.6);
+  await st.attendre(0.4);
+  noterFondu(st, st.f - st.n(0.4), st.f);   /* le film finit sur le noir */
 }
 
-/* scènes disponibles pour CONFIG.reperes[].scene */
-const SCENES = { journee: sceneJournee, dose: sceneDose, archives: sceneArchives, reaction: sceneReaction, constantes: sceneConstantes, equipe: sceneEquipe };
-async function jouerRepere(st, r) { const f = SCENES[r.scene]; if (!f) throw new Error(`Scène inconnue « ${r.scene} » (repère ${r.n}) : ${Object.keys(SCENES).join(', ')}`); await f(st, r); }
+/* scènes disponibles pour CONFIG.problemes[].scene */
+const SCENES = { journee: sceneJournee, archives: sceneArchives, critiques: sceneCritiques, dose: sceneDose, prelevements: scenePrelevements, temps: sceneTemps, constantes: sceneConstantes, partage: scenePartage, planning: scenePlanning, famille: sceneFamille };
+async function jouerProbleme(st, r) { const f = SCENES[r.scene]; if (!f) throw new Error(`Scène inconnue « ${r.scene} » (problème ${r.n}) : ${Object.keys(SCENES).join(', ')}`); await f(st, r); }
 
-module.exports = { CONFIG, REPERES, SCENES, HORLOGE, CODE, preparer, ouverture, jouerRepere, fin, mmss, enClair };
+module.exports = { CONFIG, PROBLEMES, SCENES, HORLOGE, CODE, preparer, ouverture, jouerProbleme, fin, mmss, enClair };

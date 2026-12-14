@@ -89,7 +89,11 @@ dire(`Images clés : ${path.join(dossier, 'images')}/ (${choisies.slice(0, 8).ma
 /* ---------- images noires / blanches ---------- */
 const plages = (vf) => { const x = ff(['-i', film, '-vf', vf, '-an', '-f', 'null', '-']); return [...(x.stderr || '').matchAll(/black_start:([\d.]+) black_end:([\d.]+)/g)].map(m => [+m[1], +m[2]]); };
 const noires = plages('blackdetect=d=0:pix_th=0.08:pic_th=0.98'), blanches = plages('negate,blackdetect=d=0:pix_th=0.04:pic_th=0.98');
-if (noires.length) noires.forEach(([a, b]) => alerte(`image(s) noire(s) ${a.toFixed(2)}–${b.toFixed(2)} s`)); else dire('Aucune image noire.');
+/* facultatif : fondus au noir voulus notés dans minutage.json (fondusNoir : [[début, fin], …] en s) ; une plage noire comprise dans un fondu n'est pas une alerte */
+const voulus = (M && Array.isArray(M.fondusNoir)) ? M.fondusNoir : [], dansFondu = ([a, b]) => voulus.some(([x, y]) => a >= x - 0.1 && b <= y + 0.1);
+const noiresVoulues = noires.filter(dansFondu), noiresParasites = noires.filter(x => !dansFondu(x));
+if (noiresVoulues.length) dire(`Fondus au noir voulus : ${noiresVoulues.length} plage(s) noire(s), toutes dans les fondus notés au minutage.`);
+if (noiresParasites.length) noiresParasites.forEach(([a, b]) => alerte(`image(s) noire(s) ${a.toFixed(2)}–${b.toFixed(2)} s`)); else if (!noiresVoulues.length) dire('Aucune image noire.'); else dire('Aucune image noire parasite.');
 if (blanches.length) blanches.forEach(([a, b]) => alerte(`image(s) blanche(s) ${a.toFixed(2)}–${b.toFixed(2)} s`)); else dire('Aucune image blanche.');
 
 dire(alertes ? `Bilan : ${alertes} alerte(s) — relire les images.` : 'Bilan : aucune alerte automatique — relire la planche et les images clés (texte net, sous-titres, cartons, aucun « Ryze »).');
