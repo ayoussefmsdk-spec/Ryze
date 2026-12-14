@@ -1153,8 +1153,8 @@ scene({
       feuille(g, w, h, 500 + i, { fond: '#FFFDF7' });
       g.firstChild.setAttribute('transform', `translate(${-w / 2},${-h / 2})`);
       [...g.children].forEach(c => c.setAttribute('transform', `translate(${-w / 2},${-h / 2})`));
-      const a = Rn() * Math.PI * 2, d = 1250 + Rn() * 200;
-      this.feuilles.push({ g, x: 960 + Math.cos(a) * d, y: 330 + Math.sin(a) * d * 0.7, r: (Rn() - 0.5) * 300, t0: -0.35 + (i / 40) * 1.3 + Rn() * 0.2, du: 1.1 + Rn() * 0.4 });
+      const a = Math.PI * (0.92 + 1.16 * Rn()), d = 1250 + Rn() * 200; /* depuis le haut et les côtés : rien ne traverse la question */
+      this.feuilles.push({ g, x: 960 + Math.cos(a) * d, y: 330 + Math.sin(a) * d * 0.7, r: (Rn() - 0.5) * 300, t0: -0.3 + (i / 40) * 1.0 + Rn() * 0.15, du: 1.0 + Rn() * 0.3 });
     }
     this.coeur = S('circle', { cx: 960, cy: 330, r: 0, fill: '#F2FFFC' }, R);
   },

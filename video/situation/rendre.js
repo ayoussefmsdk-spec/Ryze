@@ -119,6 +119,7 @@ async function controles(o, fichierFilm, B0) {
   /* pastilles 256 × 256 transparentes */
   const dP = path.join(o.sortie, 'pastilles'); fs.mkdirSync(dP, { recursive: true });
   const p = await B.nav.newPage({ viewport: { width: 256, height: 256 }, deviceScaleFactor: 1 });
+  await p.goto(PAGE); /* même origine file:// que les polices */
   const css = 'file://' + path.join(RACINE, 'app', 'fonts', 'fonts.css');
   const modele = (contenu, fond) => `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${css}"><style>html,body{margin:0;background:transparent}svg{display:block}</style></head><body><svg width="256" height="256" viewBox="0 0 256 256"><defs><filter id="o" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0B1F1B" flood-opacity=".28"/></filter></defs><circle cx="128" cy="124" r="104" fill="${fond}" stroke="#FFFFFF" stroke-width="11" filter="url(#o)"/>${contenu}</svg></body></html>`;
   const chiffre = n => `<text x="128" y="124" dy="0.355em" text-anchor="middle" font-family="IBM Plex Sans" font-weight="600" font-size="124" fill="#FFFFFF">${n}</text>`;
@@ -135,7 +136,8 @@ async function controles(o, fichierFilm, B0) {
     const police = ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'].find(f => fs.existsSync(f));
     const n = Math.ceil(res.film.duree / 5), col = 6, lig = Math.ceil(n / col);
     const dt = police ? `,drawtext=fontfile=${police}:text='%{pts\\:hms}':x=10:y=10:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=6` : '';
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', fichierFilm, '-vf', `fps=1/5,scale=480:-1${dt},tile=${col}x${lig}:padding=6:margin=6:color=white`, '-frames:v', '1', '-q:v', '3', path.join(o.sortie, 'planche.jpg')]);
+    const [ipsN, ipsD] = res.film.ips.split('/').map(Number), pas = Math.round(ipsN / (ipsD || 1) * 5);
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', fichierFilm, '-vf', `select='not(mod(n\\,${pas}))',scale=480:-1${dt},tile=${col}x${lig}:padding=6:margin=6:color=white`, '-fps_mode', 'vfr', '-frames:v', '1', '-q:v', '3', path.join(o.sortie, 'planche.jpg')]);
   }
   return res;
 }
