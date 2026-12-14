@@ -102,15 +102,25 @@ async function verifier(fichier) {
 
   /* ---------- 3. Ma journée ---------- */
   await aller('dashboard'); const tb = await texteApp(); propre('tableau de bord', tb);
-  const ligne = (tb.match(/08:00\s*Séance\s*BOUKILI Adam\s*[^\n]*/) || [])[0] || '';
+  const ligne = (tb.match(/08:00\s*Séance\s*BOUKILI Adam\s*(?:Réaction antérieure\s*)?[^\n]*/) || [])[0] || '';
   t('Ma journée : ligne d’Adam à 08:00 (molécule, dose prévue 125 mg, fauteuil)', /Ma journée — lun\. 9 nov\. 2026/.test(tb) && /Infliximab S38 · 5 mg\/kg → 125 mg[^·\n]*· fauteuil \d/.test(ligne), ligne || tb.slice(0, 400));
   t('Ma journée : dosage d’Adam à prélever ce jour', /Contrôle\s*BOUKILI Adam\s*Dosage de l’anti-TNF/.test(tb));
+  const pasJour = await R(() => [...document.querySelectorAll('.jour-row')].filter(r => r.querySelector('.type-seance') && /BOUKILI Adam/.test(r.innerText)).map(r => ({ pas: (r.querySelector('.reac-ant') || {}).textContent || '', title: (r.querySelector('.reac-ant') || {}).title || '' })));
+  t('Ma journée : pastille « Réaction antérieure » sur la ligne de séance d’Adam (détail au survol)', pasJour.length === 1 && pasJour[0].pas === 'Réaction antérieure' && /14\/09\/2026/.test(pasJour[0].title) && /prurit/.test(pasJour[0].title), pasJour);
+  console.log('  info  Ma journée, ligne d’Adam : ' + (await R(() => { const r = [...document.querySelectorAll('.jour-row')].find(x => x.querySelector('.type-seance') && /BOUKILI Adam/.test(x.innerText)); return r ? r.innerText.replace(/\s*\n\s*/g, ' | ') : ''; })));
   await page.screenshot({ path: path.join(OUT, 'ma-journee.png'), fullPage: true });
 
   /* ---------- 4. fenêtre de séance : 28 kg → 140 mg, prévu 125 mg, écart signalé ---------- */
   const nJour = await R(([id, auj]) => window.RYZE.patient(id).cures.find(c => c.datePrevue === auj).n, [pid, AUJ]);
   await aller('patient', { id: pid, tab: 'synthese' });
+  const pasEntete = await R(() => { const b = document.querySelector('.card .reac-ant'); return b ? { txt: b.innerText.trim(), title: b.title, crit: b.classList.contains('crit') } : null; });
+  t('en-tête du dossier d’Adam : pastille « Réaction antérieure · 14/09/2026 », détail de la séance au survol', !!pasEntete && pasEntete.txt === 'Réaction antérieure · 14/09/2026' && pasEntete.crit && /Réaction mineure/.test(pasEntete.title) && /prurit/.test(pasEntete.title), pasEntete);
+  if (pasEntete) console.log(`  info  en-tête : « ${pasEntete.txt} » — survol : « ${pasEntete.title} »`);
+  t('en-tête du dossier d’Adam : décimales à la virgule (poids, taille, IMC)', await R(() => { const e = document.querySelector('.card .row.small.ink2').innerText; return !/\d\.\d/.test(e) && /IMC \d+,\d/.test(e); }));
   await page.click('.page-actions [data-action="cureEnregistrer"]');
+  const encadre = await R(() => { const e = document.querySelector('#modal-root .reac-encadre'); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; });
+  t('fenêtre de séance du 9/11 : encadré « Réaction lors de la séance du 14/09/2026 : … » et « Prémédication retenue : Paracétamol 1 g + dexchlorphéniramine 5 mg IV. »', /^Réaction lors de la séance du 14\/09\/2026 : prurit et flush du visage à 40 min/.test(encadre) && /Prémédication retenue : Paracétamol 1 g \+ dexchlorphéniramine 5 mg IV\.$/.test(encadre), encadre);
+  console.log('  info  encadré de la fenêtre de séance : ' + encadre);
   const avant = await R(() => { const m = document.getElementById('modal-root'); return { titre: m.querySelector('.modal').innerText.split('\n')[0], poids: m.querySelector('[name="poids"]').value, premed: m.querySelector('[name="premedication"]').value, spo2: !!m.querySelector('[name="spo2"]') }; });
   t('fenêtre « Marquer la séance S38 réalisée » : poids prérempli au dernier poids (26,2 kg), prémédication retenue sélectionnée, champ SpO₂', /S38/.test(avant.titre) && avant.poids === '26.2' && avant.premed === 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV' && avant.spo2, avant);
   await page.fill('#modal-root [name="poids"]', '28');
@@ -118,6 +128,9 @@ async function verifier(fichier) {
   t('saisie de 28 kg : « 5 mg/kg × 28 kg = 140 mg », prévu 125 mg, « écart de plus de 10 % avec la dose prévue »', calc.dose === '140' && /5 mg\/kg × 28 kg = 140 mg/.test(calc.txt) && /prévu : 125 mg/.test(calc.txt) && /écart de plus de 10 % avec la dose prévue/.test(calc.txt), calc);
   console.log('  info  fenêtre de séance : ' + calc.txt);
   await page.screenshot({ path: path.join(OUT, 'fenetre-seance-28kg.png') });
+  await page.fill('#modal-root [name="poids"]', '26.2');
+  const calcV = await R(() => document.getElementById('calc-dose').innerText);
+  t('saisie de 26,2 kg : « 5 mg/kg × 26,2 kg = 131 mg » (virgule décimale)', /5 mg\/kg × 26,2 kg = 131 mg/.test(calcV) && !/\d\.\d/.test(calcV), calcV);
   await page.click('#modal-root [data-action="closeModal"]');
   t('fenêtre fermée sans enregistrer : la séance du jour reste prévue', await R(([id, n]) => window.RYZE.patient(id).cures.find(c => c.n === n).statut === 'prevue', [pid, nJour]));
 

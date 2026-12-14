@@ -459,6 +459,710 @@ scene({
   }
 });
 
+/* ---------------------------------------------------------------------
+   Registre ouvert vu de dessus (scènes 1 et 7). Dos du livre en x = 960.
+   --------------------------------------------------------------------- */
+const PAGE = { x0: 960, l: 650, haut: 170, bas: 780 };
+function contenuPage(g, gauche, graine, numero, vide) {
+  const R = alea(graine), x0 = gauche ? PAGE.x0 - PAGE.l : PAGE.x0, l = PAGE.l;
+  S('rect', { x: x0, y: PAGE.haut, width: l, height: PAGE.bas - PAGE.haut, fill: C.papier }, g);
+  const cols = [24, 118, 300, 440, 552];
+  const noms = ['Date', 'Patient', 'Protocole', 'Dose', 'Poids'];
+  noms.forEach((n, i) => S('text', { x: x0 + cols[i] + (gauche ? 6 : 26), y: 214, 'font-size': 21, 'font-weight': 600, fill: '#8C8478', text: n }, g));
+  S('rect', { x: x0 + 14, y: 230, width: l - 28, height: 2.5, fill: '#B8AF9F' }, g);
+  for (let i = 0; i < 12; i++) {
+    const y = 276 + i * 41;
+    S('rect', { x: x0 + 14, y: y + 12, width: l - 28, height: 1.5, fill: '#E5DDCD' }, g);
+    if (vide) continue;
+    const jour = 1 + Math.floor(R() * 28), mois = 1 + Math.floor(R() * 12);
+    S('text', { x: x0 + cols[0] + (gauche ? 6 : 26), y: y + 2, 'font-size': 19, fill: '#7E8A86', class: 'mono', text: `${String(jour).padStart(2, '0')}/${String(mois).padStart(2, '0')}` }, g);
+    [[1, 0.9], [2, 0.75], [3, 0.6], [4, 0.45]].forEach(([c, f]) => {
+      const xs = x0 + cols[c] + (gauche ? 6 : 26), w = (c < 4 ? cols[c + 1] - cols[c] - 26 : 70) * (0.45 + 0.55 * R()) * (f + 0.1);
+      S('path', { d: `M ${xs} ${y - 2} q ${w * 0.25} ${-7 * R()} ${w * 0.5} 0 t ${w * 0.5} ${2 - 4 * R()}`, fill: 'none', stroke: R() < 0.2 ? '#4F6E8A' : '#5C6662', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0.75 }, g);
+    });
+  }
+  [118, 300, 440, 552].forEach(c => S('rect', { x: x0 + c + (gauche ? 0 : 20), y: 196, width: 1.5, height: 560, fill: '#ECE5D6' }, g));
+  if (numero != null) S('text', { x: gauche ? x0 + 30 : x0 + l - 30, y: 768, 'text-anchor': gauche ? 'start' : 'end', 'font-size': 22, fill: '#9A9184', class: 'serif', text: String(numero) }, g);
+}
+function registre(parent, o) {
+  o = o || {};
+  const g = G(parent), R = {};
+  /* couverture et épaisseur */
+  S('rect', { x: PAGE.x0 - PAGE.l - 44, y: PAGE.haut - 28, width: 2 * PAGE.l + 88, height: PAGE.bas - PAGE.haut + 70, rx: 18, fill: '#0F2824' }, g);
+  S('rect', { x: PAGE.x0 - PAGE.l - 40, y: PAGE.haut - 24, width: 2 * PAGE.l + 80, height: PAGE.bas - PAGE.haut + 56, rx: 16, fill: C.vert }, g);
+  for (let i = 0; i < 5; i++) {
+    S('rect', { x: PAGE.x0 - PAGE.l - 4 + i * 2, y: PAGE.bas + 2 + i * 4, width: PAGE.l * 2 + 8 - i * 4, height: 4, fill: i % 2 ? '#EDE6D6' : '#F7F2E6' }, g);
+  }
+  R.gauches = []; R.droites = [];
+  const n = o.planches || 5;
+  for (let k = 0; k < n; k++) {
+    const gg = G(g), gd = G(g);
+    if (o.debutLivre && k === 0) { S('rect', { x: PAGE.x0 - PAGE.l, y: PAGE.haut, width: PAGE.l, height: PAGE.bas - PAGE.haut, fill: '#E9E1CF' }, gg); }
+    else contenuPage(gg, true, (o.graine || 100) + k * 2, o.debutLivre ? 2 * k : 46 + 2 * k);
+    contenuPage(gd, false, (o.graine || 100) + k * 2 + 1, o.debutLivre ? 2 * k + 1 : 47 + 2 * k, o.debutLivre && k === 0 ? false : false);
+    R.gauches.push(gg); R.droites.push(gd);
+  }
+  /* pli central */
+  const lg = S('linearGradient', { id: 'pli' + (o.id || ''), x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
+  S('stop', { offset: 0, 'stop-color': '#000', 'stop-opacity': 0 }, lg); S('stop', { offset: 0.5, 'stop-color': '#3A2E1E', 'stop-opacity': 0.22 }, lg); S('stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0 }, lg);
+  S('rect', { x: PAGE.x0 - 40, y: PAGE.haut, width: 80, height: PAGE.bas - PAGE.haut, fill: `url(#pli${o.id || ''})` }, g);
+  /* page qui tourne (repère : page droite à plat, transformée) */
+  R.tourne = G(g);
+  R.tourneFond = S('rect', { x: PAGE.x0, y: PAGE.haut, width: PAGE.l, height: PAGE.bas - PAGE.haut, fill: C.papier }, R.tourne);
+  for (let i = 0; i < 12; i++) S('rect', { x: PAGE.x0 + 14, y: 288 + i * 41, width: PAGE.l - 28, height: 1.5, fill: '#E5DDCD' }, R.tourne);
+  R.tourneOmbre = S('rect', { x: PAGE.x0, y: PAGE.haut, width: PAGE.l, height: PAGE.bas - PAGE.haut, fill: '#3A2E1E', opacity: 0 }, R.tourne);
+  R.g = g;
+  /* k : planche visible ; f : progression d’une page qui tourne (0..1) vers la planche k+1 */
+  R.maj = (k, f, couverture) => {
+    f = f || 0;
+    const tourne = f > 0 && f < 1;
+    R.gauches.forEach((x, i) => op(x, i === (f >= 1 ? k + 1 : k) ? 1 : 0));
+    R.droites.forEach((x, i) => op(x, i === (f > 0 ? k + 1 : k) ? 1 : 0));
+    if (!tourne) { op(R.tourne, 0); return; }
+    op(R.tourne, 1);
+    const th = Math.PI * f, c = Math.cos(th), lift = 34 * Math.sin(th);
+    R.tourne.setAttribute('transform', `matrix(${r2(c * 1000) / 1000},${r2(-lift / PAGE.l * 1000) / 1000},0,1,${r2(PAGE.x0 * (1 - c))},${r2(PAGE.x0 * lift / PAGE.l)})`);
+    const dos = c < 0;
+    R.tourneFond.setAttribute('fill', couverture ? (dos ? '#E9E1CF' : C.vert) : (dos ? '#FBF7EE' : C.papier));
+    op(R.tourneOmbre, 0.28 * (1 - Math.abs(c)));
+  };
+  return R;
+}
+/* main de l’infirmière vue de dessus : l’index touche (fx, fy) ; le bras vient d’en bas à droite */
+function mainDessus(parent) {
+  const g = G(parent);
+  const bras = S('line', { stroke: '#D7A07A', 'stroke-width': 58, 'stroke-linecap': 'round' }, g);
+  const manche = S('line', { stroke: '#CFE7E1', 'stroke-width': 84, 'stroke-linecap': 'round' }, g);
+  const main = G(g);
+  S('ellipse', { cx: -46, cy: 0, rx: 48, ry: 36, fill: '#D7A07A' }, main);
+  S('rect', { x: -20, y: -9, width: 62, height: 19, rx: 9.5, fill: '#D7A07A' }, main);
+  S('ellipse', { cx: -34, cy: 26, rx: 24, ry: 13, fill: '#C99470', transform: 'rotate(25 -34 26)' }, main);
+  S('rect', { x: -64, y: -30, width: 40, height: 18, rx: 9, fill: '#C99470' }, main);
+  S('rect', { x: 34, y: -6, width: 9, height: 12, rx: 4, fill: '#F0D2BE' }, main);
+  return {
+    g, maj(fx, fy, px, py) {
+      const a = Math.atan2(fy - py, fx - px), dx = Math.cos(a), dy = Math.sin(a);
+      const wx = fx - dx * 86, wy = fy - dy * 86;
+      bras.setAttribute('x1', r2(px)); bras.setAttribute('y1', r2(py)); bras.setAttribute('x2', r2(wx)); bras.setAttribute('y2', r2(wy));
+      manche.setAttribute('x1', r2(px)); manche.setAttribute('y1', r2(py)); manche.setAttribute('x2', r2(mix(px, wx, 0.45))); manche.setAttribute('y2', r2(mix(py, wy, 0.45)));
+      tr(main, fx - dx * 42, fy - dy * 42, 1, a * 180 / Math.PI);
+    }
+  };
+}
+function bois(parent, couleur, ligne) {
+  S('rect', { x: -300, y: -300, width: 2520, height: 1680, fill: couleur }, parent);
+  const R = alea(7);
+  for (let i = 0; i < 26; i++) { const y = -200 + i * 62 + R() * 20; S('path', { d: `M -300 ${y} C 400 ${y + 18 * R()}, 1200 ${y - 16 * R()}, 2220 ${y + 10 * R()}`, fill: 'none', stroke: ligne, 'stroke-width': 2 + 2 * R(), opacity: 0.55 }, parent); }
+}
+
+/* ---------------------------------------------------------------------
+   Scène 1 — Le registre
+   --------------------------------------------------------------------- */
+scene({
+  construire(R) {
+    const P = this.P = plans(R, 2); const [fond, livre] = P.plans;
+    bois(fond, '#E4D6BF', '#D8C7AB');
+    this.pile = G(fond);
+    for (let i = 0; i < 6; i++) { const f = feuille(this.pile, 300, 380, 40 + i); f.setAttribute('transform', `translate(${-120 + i * 6},${520 - i * 10}) rotate(${-14 + i * 4})`); }
+    S('rect', { x: 1720, y: 640, width: 150, height: 14, rx: 7, fill: C.vert, transform: 'rotate(-28 1795 647)' }, fond);
+    this.reg = registre(livre, { id: 'a', graine: 300 });
+    this.main = mainDessus(livre);
+    this.questions = ['Protocole ?', 'Dose ?', 'Poids ?'].map((q, i) => { const b = bulle(livre, q, 42); return { b, x: [470, 800, 1080][i] }; });
+  },
+  maj(u) {
+    const P = this.P;
+    camera(P, cle(u, [[0, 960], [15, 1010]]), cle(u, [[0, 500], [15, 520]]), cle(u, [[0, 1.0], [15, 1.06]], ioS), [0.6, 1]);
+    /* pages qui tournent */
+    const flips = [[3.0, 3.9], [6.0, 6.9], [9.0, 9.9]];
+    let k = 0, f = 0;
+    flips.forEach(([a, b], i) => { if (u >= b) k = i + 1; else if (u >= a) { k = i; f = io(lin(u, a, b)); } });
+    this.reg.maj(k, f);
+    /* l’index suit les lignes, ou tient le coin de la page qui tourne */
+    const lecture = [[0.6, 2.8, 0, 5, true], [3.9, 5.9, 2, 7, false], [6.9, 8.9, 1, 6, true], [9.9, 15.2, 3, 9, true]];
+    let fx = 1500, fy = 900;
+    const coin = flips.find(([a, b]) => u >= a - 0.2 && u < b + 0.15);
+    if (coin) {
+      const ff = io(lin(u, coin[0], coin[1])), th = Math.PI * ff;
+      fx = PAGE.x0 + (PAGE.l - 26) * Math.cos(th); fy = PAGE.bas - 40 - 34 * Math.sin(th) - 60 * Math.sin(th);
+    } else {
+      const L = lecture.find(([a, b]) => u >= a - 0.4 && u < b + 0.2) || lecture[lecture.length - 1];
+      const [a, b, r0, r1, droite] = L;
+      const p = lin(u, a, b), rangs = r1 - r0, rp = p * rangs, ri = Math.floor(rp), fr = rp - ri;
+      const x0 = droite ? PAGE.x0 + 140 : PAGE.x0 - PAGE.l + 120;
+      const glisse = ioS(borne(fr * 1.6, 0, 1));
+      fx = x0 + 380 * glisse - 40 * Math.sin(fr * Math.PI); fy = 290 + (r0 + ri + ioS(borne((fr - 0.62) / 0.38, 0, 1))) * 41 - 8;
+      const entree = K(u, 0.0, 0.9);
+      fx = mix(1650, fx, entree); fy = mix(1000, fy, entree);
+    }
+    this.main.maj(fx, fy, fx + 520, fy + 640);
+    /* trois questions */
+    this.questions.forEach((q, i) => {
+      const a = 2.0 + i * 0.55, k2 = lin(u, a, a + 0.55);
+      tr(q.b, q.x, 96 + 6 * Math.sin(u * 1.4 + i * 1.7) + 18 * (1 - sortie(k2)), mix(0.86, 1, ressort(k2)));
+      op(q.b, sortie(k2) * (1 - K(u, 14.0, 14.6)));
+    });
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Scène 2 — La dose
+   --------------------------------------------------------------------- */
+scene({
+  construire(R) {
+    const P = this.P = plans(R, 3); const [fond, milieu, devant] = P.plans;
+    S('rect', { x: -400, y: -300, width: 2800, height: 920, fill: C.mur }, fond);
+    S('rect', { x: -400, y: 440, width: 2800, height: 170, fill: C.murBas }, fond);
+    S('rect', { x: -400, y: 610, width: 2800, height: 700, fill: C.sol }, fond);
+    S('rect', { x: -400, y: 602, width: 2800, height: 14, fill: C.plinthe }, fond);
+    /* toise murale */
+    S('rect', { x: 556, y: 130, width: 44, height: 470, rx: 6, fill: '#FFFFFF' }, fond);
+    for (let i = 0; i < 24; i++) S('rect', { x: 556, y: 150 + i * 19, width: i % 5 ? 14 : 26, height: 3, fill: i % 5 ? '#B8D9D2' : C.eau }, fond);
+    /* balance */
+    const b = G(milieu);
+    S('rect', { x: 210, y: 718, width: 260, height: 26, rx: 10, fill: '#AEB8B4' }, b);
+    S('rect', { x: 220, y: 712, width: 240, height: 12, rx: 6, fill: '#CED6D3' }, b);
+    S('rect', { x: 420, y: 380, width: 22, height: 336, rx: 8, fill: '#BAC4C0' }, b);
+    S('rect', { x: 300, y: 262, width: 280, height: 128, rx: 22, fill: '#33433F' }, b);
+    S('rect', { x: 318, y: 280, width: 244, height: 92, rx: 12, fill: '#E3F4EF' }, b);
+    this.affichage = S('text', { x: 440, y: 345, 'text-anchor': 'middle', 'font-size': 58, 'font-weight': 600, fill: C.vert, class: 'mono', text: '0 kg' }, b);
+    this.anneau = S('rect', { x: 300, y: 262, width: 280, height: 128, rx: 22, fill: 'none', stroke: C.eau, 'stroke-width': 6 }, b);
+    this.adam = perso(milieu, 'adam');
+    this.inf = perso(milieu, 'infirmiere');
+    this.livreTenu = G(milieu);
+    S('rect', { x: -6, y: -60, width: 70, height: 92, rx: 6, fill: C.vert }, this.livreTenu);
+    S('rect', { x: 58, y: -56, width: 8, height: 84, fill: '#F1EBDD' }, this.livreTenu);
+    /* ligne du registre */
+    const carte = this.carte = G(devant);
+    S('rect', { x: 0, y: 0, width: 800, height: 210, rx: 22, fill: '#FFFFFF', filter: 'url(#ombreDouce)' }, carte);
+    S('rect', { x: 0, y: 0, width: 800, height: 58, rx: 22, fill: C.vert }, carte);
+    S('rect', { x: 0, y: 36, width: 800, height: 22, fill: C.vert }, carte);
+    S('text', { x: 36, y: 40, 'font-size': 26, 'font-weight': 600, fill: '#FFFFFF', text: 'Registre · dernière cure notée' }, carte);
+    S('text', { x: 36, y: 122, 'font-size': 38, 'font-weight': 600, fill: C.vert, text: txt('{prenom}') }, carte);
+    S('text', { x: 36, y: 166, 'font-size': 28, fill: C.gris4, text: 'Biothérapie' }, carte);
+    this.ligneDose = S('text', { x: 300, y: 146, 'font-size': 54, 'font-weight': 500, fill: C.vert, class: 'mono', text: CONFIG.registreLigne }, carte);
+    this.souligne = S('path', { d: 'M 300 170 L 760 170', fill: 'none', stroke: C.orange, 'stroke-width': 7, 'stroke-linecap': 'round' }, carte);
+    /* coin de feuille : calcul à la main */
+    const calc = this.calc = G(devant);
+    S('path', { d: 'M 6 10 L 806 10 L 806 196 L 756 246 L 6 246 Z', fill: 'rgba(20,51,46,.12)' }, calc);
+    S('path', { d: 'M 0 0 L 800 0 L 800 186 L 750 236 L 0 236 Z', fill: '#FFFEF8' }, calc);
+    S('path', { d: 'M 800 186 L 750 186 L 750 236 Z', fill: '#E9E2D2' }, calc);
+    for (let i = 0; i < 5; i++) S('rect', { x: 0, y: 40 + i * 44, width: i === 4 ? 750 : 800, height: 1.5, fill: '#DCE9F0' }, calc);
+    S('rect', { x: 64, y: 0, width: 2, height: 236, fill: '#F0C9C0' }, calc);
+    const clip = S('clipPath', { id: 'ecriture' }, defs);
+    this.clipR = S('rect', { x: 0, y: 0, width: 0, height: 260 }, clip);
+    const ecr = G(calc, { 'clip-path': 'url(#ecriture)' });
+    this.texteCalc = S('text', { x: 96, y: 146, 'font-size': 58, fill: '#24433D', class: 'serif', transform: 'skewX(-7)' }, ecr);
+    S('tspan', { text: CONFIG.calcul }, this.texteCalc);
+    this.res = S('tspan', { 'font-weight': 700, fill: C.vert, text: CONFIG.calculResultat }, this.texteCalc);
+    this.cercle = S('ellipse', { fill: 'none', stroke: C.eau, 'stroke-width': 6 }, calc);
+    this.stylo = G(calc);
+    S('rect', { x: -6, y: -150, width: 18, height: 140, rx: 8, fill: C.vert, transform: 'rotate(28)' }, this.stylo);
+    S('path', { d: 'M -3 -12 L 9 -12 L 3 6 Z', fill: '#3C4C48', transform: 'rotate(28)' }, this.stylo);
+  },
+  maj(u) {
+    const P = this.P;
+    if (!this.larg) { this.calc.style.display = ''; this.larg = this.texteCalc.getComputedTextLength(); const deb = this.res.getStartPositionOfChar(0), bb = this.res.getExtentOfChar(CONFIG.calculResultat.length - 1); this.resX0 = deb.x; this.resX1 = bb.x + bb.width; }
+    const z = cle(u, [[0, 1.12], [3.6, 1.12], [5.4, 1.0], [13, 0.985]]);
+    camera(P, cle(u, [[0, 560], [3.6, 600], [5.4, 960], [13, 975]]), cle(u, [[0, 470], [3.6, 480], [5.4, 540]]), z, [0.7, 1, 1.12]);
+    /* Adam monte sur la balance */
+    const fx = t => mix(40, 330, K(t, 0.3, 2.1, ioS));
+    const a = marcheur(fx, u, 70);
+    const monte = K(u, 1.85, 2.25);
+    this.adam.maj({ x: a.x, y: mix(744, 716, monte), marche: a.marche, phase: a.phase, t: u, tete: cle(u, [[2.6, 0], [3.2, 10], [6, 10], [6.8, 0]]) });
+    const kg = Math.round(CONFIG.poidsValeur * sortie(lin(u, 2.4, 3.7)));
+    const aff = u >= 3.7 ? CONFIG.poids : `${kg} kg`;
+    if (this.affichage.textContent !== aff) this.affichage.textContent = aff;
+    const pa = lin(u, 3.7, 4.6);
+    op(this.anneau, pa > 0 ? 1 - pa : 0); this.anneau.setAttribute('stroke-width', r2(6 + 10 * pa));
+    /* infirmière : regarde la balance, puis se tourne vers le calcul */
+    const tourne = K(u, 4.7, 5.1), dir = tourne < 0.5 ? -(1 - 2 * tourne) : (2 * tourne - 1);
+    const pI = { x: 700, y: 742, dir: Math.abs(dir) < 0.06 ? 0.06 : dir, t: u, dec: 0.7, brasN: [-62, -58], brasL: [-58, -62], tete: cle(u, [[0, 6], [3.8, 12], [4.7, 0]]) };
+    this.inf.maj(pI);
+    tr(this.livreTenu, 700 + (dir < 0 ? -1 : 1) * 30 * Math.abs(dir), 742 - 236, 1, 0, Math.abs(dir) < 0.06 ? 0.06 : dir);
+    /* ligne du registre, puis calcul */
+    const kc = K(u, 3.5, 4.3);
+    tr(this.carte, mix(1000, 900, kc), 130, 1); op(this.carte, kc);
+    const ks = lin(u, 5.6, 6.3);
+    this.souligne.setAttribute('stroke-dasharray', '470'); this.souligne.setAttribute('stroke-dashoffset', r2(470 * (1 - io(ks))));
+    op(this.souligne, ks > 0 ? 1 : 0);
+    const kf = K(u, 6.0, 6.7);
+    tr(this.calc, 910, mix(560, 420, kf), 1, -2); op(this.calc, kf);
+    const ke = lin(u, 6.9, 10.0);
+    const xe = 96 + (this.larg + 30) * ke;
+    this.clipR.setAttribute('width', r2(xe + 20 - 146 * 0.12));
+    tr(this.stylo, xe - 4 - 9, 140 + 6 * Math.sin(u * 38) * (ke > 0 && ke < 1 ? 1 : 0), 1);
+    op(this.stylo, K(u, 6.6, 6.9) * (1 - K(u, 10.1, 10.5)));
+    const kcer = lin(u, 10.1, 10.9);
+    const cx = (this.resX0 + this.resX1) / 2 - 146 * 0.123, rx = (this.resX1 - this.resX0) / 2 + 26;
+    this.cercle.setAttribute('cx', r2(cx)); this.cercle.setAttribute('cy', 128); this.cercle.setAttribute('rx', r2(rx)); this.cercle.setAttribute('ry', 46);
+    const per = 2 * Math.PI * Math.sqrt((rx * rx + 46 * 46) / 2);
+    this.cercle.setAttribute('stroke-dasharray', r2(per)); this.cercle.setAttribute('stroke-dashoffset', r2(per * (1 - io(kcer))));
+    op(this.cercle, kcer > 0 ? 1 : 0);
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Scène 3 — Les archives (travelling le long des rayonnages)
+   --------------------------------------------------------------------- */
+const DOSSIER_X = 3000;
+scene({
+  construire(R) {
+    const P = this.P = plans(R, 3); const [fond, milieu, devant] = P.plans;
+    S('rect', { x: -600, y: -400, width: 6000, height: 1100, fill: '#E2DBCD' }, fond);
+    for (let i = 0; i < 12; i++) S('rect', { x: -400 + i * 520, y: 14, width: 260, height: 18, rx: 9, fill: '#FFFDF4' }, fond);
+    S('rect', { x: -600, y: 30, width: 6000, height: 8, fill: '#D6CEBF' }, fond);
+    S('rect', { x: -600, y: 652, width: 6000, height: 700, fill: '#D3CABA' }, milieu);
+    S('rect', { x: -600, y: 644, width: 6000, height: 14, fill: '#C3B8A6' }, milieu);
+    /* porte de la salle, à gauche */
+    S('rect', { x: 100, y: 214, width: 250, height: 436, rx: 4, fill: '#CFC5B4' }, milieu);
+    S('rect', { x: 118, y: 232, width: 214, height: 418, fill: '#F2ECE0' }, milieu);
+    S('rect', { x: 600, y: 130, width: 210, height: 56, rx: 10, fill: C.vert }, milieu);
+    S('text', { x: 705, y: 168, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 600, fill: '#FFFFFF', text: 'Archives' }, milieu);
+    /* rayonnages */
+    const Rn = alea(21);
+    const teintes = ['#CDBFA8', '#B7C4BE', '#A9B5AE', '#D8CDB9', '#9AA8A2', '#C2B29A', '#BFB6A6', '#D2C3A8'];
+    for (let k = 0; k < 9; k++) {
+      const x0 = 900 + k * 440;
+      S('rect', { x: x0, y: 120, width: 420, height: 530, fill: '#D8CFBF' }, milieu);
+      [258, 398, 538].forEach(yb => {
+        let x = x0 + 18;
+        while (x < x0 + 400) {
+          const w = 30 + Rn() * 34, h = 98 + Rn() * 24;
+          if (x + w > x0 + 404) break;
+          const cible = k === 4 && yb === 398 && x > DOSSIER_X - 70 && x < DOSSIER_X + 40;
+          if (!cible) {
+            const c = teintes[Math.floor(Rn() * teintes.length)];
+            if (Rn() < 0.18) { const hb = 60 + Rn() * 20, wb = w + 34; S('rect', { x, y: yb - hb, width: wb, height: hb, rx: 3, fill: '#C9B28E' }, milieu); S('rect', { x: x + 10, y: yb - hb + 14, width: wb - 20, height: 16, rx: 2, fill: '#F4EEE2' }, milieu); x += wb + 4; continue; }
+            S('rect', { x, y: yb - h, width: w, height: h, rx: 3, fill: c }, milieu);
+            S('rect', { x: x + w * 0.2, y: yb - h + 16, width: w * 0.6, height: 30, rx: 2, fill: '#F4EEE2' }, milieu);
+            S('circle', { cx: x + w / 2, cy: yb - 26, r: 5, fill: shade(c, -0.25) }, milieu);
+          }
+          x += w + 3;
+        }
+        S('rect', { x: x0 - 4, y: yb, width: 428, height: 12, fill: '#B5A891' }, milieu);
+      });
+      S('rect', { x: x0 - 4, y: 640, width: 428, height: 12, fill: '#B5A891' }, milieu);
+      S('rect', { x: x0 - 4, y: 112, width: 428, height: 14, fill: '#B5A891' }, milieu);
+      S('rect', { x: x0 - 14, y: 112, width: 16, height: 542, fill: '#A69880' }, milieu);
+      S('rect', { x: x0 + 418, y: 112, width: 16, height: 542, fill: '#A69880' }, milieu);
+    }
+    this.inf = perso(milieu, 'infirmiere');
+    /* le dossier épais */
+    const d = this.dossier = G(milieu);
+    S('rect', { x: -60, y: -112, width: 120, height: 112, rx: 4, fill: '#B39A74' }, d);
+    for (let i = 0; i < 7; i++) S('rect', { x: -52 + i * 2, y: -120 + (i % 3) * 3, width: 104, height: 8, rx: 2, fill: i % 2 ? '#FFFDF7' : '#EFE8D9', transform: `rotate(${(i % 3 - 1) * 3} 0 -116)` }, d);
+    S('rect', { x: -60, y: -112, width: 120, height: 112, rx: 4, fill: '#C9B28E' }, d);
+    S('rect', { x: -36, y: -86, width: 72, height: 26, rx: 3, fill: '#F4EEE2' }, d);
+    S('rect', { x: -28, y: -76, width: 50, height: 5, rx: 2, fill: '#A79B88' }, d);
+    for (let i = 0; i < 5; i++) S('rect', { x: 52 - i * 2, y: -104 + i * 20, width: 20, height: 12, rx: 2, fill: '#FFFDF7', transform: `rotate(${i * 7 - 12} 56 ${-98 + i * 20})` }, d);
+    /* feuilles qui s’échappent */
+    const Rf = alea(33);
+    this.volantes = [];
+    for (let i = 0; i < 12; i++) {
+      const g = G(milieu); feuille(g, 70, 92, 60 + i);
+      this.volantes.push({ g, dx: -340 + Rf() * 640, dy: 70 + Rf() * 90, rot: -70 + Rf() * 140, t0: 10.7 + i * 0.16 + Rf() * 0.1, du: 1.5 + Rf() * 0.7, sw: 30 + Rf() * 50 });
+    }
+    /* montants au premier plan (parallaxe) */
+    for (let i = 0; i < 6; i++) { S('rect', { x: 400 + i * 980, y: -200, width: 70, height: 1500, fill: '#857A69' }, devant); S('rect', { x: 470 + i * 980, y: -200, width: 12, height: 1500, fill: '#6F6555' }, devant); }
+  },
+  maj(u) {
+    const P = this.P;
+    const fx = t => mix(225, DOSSIER_X - 92, K(t, 0.7, 8.3, ioS));
+    const m = marcheur(fx, u, 105);
+    const cx = cle(u, [[0, 960], [0.9, 980], [8.3, DOSSIER_X - 150], [10.2, DOSSIER_X + 80], [15, DOSSIER_X + 110]]);
+    const z = cle(u, [[0, 1.0], [8.3, 1.0], [10.2, 1.1], [15, 1.13]]);
+    camera(P, cx, cle(u, [[8.3, 540], [10.2, 470]]), z, [0.55, 1, 1.4]);
+    const leve = K(u, 8.4, 9.2) * (1 - K(u, 9.7, 10.4));
+    const tient = K(u, 9.9, 10.5);
+    const regard = K(u, 11.0, 11.6);
+    this.inf.maj({ x: m.x, y: 772, s: 1.04, marche: m.marche, phase: m.phase, t: u, brasN: [mix(-150 * leve, -66, tient), mix(-10 * leve, -60, tient)], brasL: [mix(-120 * leve, -58, tient), mix(-10, -66, tient)], tete: mix(-14 * leve, 14, regard) });
+    /* dossier : sur l’étagère → dans les bras */
+    const kx = K(u, 9.15, 9.9), ky = K(u, 9.6, 10.5);
+    const bx = mix(DOSSIER_X, DOSSIER_X + 10, kx) - 22 * ky, by = mix(398, 410, kx) + (585 - 410) * ky;
+    const pench = 8 * K(u, 10.6, 11.0) * (1 - K(u, 12.8, 13.6));
+    tr(this.dossier, bx, by, mix(1, 1.08, ky), pench);
+    this.volantes.forEach(v => {
+      const p = lin(u, v.t0, v.t0 + v.du);
+      if (p <= 0) { op(v.g, 0); return; }
+      op(v.g, 1);
+      const pe = sortie(p);
+      const x = bx + 30 + v.dx * pe + v.sw * Math.sin(p * 5.5) * (1 - p), y = by - 120 + (-70 * Math.sin(Math.PI * Math.min(1, p * 1.6))) + (v.dy + 150) * ioS(p);
+      tr(v.g, x - 35, y, 1, v.rot * pe + 14 * Math.sin(p * 6) * (1 - p));
+    });
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Scène 4 — L’information enfouie
+   --------------------------------------------------------------------- */
+const DATES = ['30/03', '16/02', '20/07', '02/03', '25/05', '16/02', '20/07'];
+const AUTRES = ['Bilan sanguin', 'Ordonnance', 'Courrier', 'Feuille de soins'];
+function pageDossier(parent, titre, graine, cle) {
+  const g = G(parent), R = alea(graine);
+  S('rect', { x: 6, y: 10, width: 1000, height: 760, rx: 6, fill: 'rgba(20,51,46,.13)' }, g);
+  S('rect', { x: 0, y: 0, width: 1000, height: 760, rx: 6, fill: C.papier, stroke: '#E3DCCD', 'stroke-width': 2 }, g);
+  S('text', { x: 60, y: 92, 'font-size': 40, 'font-weight': 600, fill: '#4E5D59', class: 'serif', text: titre }, g);
+  S('rect', { x: 60, y: 116, width: 880, height: 2.5, fill: '#D8D0C0' }, g);
+  const etiquettes = ['Poids', 'Dose', 'TA', 'Remarques'];
+  for (let i = 0; i < 7; i++) {
+    const y = 180 + i * 64;
+    if (cle && i === 4) continue;
+    if (cle && i === 5) continue;
+    if (i < 4 && !cle) S('text', { x: 60, y, 'font-size': 26, fill: '#9A9184', text: etiquettes[i] }, g);
+    else if (cle && i < 3) S('text', { x: 60, y, 'font-size': 26, fill: '#9A9184', text: etiquettes[i] }, g);
+    const x0 = (i < 4) ? 240 : 60, w = (940 - x0) * (0.4 + 0.5 * R());
+    S('path', { d: `M ${x0} ${y - 8} q ${w * 0.25} ${-9 * R()} ${w * 0.5} 0 t ${w * 0.5} ${3 - 6 * R()}`, fill: 'none', stroke: '#5C6662', 'stroke-width': 3.5, 'stroke-linecap': 'round', opacity: 0.65 }, g);
+  }
+  return g;
+}
+scene({
+  construire(R) {
+    const P = this.P = plans(R, 2); const [fond, table] = P.plans;
+    bois(fond, '#DDD0B9', '#D0C1A6');
+    S('rect', { x: 386, y: 62, width: 1150, height: 860, rx: 18, fill: '#B89D76' }, table);
+    S('rect', { x: 396, y: 70, width: 1130, height: 850, rx: 16, fill: C.kraft }, table);
+    S('rect', { x: 1530, y: 180, width: 46, height: 170, rx: 10, fill: '#C3AA84' }, table);
+    this.feuilles = [];
+    const Rr = alea(51);
+    let t = 0.5;
+    for (let i = 0; i < 7; i++) { const g = pageDossier(table, 'Cure du ' + DATES[i], 70 + i); this.feuilles.push({ g, t0: t, rot: (Rr() - 0.5) * 6, dx: (Rr() - 0.5) * 50, dy: (Rr() - 0.5) * 24 }); t += 0.56; }
+    /* la feuille avec la ligne critique */
+    const gc = pageDossier(table, 'Cure du 14/09', 90, true);
+    this.ligne = G(gc);
+    this.surligne = S('rect', { x: 46, y: 420, width: 900, height: 66, rx: 8, fill: C.orange, opacity: 0.2 }, this.ligne);
+    const tri = G(this.ligne, { transform: 'translate(86,452)' });
+    S('path', { d: 'M 0 -22 L 22 18 L -22 18 Z', fill: C.orange, stroke: C.orange, 'stroke-width': 6, 'stroke-linejoin': 'round' }, tri);
+    S('rect', { x: -2.5, y: -10, width: 5, height: 16, rx: 2, fill: '#FFFFFF' }, tri); S('circle', { cx: 0, cy: 11, r: 3, fill: '#FFFFFF' }, tri);
+    this.texteCle = S('text', { x: 128, y: 466, 'font-size': 40, 'font-weight': 600, fill: C.rouge, text: CONFIG.reaction }, this.ligne);
+    this.feuilles.push({ g: gc, t0: 4.5, rot: 0.4, dx: 0, dy: 0, cle: true });
+    for (let i = 0; i < 4; i++) { const g = pageDossier(table, AUTRES[i], 95 + i); this.feuilles.push({ g, t0: 8.7 + i * 0.52, rot: (Rr() - 0.5) * 7, dx: (Rr() - 0.5) * 60, dy: (Rr() - 0.5) * 30 }); }
+    /* couverture qui se referme */
+    this.couv = G(table);
+    S('rect', { x: 396, y: 70, width: 1130, height: 850, rx: 16, fill: '#C2A77F' }, this.couv);
+    S('rect', { x: 1040, y: 150, width: 400, height: 120, rx: 8, fill: '#F4EEE2' }, this.couv);
+    S('rect', { x: 1070, y: 190, width: 240, height: 10, rx: 4, fill: '#A79B88' }, this.couv);
+    S('rect', { x: 1070, y: 222, width: 160, height: 10, rx: 4, fill: '#BEB3A1' }, this.couv);
+    this.couvOmbre = S('rect', { x: 396, y: 70, width: 1130, height: 850, rx: 16, fill: '#3A2E1E', opacity: 0 }, this.couv);
+  },
+  maj(u) {
+    const P = this.P;
+    const z = cle(u, [[0, 1.0], [5.0, 1.02], [6.4, 1.2], [8.7, 1.22], [9.9, 1.02], [13, 1.0]]);
+    const cx = cle(u, [[0, 960], [5.0, 960], [6.4, 920], [8.7, 925], [9.9, 960]]), cy = cle(u, [[0, 500], [5.0, 500], [6.4, 600], [8.7, 600], [9.9, 500]]);
+    camera(P, cx, cy, z, [0.6, 1]);
+    this.feuilles.forEach(f => {
+      const p = K(u, f.t0, f.t0 + 0.62);
+      if (p <= 0) { op(f.g, 0); return; }
+      op(f.g, 1);
+      tr(f.g, 460 + f.dx + 1300 * (1 - p), 110 + f.dy - 40 * (1 - p), 1, f.rot + 8 * (1 - p));
+    });
+    const ks = lin(u, 5.4, 6.2);
+    this.surligne.setAttribute('width', r2(900 * io(ks)));
+    /* fermeture : la couverture vient de la gauche */
+    const c = mix(-1, 1, K(u, 10.9, 12.2));
+    const lift = 60 * Math.sin(Math.PI * (c + 1) / 2);
+    this.couv.setAttribute('transform', `matrix(${r2(c * 1000) / 1000},${r2(-lift / 1130 * 1000) / 1000},0,1,${r2(396 * (1 - c))},${r2(396 * lift / 1130)})`);
+    op(this.couvOmbre, 0.25 * (1 - Math.abs(c)));
+    op(this.couv, u > 10.5 ? 1 : 0);
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Scène 5 — L’attente (écran partagé)
+   --------------------------------------------------------------------- */
+scene({
+  construire(R) {
+    const clipG = S('clipPath', { id: 'moitieG' }, defs); S('rect', { x: 0, y: 0, width: 957, height: 1080 }, clipG);
+    const clipD = S('clipPath', { id: 'moitieD' }, defs); S('rect', { x: 963, y: 0, width: 957, height: 1080 }, clipD);
+    this.gauche = G(R); this.droite = G(R);
+    const gcl = G(this.gauche, { 'clip-path': 'url(#moitieG)' }), dcl = G(this.droite, { 'clip-path': 'url(#moitieD)' });
+    this.PG = plans(gcl, 2); this.PD = plans(dcl, 2);
+    /* gauche : l’infirmière à son bureau */
+    const [gf, gm] = this.PG.plans;
+    S('rect', { x: -300, y: -300, width: 1600, height: 940, fill: C.mur }, gf);
+    S('rect', { x: -300, y: 640, width: 1600, height: 700, fill: C.sol }, gf);
+    S('rect', { x: -300, y: 632, width: 1600, height: 14, fill: C.plinthe }, gf);
+    S('rect', { x: 120, y: 150, width: 320, height: 220, rx: 8, fill: '#FFFFFF' }, gf);
+    for (let i = 0; i < 4; i++) { const f = feuille(gf, 70, 92, 140 + i); f.setAttribute('transform', `translate(${146 + i * 70},${190 + (i % 2) * 40}) rotate(${(i - 1.5) * 4})`); }
+    this.infG = perso(gm, 'infirmiere');
+    S('rect', { x: 620, y: 660, width: 90, height: 14, rx: 6, fill: '#9C8F7C' }, gm);
+    S('rect', { x: 655, y: 670, width: 14, height: 100, fill: '#9C8F7C' }, gm);
+    S('rect', { x: 110, y: 548, width: 470, height: 18, rx: 6, fill: C.boisFonce }, gm);
+    S('rect', { x: 130, y: 566, width: 18, height: 204, fill: '#A89272' }, gm);
+    S('rect', { x: 540, y: 566, width: 18, height: 204, fill: '#A89272' }, gm);
+    livreFerme(gm, 150, 548, 140, 14, 24);
+    S('rect', { x: 320, y: 530, width: 130, height: 18, rx: 3, fill: C.kraft }, gm);
+    this.pileG = pile(gm, 495, 540, 14, 77, 120, 12);
+    this.pileFeuilles = [...this.pileG.children];
+    this.feuilleMain = G(gm); S('rect', { x: -50, y: -8, width: 100, height: 12, rx: 2, fill: '#FFFDF7', stroke: '#DDD5C5', 'stroke-width': 1.2 }, this.feuilleMain);
+    /* droite : la famille attend */
+    const [df, dm] = this.PD.plans;
+    S('rect', { x: 700, y: -300, width: 1600, height: 940, fill: '#E9ECE7' }, df);
+    S('rect', { x: 700, y: 640, width: 1600, height: 700, fill: '#D7D5CB' }, df);
+    S('rect', { x: 700, y: 632, width: 1600, height: 14, fill: '#C8C4B6' }, df);
+    S('rect', { x: 1160, y: 210, width: 240, height: 250, rx: 8, fill: '#FFFFFF' }, df);
+    S('rect', { x: 1174, y: 224, width: 212, height: 222, fill: '#F6EED9' }, df);
+    S('rect', { x: 1276, y: 224, width: 8, height: 222, fill: '#FFFFFF' }, df);
+    chaise(dm, 1120, 770, 1);
+    chaise(dm, 1300, 770, 1);
+    fauteuil(dm, 1560, 770, 0.78);
+    this.poche = potence(dm, 1680, 770, 0.8, 'vide');
+    this.mere = perso(dm, 'mere');
+    this.adam = perso(dm, 'adam');
+    this.separation = G(R);
+    S('rect', { x: 951, y: -10, width: 18, height: 1100, fill: 'rgba(20,51,46,.10)' }, this.separation);
+    S('rect', { x: 956, y: -10, width: 8, height: 1100, fill: '#FFFFFF' }, this.separation);
+  },
+  maj(u) {
+    const e = K(u, -0.35, 0.4);
+    tr(this.gauche, -960 * (1 - e), 0); tr(this.droite, 960 * (1 - e), 0); tr(this.separation, 0, -1100 * (1 - e));
+    camera(this.PG, cle(u, [[0, 470], [10, 440]]), 540, cle(u, [[0, 1.0], [10, 1.04]], ioS), [0.7, 1]);
+    camera(this.PD, cle(u, [[0, 1440], [10, 1470]]), 540, cle(u, [[0, 1.0], [10, 1.04]], ioS), [0.7, 1]);
+    /* l’infirmière trie et écrit ; la pile grandit */
+    const cycle = (u % 2.0) / 2.0, n = Math.floor(u / 2.0);
+    const prend = Math.sin(Math.PI * borne(cycle * 1.4, 0, 1));
+    this.infG.maj({ x: 690, y: 770, dir: -1, assis: 1, t: u, brasN: [-70 - 22 * prend, -30 + 8 * Math.sin(u * 9) * (1 - prend)], brasL: [-64, -40], tete: 8 + 4 * Math.sin(u * 0.8), penche: -6 });
+    const nVis = borne(6 + n, 6, 14);
+    this.pileFeuilles.forEach((f, i) => op(f, i < nVis ? 1 : 0));
+    const pv = ioS(borne((cycle - 0.25) / 0.6, 0, 1));
+    tr(this.feuilleMain, mix(380, 495, pv), mix(526, 540 - nVis * 5.5, pv) - 40 * Math.sin(Math.PI * pv), 1, (1 - pv) * -8);
+    op(this.feuilleMain, cycle > 0.25 && cycle < 0.85 ? 1 : 0);
+    /* la famille : la mère regarde sa montre, Adam balance les jambes */
+    const montre = K(u, 2.4, 3.0) * (1 - K(u, 4.2, 4.8)) + K(u, 6.6, 7.1) * (1 - K(u, 8.0, 8.6));
+    this.mere.maj({ x: 1132, y: 770, assis: 1, t: u, dec: 0.4, brasN: [-40 - 30 * montre, -60 - 50 * montre], brasL: [-36, -56], tete: 14 * montre - 2 });
+    const jb = Math.sin(u * 3.3), jb2 = Math.sin(u * 3.3 + 1.4);
+    this.adam.maj({ x: 1312, y: 690, s: 1, assis: 1, t: u, dec: 1.7, tibiaN: 16 * jb, tibiaL: 16 * jb2, brasN: [-30, -30], brasL: [-26, -34], tete: cle(u, [[0, 0], [3.3, 0], [3.9, -14], [5.6, -14], [6.2, 4]]), penche: -2 });
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Scène 6 — Les constantes
+   --------------------------------------------------------------------- */
+const ICONES = {
+  temp: g => { S('rect', { x: -7, y: -22, width: 14, height: 34, rx: 7, fill: 'none', stroke: C.eau, 'stroke-width': 4 }, g); S('circle', { cx: 0, cy: 16, r: 10, fill: C.eau }, g); },
+  ta: g => { S('circle', { cx: 0, cy: 0, r: 20, fill: 'none', stroke: C.eau, 'stroke-width': 4 }, g); S('line', { x1: 0, y1: 0, x2: 10, y2: -11, stroke: C.eau, 'stroke-width': 4, 'stroke-linecap': 'round' }, g); },
+  fc: g => { S('path', { d: 'M 0 18 C -30 -2 -22 -26 -8 -22 C -2 -20 0 -14 0 -12 C 0 -14 2 -20 8 -22 C 22 -26 30 -2 0 18 Z', fill: C.eau }, g); },
+  spo2: g => { S('path', { d: 'M 0 -24 C 8 -10 18 0 18 10 A 18 18 0 0 1 -18 10 C -18 0 -8 -10 0 -24 Z', fill: C.eau }, g); }
+};
+scene({
+  construire(R) {
+    const P = this.P = plans(R, 2); const [fond, milieu] = P.plans;
+    S('rect', { x: -400, y: -300, width: 2800, height: 920, fill: C.mur }, fond);
+    S('rect', { x: -400, y: 430, width: 2800, height: 190, fill: C.murBas }, fond);
+    S('rect', { x: -400, y: 620, width: 2800, height: 700, fill: C.sol }, fond);
+    S('rect', { x: -400, y: 612, width: 2800, height: 14, fill: C.plinthe }, fond);
+    S('rect', { x: 90, y: 120, width: 330, height: 290, rx: 10, fill: '#FFFFFF' }, fond);
+    S('rect', { x: 104, y: 134, width: 302, height: 262, fill: 'url(#vitre)' }, fond);
+    S('rect', { x: 251, y: 134, width: 8, height: 262, fill: '#FFFFFF' }, fond);
+    chaise(milieu, 250, 780, 1);
+    this.mere = perso(milieu, 'mere');
+    this.pot = potence(milieu, 520, 780, 1);
+    fauteuil(milieu, 700, 780, 1.1);
+    this.adam = perso(milieu, 'adam');
+    this.tubulure = S('path', { fill: 'none', stroke: '#C9D6D2', 'stroke-width': 3.5 }, milieu);
+    /* chariot et pile */
+    S('rect', { x: 1390, y: 640, width: 280, height: 16, rx: 6, fill: '#B5AEA2' }, milieu);
+    S('rect', { x: 1400, y: 720, width: 260, height: 10, rx: 5, fill: '#C3BCB0' }, milieu);
+    S('rect', { x: 1404, y: 656, width: 10, height: 110, fill: '#A59E92' }, milieu); S('rect', { x: 1646, y: 656, width: 10, height: 110, fill: '#A59E92' }, milieu);
+    S('circle', { cx: 1410, cy: 772, r: 10, fill: '#7D766C' }, milieu); S('circle', { cx: 1650, cy: 772, r: 10, fill: '#7D766C' }, milieu);
+    this.pileC = pile(milieu, 1530, 632, 16, 91, 170, 14);
+    this.inf = perso(milieu, 'infirmiere');
+    /* la feuille volante */
+    this.feuille = G(milieu);
+    const fg = G(this.feuille);
+    S('rect', { x: 5, y: 8, width: 380, height: 470, rx: 6, fill: 'rgba(20,51,46,.14)' }, fg);
+    S('rect', { x: 0, y: 0, width: 380, height: 470, rx: 6, fill: C.papier, stroke: '#E3DCCD', 'stroke-width': 2 }, fg);
+    for (let i = 0; i < 9; i++) S('rect', { x: 30, y: 90 + i * 44, width: 320, height: 1.5, fill: '#DCE9F0' }, fg);
+    S('rect', { x: 30, y: 44, width: 150, height: 8, rx: 3, fill: '#C9C1B2' }, fg);
+    this.notes = CONFIG.constantes.map((c, i) => S('text', { x: 36, y: 128 + i * 88, 'font-size': 38, fill: '#24433D', class: 'serif', transform: 'skewX(-6)', text: c }, fg));
+    /* cartes des mesures */
+    const cles = ['temp', 'ta', 'fc', 'spo2'];
+    this.cartes = CONFIG.constantes.map((c, i) => {
+      const g = G(milieu);
+      S('rect', { x: 0, y: 0, width: 470, height: 96, rx: 20, fill: '#FFFFFF', filter: 'url(#ombreDouce)' }, g);
+      S('circle', { cx: 52, cy: 48, r: 32, fill: '#E2F3EF' }, g);
+      ICONES[cles[i]](G(g, { transform: 'translate(52,48)' }));
+      S('text', { x: 104, y: 63, 'font-size': 44, 'font-weight': 600, fill: C.vert, text: c }, g);
+      return g;
+    });
+  },
+  maj(u) {
+    const P = this.P;
+    camera(P, cle(u, [[0, 900], [7, 960], [15, 1000]]), cle(u, [[0, 520], [15, 540]]), cle(u, [[0, 1.04], [15, 1.0]], ioS), [0.7, 1]);
+    this.mere.maj({ x: 262, y: 780, assis: 1, t: u, dec: 2.2, brasN: [-38, -50], brasL: [-34, -54], tete: cle(u, [[0, 4], [3, 4], [3.6, -6], [7, -6], [7.6, 4]]) });
+    const pa = { x: 650, y: 642, s: 1.1, assis: 1, t: u, dec: 0.9, tibiaN: -64, tibiaL: -60, brasN: [-34, -44], brasL: [-20, -30], tete: cle(u, [[0, -4], [4, -4], [4.6, -16], [6.5, -16], [7.2, 6], [11, 6], [11.6, -4]]), penche: -14 };
+    this.adam.maj(pa);
+    const m = this.adam.main(pa), sh = this.adam.etat.epaule;
+    const hx = pa.x + pa.s * (4 + m.x * 1), hy = pa.y + pa.s * (sh + m.y);
+    void hx; void hy;
+    const ax = pa.x + pa.s * 36, ay = pa.y + pa.s * (sh + 52);
+    this.tubulure.setAttribute('d', `M 508 352 C 500 460, ${r2(ax - 120)} ${r2(ay + 40)}, ${r2(ax)} ${r2(ay)}`);
+    const gp = (u % 0.9) / 0.9;
+    this.pot.goutte.setAttribute('cy', r2(-448 + 18 * entree(gp)));
+    op(this.pot.goutte, gp < 0.92 ? 1 : 0);
+    /* infirmière : mesures, puis écrit */
+    const mesure = Math.max(...[1.0, 2.2, 3.4, 4.6].map(a => Math.sin(Math.PI * lin(u, a - 0.4, a + 0.6))));
+    const ecrit = K(u, 7.4, 7.9) * (1 - K(u, 9.6, 10.0));
+    const nx = mix(1070, 1100, K(u, 6.6, 7.4));
+    this.inf.maj({ x: nx, y: 776, dir: -1, t: u, brasN: [-40 - 30 * mesure * (1 - ecrit) - 30 * ecrit, -40 * mesure - 50 * ecrit + 6 * ecrit * Math.sin(u * 10)], brasL: [-50 * ecrit, -50 * ecrit], tete: 6 * ecrit + 4 * mesure });
+    /* cartes */
+    this.cartes.forEach((c, i) => {
+      const a = 1.0 + i * 1.2, k = K(u, a, a + 0.55), vers = K(u, 7.0 + i * 0.18, 7.8 + i * 0.18);
+      const x = mix(mix(1240, 1210, k), 1290, vers), y = mix(150 + i * 116, 236 + i * 88, vers);
+      tr(c, x, y, mix(1, 0.4, vers));
+      op(c, k * (1 - vers));
+    });
+    /* feuille : apparaît, se remplit, glisse sur la pile, disparaît */
+    const kf = K(u, 6.9, 7.6), kp = K(u, 9.9, 11.0), kd = K(u, 11.1, 12.0);
+    const fx = mix(1250, 1462, kp), fy = mix(120, 530, kp) - 40 * kd;
+    this.feuille.setAttribute('transform', `translate(${r2(fx)},${r2(fy)}) rotate(${r2(mix(-2, 0, kp))}) scale(${r2(mix(mix(0.6, 1, kf), 0.36, kp) * 1000) / 1000},${r2(mix(mix(0.6, 1, kf), 0.05, kp) * 1000) / 1000})`);
+    op(this.feuille, kf * (1 - kd));
+    this.notes.forEach((nt, i) => op(nt, K(u, 7.6 + i * 0.45, 8.0 + i * 0.45)));
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Scène 7 — Tout recommence
+   --------------------------------------------------------------------- */
+scene({
+  construire(R) {
+    const P = this.P = plans(R, 3); const [fond, milieu, dessus] = P.plans;
+    S('rect', { x: -400, y: -300, width: 2800, height: 920, fill: C.mur }, fond);
+    S('rect', { x: -400, y: 430, width: 2800, height: 190, fill: C.murBas }, fond);
+    S('rect', { x: -400, y: 620, width: 2800, height: 700, fill: C.sol }, fond);
+    S('rect', { x: -400, y: 612, width: 2800, height: 14, fill: C.plinthe }, fond);
+    /* calendrier mural */
+    const cal = this.cal = G(fond, { transform: 'translate(1310,110)' });
+    S('rect', { x: 6, y: 10, width: 330, height: 380, rx: 12, fill: 'rgba(20,51,46,.12)' }, cal);
+    S('rect', { x: 0, y: 0, width: 330, height: 380, rx: 12, fill: '#FFFFFF' }, cal);
+    this.pages = [];
+    for (let k = CONFIG.semaines; k >= 0; k--) {
+      const g = G(cal);
+      S('rect', { x: 0, y: 0, width: 330, height: 380, rx: 12, fill: '#FFFFFF' }, g);
+      S('rect', { x: 0, y: 0, width: 330, height: 76, rx: 12, fill: C.vert }, g);
+      S('rect', { x: 0, y: 50, width: 330, height: 26, fill: C.vert }, g);
+      if (k === 0) S('text', { x: 165, y: 248, 'text-anchor': 'middle', 'font-size': 50, 'font-weight': 600, fill: C.vert, text: 'Aujourd’hui' }, g);
+      else {
+        S('text', { x: 165, y: 236, 'text-anchor': 'middle', 'font-size': 120, 'font-weight': 600, fill: k === CONFIG.semaines ? C.eau : C.vert, text: '+ ' + k }, g);
+        S('text', { x: 165, y: 300, 'text-anchor': 'middle', 'font-size': 38, fill: C.gris4, text: k > 1 ? 'semaines' : 'semaine' }, g);
+      }
+      this.pages[k] = g;
+    }
+    [60, 130, 200, 270].forEach(x => S('rect', { x, y: -14, width: 12, height: 34, rx: 6, fill: '#7D766C' }, cal));
+    /* bureau */
+    S('rect', { x: 640, y: 540, width: 560, height: 18, rx: 6, fill: C.boisFonce }, milieu);
+    S('rect', { x: 655, y: 558, width: 530, height: 190, rx: 6, fill: '#E3D7C4' }, milieu);
+    S('rect', { x: 655, y: 620, width: 530, height: 10, fill: C.eau, opacity: 0.55 }, milieu);
+    livreFerme(milieu, 700, 540, 190, 18, 34);
+    pile(milieu, 1080, 532, 22, 123, 150, 12);
+    this.medecin = perso(milieu, 'medecin');
+    this.inf2 = perso(milieu, 'infirmiere2');
+    this.aide = perso(milieu, 'aide');
+    this.q = [pointQ(milieu, 58), pointQ(milieu, 50), pointQ(milieu, 50)];
+    /* le registre se rouvre à la première page (vue de dessus) */
+    this.voile = S('rect', { x: -400, y: -300, width: 2800, height: 1700, fill: C.creme }, dessus);
+    this.livre = G(dessus);
+    this.reg = registre(this.livre, { id: 'b', graine: 300, debutLivre: true, planches: 2 });
+    this.un = G(this.livre);
+    S('circle', { cx: PAGE.x0 + PAGE.l - 38, cy: 760, r: 34, fill: 'none', stroke: C.eau, 'stroke-width': 5 }, this.un);
+  },
+  maj(u) {
+    const P = this.P;
+    camera(P, cle(u, [[0, 900], [7, 960], [10, 980]]), cle(u, [[0, 520], [10, 540]]), cle(u, [[0, 1.0], [7, 1.03], [10, 1.05]], ioS), [0.75, 1, 1]);
+    const fm = t => mix(-160, 560, K(t, 0.4, 2.8, ioS));
+    const m = marcheur(fm, u, 112);
+    const ouvre = K(u, 3.1, 3.8) * (1 - K(u, 8.2, 8.9));
+    this.medecin.maj({ x: m.x, y: 774, marche: m.marche, phase: m.phase, t: u, brasN: [-40 * ouvre, -60 * ouvre], brasL: [-30 * ouvre, -70 * ouvre], tete: cle(u, [[2.6, 0], [3.0, 12], [4.4, 12], [5.0, -4], [7.0, -8], [8.0, 2]]) });
+    const f2 = t => mix(-260, 250, K(t, 4.4, 6.6, ioS)), f3 = t => mix(-420, 400, K(t, 4.6, 6.9, ioS));
+    const m2 = marcheur(f2, u, 105), m3 = marcheur(f3, u, 108);
+    const lev2 = K(u, 6.8, 7.4), lev3 = K(u, 7.0, 7.6);
+    this.inf2.maj({ x: m2.x, y: 752, s: 0.97, marche: m2.marche, phase: m2.phase, t: u, dec: 1.1, brasN: [-35 * lev2, -60 * lev2], brasL: [-25 * lev2, -60 * lev2], tete: 6 * lev2 });
+    this.aide.maj({ x: m3.x, y: 762, s: 0.99, marche: m3.marche, phase: m3.phase, t: u, dec: 2.4, brasN: [-30 * lev3, -70 * lev3], tete: 4 * lev3 });
+    [[3.4, () => [m.x + 18, 250]], [6.9, () => [m2.x + 10, 270]], [7.2, () => [m3.x + 10, 254]]].forEach(([a, pos], i) => {
+      const k = lin(u, a, a + 0.5), [x, y] = pos();
+      tr(this.q[i], x, y - 10 * sortie(k) + 4 * Math.sin(u * 2 + i), ressort(k));
+      op(this.q[i], Math.min(1, k * 3) * (1 - K(u, 9.9, 10.4)));
+    });
+    /* calendrier : 8 semaines */
+    const kc = lin(u, 7.4, 9.8), pos = kc * CONFIG.semaines;
+    for (let k = 0; k <= CONFIG.semaines; k++) {
+      const g = this.pages[k];
+      if (k < CONFIG.semaines) {
+        const f = borne(pos - k, 0, 1), fi = io(f);
+        if (f >= 1) { op(g, 0); continue; }
+        op(g, 1); g.setAttribute('transform', `translate(0,0) scale(1,${r2(Math.max(0.001, Math.cos(Math.PI * fi * 0.5)) * 1000) / 1000})`);
+      } else op(g, 1);
+    }
+    /* le registre se rouvre */
+    const kv = K(u, 9.9, 10.6);
+    op(this.voile, 0.9 * kv);
+    op(this.livre, kv);
+    tr(this.livre, 960 - 960 * mix(0.5, 0.62, kv), 540 - 480 * mix(0.5, 0.62, kv) + 30 * (1 - kv), mix(0.5, 0.62, kv));
+    const ko = lin(u, 10.7, 11.8);
+    /* couverture fermée puis ouverte : la « page qui tourne » est la couverture */
+    if (ko >= 1) this.reg.maj(0, 0); else this.reg.maj(-1, Math.max(0.0001, io(ko)), true);
+    op(this.un, K(u, 11.9, 12.4));
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Scène 8 — Le constat (fond sombre ; les mots sont en HTML)
+   --------------------------------------------------------------------- */
+const FEUILLES_FIN = [];
+scene({
+  construire(R) {
+    S('rect', { x: 0, y: 0, width: 1920, height: 1080, fill: C.vert }, R);
+    const Rn = alea(808);
+    this.ombres = [];
+    for (let i = 0; i < 10; i++) {
+      const g = G(R);
+      S('rect', { x: -45, y: -60, width: 90, height: 120, rx: 6, fill: 'none', stroke: '#FFFFFF', 'stroke-width': 2 }, g);
+      const cote = i % 4;
+      const x = cote === 0 ? 60 + Rn() * 120 : cote === 1 ? 1740 - Rn() * 60 : 200 + Rn() * 1500;
+      const y = cote === 2 ? 70 + Rn() * 50 : cote === 3 ? 1010 - Rn() * 50 : 120 + Rn() * 840;
+      this.ombres.push({ g, x, y, r: Rn() * 360, v: 8 + Rn() * 10 });
+    }
+  },
+  maj(u) {
+    this.ombres.forEach((o, i) => { tr(o.g, o.x + o.v * Math.sin(u * 0.4 + i), o.y + o.v * u * 0.6, 1, o.r + u * 3); op(o.g, 0.07 * K(u, 0, 1.2)); });
+  }
+});
+
+/* ---------------------------------------------------------------------
+   Scène 9 — La question : les feuilles se rassemblent en un point
+   --------------------------------------------------------------------- */
+scene({
+  construire(R) {
+    S('rect', { x: 0, y: 0, width: 1920, height: 1080, fill: C.vert }, R);
+    this.halo = S('circle', { cx: 960, cy: 330, r: 10, fill: 'url(#halo)' }, R);
+    const Rn = alea(909);
+    this.feuilles = [];
+    for (let i = 0; i < 40; i++) {
+      const g = G(R);
+      const w = 70 + Rn() * 50, h = w * 1.3;
+      feuille(g, w, h, 500 + i, { fond: '#FFFDF7' });
+      g.firstChild.setAttribute('transform', `translate(${-w / 2},${-h / 2})`);
+      [...g.children].forEach(c => c.setAttribute('transform', `translate(${-w / 2},${-h / 2})`));
+      const a = Rn() * Math.PI * 2, d = 1250 + Rn() * 200;
+      this.feuilles.push({ g, x: 960 + Math.cos(a) * d, y: 330 + Math.sin(a) * d * 0.7, r: (Rn() - 0.5) * 300, t0: -0.35 + (i / 40) * 1.3 + Rn() * 0.2, du: 1.1 + Rn() * 0.4 });
+    }
+    this.coeur = S('circle', { cx: 960, cy: 330, r: 0, fill: '#F2FFFC' }, R);
+  },
+  maj(u) {
+    this.feuilles.forEach(f => {
+      const p = lin(u, f.t0, f.t0 + f.du);
+      if (p <= 0 || p >= 1) { op(f.g, 0); return; }
+      op(f.g, Math.min(1, p * 4) * (1 - K(p, 0.75, 1)));
+      const e = io(p);
+      tr(f.g, mix(f.x, 960, e), mix(f.y, 330, e), mix(1, 0.08, entree(p)), f.r * (1 - e));
+    });
+    const kh = K(u, 0.2, 1.9);
+    this.halo.setAttribute('r', r2(30 + 230 * kh + 8 * Math.sin(u * 2.2) * kh));
+    op(this.halo, kh);
+    this.coeur.setAttribute('r', r2(26 * sortie(lin(u, 0.4, 1.6)) + 2 * Math.sin(u * 2.2)));
+    op(this.coeur, K(u, 0.4, 1.0));
+  }
+});
+
 /* =====================================================================
    REPÈRES PERMANENTS : horloge, chronomètre d’attente, pastilles
    ===================================================================== */
