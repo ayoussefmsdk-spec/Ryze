@@ -131,6 +131,22 @@
     const atcd = String(p.antecedentsBio || '').trim(); if (R.estReaction(atcd)) out.push({ date: null, seance: 'antécédent', dci: '', texte: atcd, retro: true });
     return out.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
   };
+  /* dernière réaction connue (celle que montre la feuille du jour) : { date, seance, dci, texte, retro, nombre, notes } ou null ;
+     notes = notes de la perfusion saisies après la tolérance (« Réaction mineure (…) — notes »), sinon le texte noté tel quel */
+  R.reactionAnterieure = p => {
+    const reac = R.reactionsAnterieures(p); if (!reac.length) return null; const r = reac[reac.length - 1];
+    const m = /^\s*(?:Bonne|R[ée]action\s+(?:mineure|s[ée]v[èe]re)[^—]*?)\s*—\s*(.+)$/i.exec(r.texte);
+    return Object.assign({}, r, { nombre: reac.length, notes: m ? m[1].trim() : r.texte });
+  };
+  /* écran seulement (aucune impression) : pastille de l'en-tête du dossier et de « Ma journée », encadré de la fenêtre « Marquer la séance … réalisée » */
+  const reacDetail = r => `${r.date ? 'Séance du ' + R.fmtDate(r.date) : 'Réaction antérieure'}${[r.seance, r.dci].filter(Boolean).length ? ` (${[r.seance, r.dci].filter(Boolean).join(', ')})` : ''} : ${r.texte}${r.nombre > 1 ? ` — ${R.pluriel(r.nombre, 'réaction')} en tout` : ''}`;
+  R.reactionBadge = (p, court) => { const r = R.reactionAnterieure(p); if (!r) return ''; const txt = 'Réaction antérieure' + (!court && r.date ? ' · ' + R.fmtDate(r.date) : '');
+    return court ? `<span class="badge crit reac-ant" style="padding:1px 7px" title="${esc(reacDetail(r))}">${esc(txt)}</span>` : `<span class="badge crit reac-ant" title="${esc(reacDetail(r))}"><i class="dot"></i>${esc(txt)}</span>`; };
+  R.reactionEncadre = p => {
+    const r = R.reactionAnterieure(p); if (!r) return ''; const pm = R.premedicationEnCours(p), pt = s => /[.!?…]$/.test(s) ? s : s + '.';
+    const seance = r.date && !/^(traitement antérieur|antécédent)$/.test(r.seance) ? `Réaction lors de la séance du ${R.fmtDate(r.date)}` : `Réaction antérieure${r.date ? ' le ' + R.fmtDate(r.date) : ''}${r.dci ? ' (' + r.dci + ')' : ''}`;
+    return `<div class="callout crit mt8 reac-encadre"><b>${esc(seance)}</b> : ${esc(pt(r.notes))}${r.nombre > 1 ? ` <span class="small">(${esc(R.pluriel(r.nombre, 'réaction'))} en tout)</span>` : ''}${pm ? ` <b>Prémédication retenue</b> : ${esc(pt(pm.texte))}` : ''}</div>`;
+  };
   /* prémédication en cours : { texte, depuis, source: 'dossier'|'seances' } ou null — celle du dossier, sinon celle de la dernière séance réalisée (une réaction suivie d'une prémédication n'est jamais perdue) */
   R.premedicationEnCours = p => {
     if (!p) return null; const ok = v => !vide(v) && !/^aucune$/i.test(String(v).trim());

@@ -338,4 +338,39 @@ H.executer(async () => {
   await H.connexion(page, 'HDJ001');
   await H.aller(page, 'equipe');
   t('accès hôpital de jour (IDE) : pas de journal des actions', await page.evaluate(() => !document.getElementById('journal-carte')));
+
+  /* ---------------- Réaction antérieure à l'écran, décimales à la française ---------------- */
+  H.section('Réaction antérieure : en-tête, fenêtre de séance, « Ma journée » ; virgule décimale');
+  await H.deconnexion(page);
+  await H.connexion(page, 'MED001');
+  /* patient de la démonstration avec une réaction, une prémédication retenue et une séance prévue ; patient sans réaction avec une séance prévue */
+  const reacP = await page.evaluate(() => { const R = window.RYZE, ok = p => p.statut !== 'suspendu' && p.statut !== 'termine' && R.prochaineCure(p); const p = R.S.patients.find(x => ok(x) && R.reactionAnterieure(x) && R.premedicationEnCours(x)); if (!p) return null; const r = R.reactionAnterieure(p); return { id: p.id, date: R.fmtDate(r.date), notes: r.notes, texte: r.texte, pm: R.premedicationEnCours(p).texte }; });
+  const sansP = await page.evaluate(() => { const R = window.RYZE; const p = R.S.patients.find(x => x.statut !== 'suspendu' && x.statut !== 'termine' && R.prochaineCure(x) && !R.reactionAnterieure(x) && R.prochaineCure(x).voie === 'IV'); return p ? p.id : null; });
+  t('démonstration : un patient avec réaction antérieure et prémédication retenue, un patient IV sans réaction', !!reacP && !!sansP, { reacP, sansP });
+  await H.aller(page, 'patient', { id: reacP.id });
+  const pas = await page.evaluate(() => { const b = document.querySelector('.card .reac-ant'); return b ? { txt: b.innerText.trim(), title: b.title, cls: b.className, voisin: !!b.parentElement.querySelector('.badge') } : null; });
+  t(`en-tête du dossier avec réaction : pastille « Réaction antérieure · ${reacP.date} » (badge crit), détail au survol`, !!pas && pas.txt === `Réaction antérieure · ${reacP.date}` && /\bbadge crit\b/.test(pas.cls) && pas.title.includes(reacP.texte) && pas.title.includes(reacP.date), pas);
+  await page.click('.page-actions [data-action="cureEnregistrer"]');
+  const enc = await page.evaluate(() => { const e = document.querySelector('#modal-root .reac-encadre'); return e ? { txt: e.innerText.replace(/\s+/g, ' ').trim(), cls: e.className, apres: (e.previousElementSibling || {}).className } : null; });
+  const attendu = `Réaction lors de la séance du ${reacP.date} : ${reacP.notes.replace(/\s+/g, ' ')}`;
+  t('fenêtre de séance : encadré « Réaction lors de la séance du JJ/MM/AAAA : … » puis « Prémédication retenue : … », sous le bandeau du protocole', !!enc && enc.txt.startsWith(attendu) && enc.txt.includes(`Prémédication retenue : ${reacP.pm}`) && /\bcallout crit\b/.test(enc.cls) && enc.apres === 'callout', { enc, attendu });
+  await page.click('#modal-root [data-action="closeModal"]');
+  await H.aller(page, 'patient', { id: sansP });
+  t('en-tête du dossier sans réaction : aucune pastille « Réaction antérieure »', await page.evaluate(() => !document.querySelector('.reac-ant') && !/Réaction antérieure/.test(document.querySelector('.card').innerText)));
+  const entete = await page.evaluate(() => document.querySelector('.card .row.small.ink2').innerText);
+  t('en-tête du dossier : poids, taille et IMC sans point décimal', !/\d\.\d/.test(entete) && /IMC \d/.test(entete), entete);
+  await page.click('.page-actions [data-action="cureEnregistrer"]');
+  t('fenêtre de séance sans réaction : aucun encadré', await page.evaluate(() => !document.querySelector('#modal-root .reac-encadre') && !/Réaction lors de la séance/.test(document.querySelector('#modal-root').innerText)));
+  const aMgkg = await page.evaluate(() => !!document.querySelector('#modal-root [name="mgkg"]'));
+  await page.fill('#modal-root [name="poids"]', '24.3');
+  const calcV = await H.texte(page, '#calc-dose');
+  t('fenêtre de séance : poids décimal affiché à la française (« × 24,3 kg = »), aucun point décimal', aMgkg && /× 24,3 kg = \d/.test(calcV) && !/\d\.\d/.test(calcV), calcV);
+  await page.click('#modal-root [data-action="closeModal"]');
+  /* « Ma journée » : la prochaine séance du patient avec réaction ramenée à aujourd'hui (en mémoire, sans enregistrer) */
+  await page.evaluate(id => { const R = window.RYZE, p = R.patient(id); R.prochaineCure(p).datePrevue = R.today(); }, reacP.id);
+  await H.aller(page, 'dashboard');
+  const jr2 = await page.evaluate(id => { const R = window.RYZE, nom = R.nomComplet(R.patient(id)); return [...document.querySelectorAll('.jour-row')].map(r => ({ nom: (r.querySelector('[data-go="patient"]') || {}).textContent, seance: !!r.querySelector('.type-seance'), pas: (r.querySelector('.reac-ant') || {}).textContent || '', reac: (() => { try { const pid = JSON.parse(r.querySelector('[data-go="patient"]').dataset.params).id; return !!R.reactionAnterieure(R.patient(pid)); } catch (e) { return null; } })() })).map(x => Object.assign(x, { lui: x.nom === nom })); }, reacP.id);
+  const lui = jr2.find(x => x.lui && x.seance);
+  t('« Ma journée » : pastille « Réaction antérieure » sur la ligne de séance du patient avec réaction', !!lui && lui.pas === 'Réaction antérieure', jr2.filter(x => x.lui));
+  t('« Ma journée » : pas de pastille pour les patients sans réaction', jr2.every(x => !x.pas || x.reac), jr2.filter(x => x.pas && !x.reac));
 });
