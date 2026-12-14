@@ -301,3 +301,59 @@ await st.segment('dossier');  …  await st.assembler('HDJ-demo-courte.mp4');
 - `controle.js` ne lit pas le texte des images : « aucun Ryze, aucun anglais »
   reste à vérifier à l'œil (le studio relève seulement les textes interdits
   présents dans le DOM visible).
+
+## Film matinée (« La même matinée, avec HDJ »)
+
+Réponse à la vidéo d'ouverture (`docs/VIDEO-REPONSE.md`, `docs/VIDEO-SITUATION.md`
+§ 5) : la matinée d'Adam BOUKILI (dossier fictif 2026-00148) rejouée dans
+l'application, dans l'ordre des six repères ① à ⑥. Base `demo/matinee.json`,
+code `AAA111`, horloge figée au lundi 9/11/2026 08:00. Environ 2 min 56.
+
+| Fichier | Rôle |
+|---|---|
+| `matinee.js` | le scénario (segments, durées prévues, assemblage, valeur du chronomètre dans `minutage.json`) |
+| `scenes-matinee.js` | les scènes, les calques propres au film et **tous les textes à l'écran** (objet `TEXTES`) |
+
+```sh
+export NODE_PATH=$(npm root -g)
+node video/matinee.js --ips 24                      # essai (≈ 6 min) → <scratchpad>/video/matinee/
+node video/matinee.js                               # final 60 i/s (≈ 15 min)
+node video/matinee.js --ips 24 --segment repere-4   # un seul segment (les autres sont repris)
+node video/controle.js <scratchpad>/video/matinee/HDJ-matinee.mp4
+```
+
+Segments : `ouverture`, `repere-1` … `repere-6`, `fin`. Après un `--segment`
+qui change une durée, rendre le film entier (le chronomètre et le minutage
+des segments suivants en dépendent).
+
+**Changer un texte** : tout est dans `TEXTES`, en tête de `scenes-matinee.js`
+— `rappels[n]` (carton « Sur papier : … » avant le repère n), `sousTitres[n]`
+(ligne 1 en gras, ligne 2), `ouverture`, `chrono` (« 8 h 00 », « temps réel »,
+« La perfusion peut commencer ») et `fin` (colonnes « Sur papier » / « Avec
+HDJ » et phrase finale, découpée en lignes à chaque point). Puis rendre le
+film entier : un texte plus long peut allonger un sous-titre, donc le
+chronomètre.
+
+Calques propres au film (dans `#vs-racine`, jamais zoomés) : colonne des six
+pastilles à droite (grise, vert d'eau quand le repère est en cours, coche
+animée 0,5 s quand l'application répond), chronomètre en haut à droite, halo
+vert d'eau autour de l'élément qui répond. Ils s'ajoutent au studio sans le
+modifier : `installer()` enveloppe `st.etat()` (état `e.vm` calculé en Node à
+chaque image) et `window.__studio.appliquer` dans la page. Le seul ajout au
+studio est l'option facultative `carton({ html, nItems })` (contenu déjà
+construit, éléments animés marqués `data-i`).
+
+Le **chronomètre** compte le temps du film (numéro d'image / ips), de
+l'apparition du tableau de bord (fin du carton de rappel ①) à la fin du
+repère ④ ; cartons de rappel compris, et sans aucune rampe de vitesse entre
+ces deux instants (saisies et défilements à vitesse réelle). Sa valeur figée
+est lue au rendu pour le carton final et notée dans `minutage.json`
+(`chronometre`). Elle peut différer d'une image ou deux entre 24 et 60 i/s
+(arrondi des durées à l'image).
+
+Contournements à l'image (défauts de l'application, non corrigés dans
+`app/`) : l'exemple du champ « Température » de la fenêtre de séance affiche
+« 36.8 » (point décimal) et le détail d'une séance affiche la température
+brute « T° 36.8 » sans unité ; le film remplace ces deux textes à l'écran par
+« 36,8 » et « T° 36,8 °C ». Les messages de l'application (toasts) sont
+masqués : leur durée à l'image dépendrait de la vitesse de rendu.
