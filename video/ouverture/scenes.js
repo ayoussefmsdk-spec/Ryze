@@ -133,7 +133,7 @@ function lueur(x, y, rx, ry, couleur, op) {
 function mur(o = {}) {
   const sol = o.sol || 880;
   let s = `<defs>
-    <linearGradient id="murH" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12272d"/><stop offset="1" stop-color="#1f3b3c"/></linearGradient>
+    <linearGradient id="murH" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#152c33"/><stop offset="1" stop-color="#203c3d"/></linearGradient>
     <linearGradient id="murB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a3233"/><stop offset="1" stop-color="#1e3535"/></linearGradient>
     <linearGradient id="solG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1213"/><stop offset="1" stop-color="#05090a"/></linearGradient>
     <radialGradient id="vitre" cx="0.55" cy="0.5" r="0.75"><stop offset="0" stop-color="#f5bf72"/><stop offset="0.6" stop-color="#e2a660"/><stop offset="1" stop-color="#bf884c"/></radialGradient>
@@ -156,7 +156,7 @@ function sol(o = {}) {
 }
 function fenetre(x, y, w, h, sombre) {
   const b = 12, pw = (w - 3 * b) / 2, ph = (h - 4 * b) / 3;
-  let s = lueur(x + w / 2, y + h / 2, w * 1.5, h * 0.95, '#ffaa55', 0.13);
+  let s = lueur(x + w / 2, y + h / 2, w * 2.0, h * 1.05, '#ffaa55', 0.15);
   s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${C.cadreFenetre}"/>`;
   for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) {
     s += `<rect x="${r1(x + b + i * (pw + b))}" y="${r1(y + b + j * (ph + b))}" width="${r1(pw)}" height="${r1(ph)}" fill="url(#${sombre ? 'vitreS' : 'vitre'})"/>`;
@@ -372,21 +372,21 @@ function sousTitre(txt, t, t0) {
   const p = clamp((t - t0) / 0.25), e = easeOut(p), s = 0.965 + 0.035 * e;
   const morceaux = txt.split('*').map((x, i) => ({ t: x, o: i % 2 === 1 })).filter(x => x.t);
   const plein = morceaux.map(x => x.t).join('');
-  const w = largeur(plein, 46), bw = w + 74, x0 = W / 2 - bw / 2;
+  const w = largeur(plein, 46.3), bw = w + 74, x0 = W / 2 - bw / 2;
   const ts = morceaux.map(x => `<tspan fill="${x.o ? C.orange : '#fff'}">${esc(x.t)}</tspan>`).join('');
   return `<g opacity="${p.toFixed(3)}" transform="translate(960 962.5) scale(${s.toFixed(4)}) translate(-960 -962.5)">
     <rect x="${r1(x0)}" y="916" width="${r1(bw)}" height="93" rx="22" fill="#010304" fill-opacity="0.87"/>
-    <text x="${r1(x0 + 36)}" y="978" font-size="46" font-weight="700" style="white-space:pre">${ts}</text></g>`;
+    <text x="${r1(x0 + 36)}" y="978" font-size="46.3" font-weight="700" style="white-space:pre">${ts}</text></g>`;
 }
 function etiquette(txt, t, t0, y = 50) {
   if (t < t0) return '';
   const g = glisse(t, t0, 26);
-  const w = largeur(txt, 32), bw = 14 + 40 + 13 + w + 40;
+  const w = largeur(txt, 32.2), bw = 14 + 40 + 13 + w + 40;
   return `<g opacity="${g.o.toFixed(3)}" transform="translate(${g.dx.toFixed(2)} 0)">
     <rect x="41.5" y="${y + 1.5}" width="${r1(bw - 3)}" height="61" rx="30.5" fill="#1e0b09" fill-opacity="0.93" stroke="#dc3732" stroke-width="3"/>
     <circle cx="74" cy="${y + 32}" r="20" fill="#df3632"/>
     <path d="M66.5 ${y + 24.5} L81.5 ${y + 39.5} M81.5 ${y + 24.5} L66.5 ${y + 39.5}" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/>
-    <text x="107" y="${y + 43.5}" font-size="32" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
+    <text x="107" y="${y + 42.5}" font-size="32.2" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
 }
 function compteur(n, t, tPop) {
   const apres = t >= tPop;
@@ -403,7 +403,7 @@ function compteur(n, t, tPop) {
 function camera(t, D) { const z = 1 + 0.0033 * D * easeSine(clamp(t / D)); return `translate(960 540) scale(${z.toFixed(5)}) translate(-960 -540)`; }
 
 function vDose(t, V) {
-  let s = mur({ lueurs: [[760, 470, 520, 420, '#ffae5e', 0.17], [1300, 430, 420, 360, '#ffae5e', 0.1]] });
+  let s = mur({ lueurs: [[740, 420, 760, 540, '#ffae5e', 0.19], [1300, 430, 480, 400, '#ffae5e', 0.12]] });
   s += fenetre(105, 180, 260, 463);
   s += sol();
   // toise-balance
@@ -443,7 +443,7 @@ function vDose(t, V) {
 }
 
 function scenePerfusion(t, o) {
-  let s = mur({ lueurs: [[1240, 430, 560, 430, '#ffae5e', 0.16], [500, 560, 420, 380, '#ffae5e', 0.1]] });
+  let s = mur({ lueurs: [[1240, 400, 700, 500, '#ffae5e', 0.19], [480, 520, 520, 420, '#ffae5e', 0.12]] });
   s += fenetre(75, 186, 258, 426, true);
   s += sol();
   // chaise de la mère
@@ -497,7 +497,7 @@ function vPrelevement(t, V) {
 }
 
 function vPlanning(t, V) {
-  let s = mur({ lueurs: [[1380, 450, 560, 420, '#ffae5e', 0.15], [560, 480, 600, 420, '#ffae5e', 0.08]] });
+  let s = mur({ lueurs: [[1420, 420, 700, 500, '#ffae5e', 0.19], [560, 420, 700, 480, '#ffae5e', 0.1]] });
   s += sol();
   // plaque du fauteuil
   s += `<g><rect x="1188" y="300" width="196" height="58" rx="10" fill="#cdd1d5"/><text x="1286" y="339" font-size="27" font-weight="700" fill="#2a3a44" text-anchor="middle">${esc(V.plaque)}</text></g>`;
@@ -565,7 +565,7 @@ function vFamille(t, V) {
   const D = V.images / IPS;
   const xm = 1235 - 92 * t;            // la mère avance vers la gauche
   const ph = t * 2 * Math.PI * 0.95;
-  let s = mur({ lueurs: [[xm - 60, 520, 520, 430, '#ffae5e', 0.17]] });
+  let s = mur({ lueurs: [[xm - 80, 480, 700, 520, '#ffae5e', 0.2]] });
   s += fenetre(105, 180, 260, 463) + fenetre(455, 180, 260, 463);
   s += panneau(V.panneau) + porte();
   s += sol();
@@ -600,7 +600,7 @@ function liste(f) {
       <stop offset="0" stop-color="#2d1010"/><stop offset="0.45" stop-color="#1b0e0e"/><stop offset="0.9" stop-color="#0d0b0c"/><stop offset="1" stop-color="#0b0b0b"/></radialGradient></defs>
     <rect x="0" y="0" width="${W}" height="${H}" fill="#090a0a"/><rect x="0" y="0" width="${W}" height="${H}" fill="url(#fl)"/>`;
   const ot = clamp((f - L.titreA) / 10);
-  if (ot > 0) s += `<text x="960" y="149" font-size="62" font-weight="700" fill="#fff" text-anchor="middle" opacity="${ot.toFixed(3)}">${esc(L.titre)}</text>`;
+  if (ot > 0) s += `<text x="960" y="149" font-size="62.5" font-weight="700" fill="#fff" text-anchor="middle" opacity="${ot.toFixed(3)}">${esc(L.titre)}</text>`;
   // mise en page : deux colonnes centrées
   let taille = 37;
   const larg = col => Math.max(...col.map(x => largeur(x, taille)));
@@ -647,7 +647,7 @@ function imageAjout(f) {
     const t = f / IPS, a = Math.max(1 - f / 12, f >= I.images - 11 ? 1 - (I.images - f) / 12 : 0);
     const o = clamp((f - 12) / 12);
     return `<rect width="${W}" height="${H}" fill="#090a0f"/>` +
-      (o > 0 ? `<text x="960" y="558" font-size="80" font-weight="700" fill="#fff" text-anchor="middle" opacity="${o.toFixed(3)}">${esc(I.texte)}</text>` : '') +
+      (o > 0 ? `<text x="960" y="560.5" font-size="80" font-weight="700" fill="#fff" text-anchor="middle" opacity="${o.toFixed(3)}">${esc(I.texte)}</text>` : '') +
       `<rect width="${W}" height="${H}" fill="#000" opacity="${a.toFixed(4)}"/>` + (t < 0 ? '' : '');
   }
   let g = f - I.images;

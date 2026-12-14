@@ -131,14 +131,6 @@ function cote(origine, tO, nouveau, tN, sortie, titre) {
     `[1:v]scale=960:540,drawtext=fontfile=${POLICE}:text='${titre}':x=10:y=10:fontsize=22:fontcolor=yellow:box=1:boxcolor=black@0.6[b];[a][b]hstack=2`,
     '-frames:v', '1', '-q:v', '2', sortie]);
 }
-function niveaux(fichier, de, a, pas) { // RMS (dB) par tranches
-  const out = [];
-  for (let t = de; t < a - 1e-6; t += pas) {
-    const r = execFileSync('ffmpeg', ['-hide_banner', '-ss', t.toFixed(3), '-t', pas.toFixed(3), '-i', fichier, '-vn', '-af', 'astats=metadata=0:reset=0', '-f', 'null', '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).toString();
-    void r;
-  }
-  return out;
-}
 function rmsTranches(fichier, pas) { // via volumedetect, tranche par tranche
   const pcm = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', fichier, '-vn', '-ac', '1', '-ar', '44100', '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
   const x = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length / 4), n = Math.round(44100 * pas), out = [];
