@@ -671,7 +671,7 @@ window.RYZE = window.RYZE || {};
           c.statut = 'realisee'; c.dateReelle = c.datePrevue; c.poids = Math.round((s.poids + (rand() - 0.5) * 3) * 10) / 10;
           c.lot = pick(lotsHistoriques[c.articleId] || ['—']); c.ide = c.voie === 'IV' ? pick(ides).id : null;
           c.duree = c.voie === 'IV' ? (proto.id === 'vdz-iv' ? '30 min' : (k >= 3 && proto.id === 'ifx-iv' ? '1 h' : '2 h')) : '—';
-          c.tolerance = 'Bonne'; c.premedication = s.premed && k > s.reaction ? 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV' : 'Aucune';
+          c.tolerance = 'Bonne'; c.premedication = s.premed && k > s.reaction ? 'Paracétamol + dexchlorphéniramine' : 'Aucune';
           c.validationPharma = { par: 'u-pha1', date: R.addDays(c.datePrevue, -1) };
           c.clinique = { taille: s.taille, puberte: 'Non applicable (adulte)', digestif: ['1–2 selles/j, formées, sans sang', '3 selles/j, pas de sang', 'transit normal'][k % 3], douleur: (i + k) % 4 === 1, douleurLoc: (i + k) % 4 === 1 ? [(i % 2) ? 'abdominale' : 'articulaire'] : [], douleurNote: (i + k) % 4 === 1 ? ((i % 2) ? 'fosse iliaque droite, modérée' : 'genoux, matinale') : '', fievre: false, temperature: null, fievreNote: '', perineal: (i === 7 && k % 2 === 0) ? ['fistule'] : [], cutaneNote: (i === 7 && k % 2 === 0) ? 'fistule périnéale connue, non productive' : '', remarques: '' };
           c.constantes = c.voie === 'IV' ? { ta: `${118 + Math.floor(rand() * 16)}/${70 + Math.floor(rand() * 12)}`, fc: 64 + Math.floor(rand() * 20), temp: (36.4 + rand() * 0.6).toFixed(1) } : null;

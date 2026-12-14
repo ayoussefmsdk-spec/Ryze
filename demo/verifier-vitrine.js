@@ -158,7 +158,10 @@ async function verifier(fichier) {
   const e2 = await exporter('export-2.json');
   const net = txt => { const s = JSON.parse(txt); delete s.journal; delete s.modifieLe; delete s.enregistreLe; delete s.derniereSauvegarde; delete s.route; delete s.dirty; (s.users || []).forEach(u => delete u.derniere); return JSON.stringify(s); };
   t('export → import « remplacer » → export : contenu identique (hors journal, horodatages, dernière connexion)', net(e1) === net(e2));
-  t('base importée identique au fichier vitrine (dossiers, rendez-vous, équipe, réglages, protocoles)', ['patients', 'rdv', 'protocoles', 'settings'].every(k => JSON.stringify(JSON.parse(e1)[k]) === JSON.stringify(base[k])), ['patients', 'rdv', 'protocoles', 'settings'].filter(k => JSON.stringify(JSON.parse(e1)[k]) !== JSON.stringify(base[k])));
+  /* l'import convertit les anciens libellés de prémédication avec dose (valeur retenue du patient et séances à venir ; séances réalisées gardées) : même conversion ici */
+  const PREMED_ANCIENS = { 'Paracétamol 1 g PO': 'Paracétamol', 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV': 'Paracétamol + dexchlorphéniramine', 'Paracétamol 1 g + dexchlorphéniramine 5 mg + hydrocortisone 100 mg IV': 'Paracétamol + dexchlorphéniramine + hydrocortisone' };
+  const attendu = k => { const v = JSON.parse(JSON.stringify(base[k])); if (k === 'patients') v.forEach(p => { if (PREMED_ANCIENS[p.premedication]) p.premedication = PREMED_ANCIENS[p.premedication]; (p.cures || []).forEach(c => { if (c.statut !== 'realisee' && PREMED_ANCIENS[c.premedication]) c.premedication = PREMED_ANCIENS[c.premedication]; }); }); return JSON.stringify(v); };
+  t('base importée identique au fichier vitrine (dossiers, rendez-vous, équipe, réglages, protocoles ; libellés de prémédication convertis comme à l’import)', ['patients', 'rdv', 'protocoles', 'settings'].every(k => JSON.stringify(JSON.parse(e1)[k]) === attendu(k)), ['patients', 'rdv', 'protocoles', 'settings'].filter(k => JSON.stringify(JSON.parse(e1)[k]) !== attendu(k)));
 
   console.log(`  info  « (s) » relevés dans les libellés de l’écran (application, hors documents) : ${[...sEcran].slice(0, 12).join(' | ')}`);
   t('aucune erreur JavaScript', !erreurs.length, [...new Set(erreurs)].slice(0, 6));

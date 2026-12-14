@@ -78,7 +78,7 @@ const SEANCES = [
   { d: '2026-07-20', poids: 25.7, taille: 130.0, lot: 'RMS26G218', ta: '104/62', fc: 86, temp: '36.8', spo2: 98, ide: 'OUAHBI', digestif: '1 selle/j, moulée, sans sang' },
   { d: '2026-09-14', poids: 26.2, taille: 130.7, lot: 'RMS26G218', ta: '102/60', fc: 90, temp: '36.9', spo2: 98, ide: 'ZEMMOURI', digestif: '1 selle/j, moulée, sans sang',
     tolerance: 'Réaction mineure (gérée, perfusion terminée)', commentaire: 'prurit et flush du visage à 40 min — débit réduit, dexchlorphéniramine IV, reprise sans incident',
-    premedication: 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV', premedDefaut: true }
+    premedication: 'Paracétamol + dexchlorphéniramine', premedDefaut: true }
 ];
 /* biologie : t = jours depuis J0 (CRP et calprotectine en baisse nette, bilans normaux ensuite) */
 const BIO = t => ({ crp: decr(t, 36, 1.6, 40), calpro: decr(t, 1450, 55, 60), hb: decr(t, 10.9, 12.8, 80), alb: decr(t, 32, 41.5, 60), ferr: decr(t, 11, 55, 90), gb: 7.4, plq: decr(t, 470, 300, 60), asat: 27, alat: 18, b12: 410 });

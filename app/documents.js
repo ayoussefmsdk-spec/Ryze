@@ -153,7 +153,7 @@
     const faites = (p.cures || []).filter(c => c.statut === 'realisee' && c.dateReelle).sort((a, b) => a.dateReelle.localeCompare(b.dateReelle));
     const derPm = (faites.filter(c => ok(c.premedication)).slice(-1)[0] || {}).premedication;
     const texte = ok(p.premedication) ? String(p.premedication).trim() : ok(derPm) ? String(derPm).trim() : ''; if (!texte) return null;
-    let depuis = null; for (let i = faites.length - 1; i >= 0; i--) { if (String(faites[i].premedication || '').trim() === texte) depuis = faites[i].dateReelle; else if (depuis) break; }
+    let depuis = null; for (let i = faites.length - 1; i >= 0; i--) { if (R.premedNouveau(String(faites[i].premedication || '').trim()) === R.premedNouveau(texte)) depuis = faites[i].dateReelle; else if (depuis) break; } /* ancien libellé avec dose = même prémédication */
     return { texte, depuis, source: ok(p.premedication) ? 'dossier' : 'seances' };
   };
 

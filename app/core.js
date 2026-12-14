@@ -59,6 +59,13 @@
 
   /* ---------- Migration des données locales ---------- */
   const estObjet = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  /* ---------- Prémédication : choix sans dose (dose et voie selon la prescription) ---------- */
+  const PREMED_CHOIX = ['Aucune', 'Paracétamol', 'Paracétamol + dexchlorphéniramine', 'Paracétamol + dexchlorphéniramine + hydrocortisone'];
+  const PREMED_ANCIENS = { 'Paracétamol 1 g PO': 'Paracétamol', 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV': 'Paracétamol + dexchlorphéniramine', 'Paracétamol 1 g + dexchlorphéniramine 5 mg + hydrocortisone 100 mg IV': 'Paracétamol + dexchlorphéniramine + hydrocortisone' };
+  R.PREMED_CHOIX = PREMED_CHOIX;
+  R.premedNouveau = v => PREMED_ANCIENS[v] || v; /* ancien libellé → nouveau (comparaisons seulement ; la valeur enregistrée d'une séance réalisée n'est pas réécrite) */
+  /* options d'une liste de prémédication ; valeur enregistrée hors des choix (ancien libellé, texte libre) : ajoutée et sélectionnée, pour ne jamais la perdre à l'enregistrement */
+  R.premedOptions = val => { const v = val == null || String(val).trim() === '' ? 'Aucune' : String(val); const L = PREMED_CHOIX.includes(v) ? PREMED_CHOIX : [...PREMED_CHOIX, v]; return L.map(x => `<option${x === v ? ' selected' : ''}>${R.esc(x)}</option>`).join(''); };
   function migrer(s) {
     /* listes : élément null ou non-objet retiré (base abîmée, ancien import) ; protocole sans liste d'induction : induction vide — idempotent */
     ['patients', 'users', 'protocoles', 'rdv'].forEach(k => { if (Array.isArray(s[k])) s[k] = s[k].filter(estObjet); });
@@ -121,6 +128,8 @@
     try { R.figerCiblesTdm(s); /* dosages déjà faits : cible du jour figée une fois (idempotent), jamais réécrite ensuite par le réglage ou un import */ R.rafraichirCiblesTdm(s); } catch (e) { console.error('Cibles de taux résiduel', e); }
     completerEtab(s); /* identité de l'établissement (idempotent, sans changement de version) */
     if (typeof s.settings.impressionCouleur !== 'boolean') s.settings.impressionCouleur = true; /* impression des documents en couleur par défaut (décision D2 ; idempotent, sans changement de version) */
+    /* prémédication sans dose d'adulte (décision du médecin) : anciens libellés exacts convertis pour la valeur retenue du patient et les séances à venir ; séances réalisées jamais réécrites (trace) — idempotent, sans changement de version */
+    (s.patients || []).forEach(p => { if (PREMED_ANCIENS[p.premedication]) p.premedication = PREMED_ANCIENS[p.premedication]; (p.cures || []).forEach(c => { if (c.statut !== 'realisee' && PREMED_ANCIENS[c.premedication]) c.premedication = PREMED_ANCIENS[c.premedication]; }); });
     return s;
   }
   let tailleLue = 0; /* taille (caractères) de la base lue au lancement : alerte « base volumineuse » avant le premier enregistrement */

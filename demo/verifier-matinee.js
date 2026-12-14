@@ -50,8 +50,11 @@ async function verifier(fichier) {
   if (diffVitrine != null) t('demo/vitrine.json inchangé (git diff --stat vide)', diffVitrine === '', diffVitrine);
   t('aucun nom réel interdit dans le fichier', !NOMS_REELS.some(n => texteBase.toUpperCase().includes(n)));
   const parId = new Map(base.patients.map(p => [p.id, p]));
-  const differents = vitrine.patients.filter(p => JSON.stringify(p) !== JSON.stringify(parId.get(p.id))).map(p => p.prenom + ' ' + p.nom);
-  t(`les ${vitrine.patients.length} dossiers de la vitrine sont identiques dans la base matinée`, base.patients.length === vitrine.patients.length + 1 && !differents.length, differents);
+  /* l'application convertit à l'import les anciens libellés de prémédication avec dose (valeur retenue du patient et séances à venir ; séances réalisées gardées telles quelles) : même conversion ici */
+  const PREMED_ANCIENS = { 'Paracétamol 1 g PO': 'Paracétamol', 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV': 'Paracétamol + dexchlorphéniramine', 'Paracétamol 1 g + dexchlorphéniramine 5 mg + hydrocortisone 100 mg IV': 'Paracétamol + dexchlorphéniramine + hydrocortisone' };
+  const convertir = p => { const q = JSON.parse(JSON.stringify(p)); if (PREMED_ANCIENS[q.premedication]) q.premedication = PREMED_ANCIENS[q.premedication]; (q.cures || []).forEach(c => { if (c.statut !== 'realisee' && PREMED_ANCIENS[c.premedication]) c.premedication = PREMED_ANCIENS[c.premedication]; }); return q; };
+  const differents = vitrine.patients.filter(p => JSON.stringify(convertir(p)) !== JSON.stringify(parId.get(p.id))).map(p => p.prenom + ' ' + p.nom);
+  t(`les ${vitrine.patients.length} dossiers de la vitrine sont identiques dans la base matinée (libellés de prémédication convertis comme à l’import)`, base.patients.length === vitrine.patients.length + 1 && !differents.length, differents);
   t('équipe, protocoles, réglages et rendez-vous de la vitrine inchangés', ['users', 'protocoles', 'settings', 'rdv'].every(k => JSON.stringify(base[k]) === JSON.stringify(vitrine[k])), ['users', 'protocoles', 'settings', 'rdv'].filter(k => JSON.stringify(base[k]) !== JSON.stringify(vitrine[k])));
   const adam0 = base.patients.find(p => p.ipp === IPP_ADAM);
   t('Adam BOUKILI ajouté, nom de famille absent de la vitrine', !!adam0 && adam0.prenom === 'Adam' && adam0.nom === 'BOUKILI' && !vitrine.patients.some(p => p.nom === 'BOUKILI'));
@@ -97,7 +100,7 @@ async function verifier(fichier) {
   t('séance du jour (9/11) PRÉVUE à 08:00, dose prévue 125 mg', !!st.jour && st.jour.statut === 'prevue' && st.jour.heure === '08:00' && st.jour.dose === 125, st.jour);
   t('fauteuil libre, différent de celui de Yassine BENNANI à 08:00, aucun conflit le 9/11', !!st.jour && st.jour.fauteuil >= 1 && !st.jour.sans && st.jour.fauteuil !== st.yassineF && !st.memeHeure.includes(st.jour.fauteuil) && !st.conflits.length, st);
   t('séance suivante planifiée 8 semaines plus tard (04/01/2027)', st.suiv === '2027-01-04', st.suiv);
-  t('prémédication retenue pour les séances suivantes', st.premed === 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV', st.premed);
+  t('prémédication retenue pour les séances suivantes', st.premed === 'Paracétamol + dexchlorphéniramine', st.premed);
   t('dosage (taux résiduel) prévu le 9/11 avant la perfusion', st.tdm.length === 1 && st.tdm[0].statut === 'prevue' && !!st.tdm[0].avant, st.tdm);
 
   /* ---------- 3. Ma journée ---------- */
@@ -119,10 +122,10 @@ async function verifier(fichier) {
   t('en-tête du dossier d’Adam : décimales à la virgule (poids, taille, IMC)', await R(() => { const e = document.querySelector('.card .row.small.ink2').innerText; return !/\d\.\d/.test(e) && /IMC \d+,\d/.test(e); }));
   await page.click('.page-actions [data-action="cureEnregistrer"]');
   const encadre = await R(() => { const e = document.querySelector('#modal-root .reac-encadre'); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; });
-  t('fenêtre de séance du 9/11 : encadré « Réaction lors de la séance du 14/09/2026 : … » et « Prémédication retenue : Paracétamol 1 g + dexchlorphéniramine 5 mg IV. »', /^Réaction lors de la séance du 14\/09\/2026 : prurit et flush du visage à 40 min/.test(encadre) && /Prémédication retenue : Paracétamol 1 g \+ dexchlorphéniramine 5 mg IV\.$/.test(encadre), encadre);
+  t('fenêtre de séance du 9/11 : encadré « Réaction lors de la séance du 14/09/2026 : … » et « Prémédication retenue : Paracétamol + dexchlorphéniramine. »', /^Réaction lors de la séance du 14\/09\/2026 : prurit et flush du visage à 40 min/.test(encadre) && /Prémédication retenue : Paracétamol \+ dexchlorphéniramine\.$/.test(encadre), encadre);
   console.log('  info  encadré de la fenêtre de séance : ' + encadre);
   const avant = await R(() => { const m = document.getElementById('modal-root'); return { titre: m.querySelector('.modal').innerText.split('\n')[0], poids: m.querySelector('[name="poids"]').value, premed: m.querySelector('[name="premedication"]').value, spo2: !!m.querySelector('[name="spo2"]') }; });
-  t('fenêtre « Marquer la séance S38 réalisée » : poids prérempli au dernier poids (26,2 kg), prémédication retenue sélectionnée, champ SpO₂', /S38/.test(avant.titre) && avant.poids === '26.2' && avant.premed === 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV' && avant.spo2, avant);
+  t('fenêtre « Marquer la séance S38 réalisée » : poids prérempli au dernier poids (26,2 kg), prémédication retenue sélectionnée, champ SpO₂', /S38/.test(avant.titre) && avant.poids === '26.2' && avant.premed === 'Paracétamol + dexchlorphéniramine' && avant.spo2, avant);
   await page.fill('#modal-root [name="poids"]', '28');
   const calc = await R(() => ({ txt: document.getElementById('calc-dose').innerText, dose: document.querySelector('#modal-root [name="dose"]').value }));
   t('saisie de 28 kg : « 5 mg/kg × 28 kg = 140 mg », prévu 125 mg, « écart de plus de 10 % avec la dose prévue »', calc.dose === '140' && /5 mg\/kg × 28 kg = 140 mg/.test(calc.txt) && /prévu : 125 mg/.test(calc.txt) && /écart de plus de 10 % avec la dose prévue/.test(calc.txt), calc);
@@ -158,7 +161,7 @@ async function verifier(fichier) {
   await aller('feuillePlanning', { vue: 'jour', date: AUJ }); const fj = await texteApp(); propre('feuille du jour', fj);
   const bloc = (fj.split('BOUKILI Adam')[1] || '').split(/\n\d{2}:\d{2}\nfauteuil/)[0];
   t('feuille du jour : « Réaction antérieure le 14/09/2026 » sur la ligne d’Adam', /Réaction antérieure le 14\/09\/2026/.test(bloc), bloc.slice(0, 400));
-  t('feuille du jour : prémédication et dosage à prélever AVANT la perfusion', /Prémédication : Paracétamol 1 g \+ dexchlorphéniramine 5 mg IV/.test(bloc) && /à prélever AVANT la perfusion/.test(bloc), bloc.slice(0, 400));
+  t('feuille du jour : prémédication et dosage à prélever AVANT la perfusion', /Prémédication : Paracétamol \+ dexchlorphéniramine(?! \d)/.test(bloc) && /à prélever AVANT la perfusion/.test(bloc), bloc.slice(0, 400));
   await aller('carnet', { id: pid }); const a4 = await texteApp(); propre('carnet A4 d’Adam', a4);
   t('carnet A4 : « Réaction antérieure » et prémédication dans « Statut et sécurité »', /Réaction antérieure/.test(a4) && /Prémédication/.test(a4), (a4.match(/Réaction antérieure[^\n]*/) || [])[0]);
   await aller('compteRendu', { id: pid }); propre('compte rendu d’Adam', await texteApp());

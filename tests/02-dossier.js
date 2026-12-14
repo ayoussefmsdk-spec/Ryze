@@ -373,4 +373,47 @@ H.executer(async () => {
   const lui = jr2.find(x => x.lui && x.seance);
   t('« Ma journée » : pastille « Réaction antérieure » sur la ligne de séance du patient avec réaction', !!lui && lui.pas === 'Réaction antérieure', jr2.filter(x => x.lui));
   t('« Ma journée » : pas de pastille pour les patients sans réaction', jr2.every(x => !x.pas || x.reac), jr2.filter(x => x.pas && !x.reac));
+
+  /* ---------------- Prémédication : noms sans dose ---------------- */
+  H.section('Prémédication : quatre choix sans dose, anciens libellés convertis ou conservés');
+  const CHOIX = ['Aucune', 'Paracétamol', 'Paracétamol + dexchlorphéniramine', 'Paracétamol + dexchlorphéniramine + hydrocortisone'];
+  const ANC = ['Paracétamol 1 g PO', 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV', 'Paracétamol 1 g + dexchlorphéniramine 5 mg + hydrocortisone 100 mg IV'];
+  const listePm = sel => page.evaluate(s => { const e = document.querySelector(s); return e ? { opts: [...e.options].map(o => o.textContent), val: e.value, aide: [...e.closest('.field').querySelectorAll('.hint')].map(h => h.textContent) } : null; }, sel);
+  await H.aller(page, 'patient', { id: sansP });
+  await page.click('.page-actions [data-action="cureEnregistrer"]');
+  const pmSeance = await listePm('#modal-root [name="premedication"]');
+  t('fenêtre de séance : exactement les quatre choix sans dose, aide « Dose et voie selon la prescription. »', !!pmSeance && JSON.stringify(pmSeance.opts) === JSON.stringify(CHOIX) && pmSeance.val === 'Aucune' && pmSeance.aide.includes('Dose et voie selon la prescription.'), pmSeance);
+  await page.click('#modal-root [data-action="closeModal"]');
+  await H.aller(page, 'nouveau');
+  await page.fill('#w-nom', 'ESSAI'); await page.fill('#w-prenom', 'Premed'); await page.fill('#w-ddn', '2014-05-05'); await page.selectOption('select[data-k="sexe"]', 'M'); await page.fill('#w-poids', '30'); await page.fill('#w-taille', '135');
+  await page.click('[data-action="wNext"]'); await page.click('[data-action="wProto"][data-id="ifx-iv"]');
+  if (!await page.$('select[data-k="premed"]')) await page.click('[data-action="wNext"]');
+  const pmWiz = await listePm('select[data-k="premed"]');
+  t('assistant : exactement les quatre choix sans dose, aide « Dose et voie selon la prescription. »', !!pmWiz && JSON.stringify(pmWiz.opts) === JSON.stringify(CHOIX) && pmWiz.aide.includes('Dose et voie selon la prescription.'), pmWiz);
+  t('aucune dose dans les listes de prémédication (« 1 g », « 5 mg », « 100 mg »)', !!pmSeance && !!pmWiz && ![...pmSeance.opts, ...pmWiz.opts].some(o => /\d\s*(m?g)\b/.test(o)));
+  /* base ancienne importée : valeur retenue et séance à venir converties ; séance réalisée gardée telle quelle */
+  const ancien = await page.evaluate(([id, anc]) => { const R = window.RYZE, p = R.patient(id); p.premedication = anc[0]; const cr = p.cures.find(c => c.statut === 'realisee'), cp = p.cures.find(c => c.statut === 'prevue'); cr.premedication = anc[1]; cp.premedication = anc[2]; return { txt: R.texteBase(), nR: cr.n, nP: cp.n }; }, [iv, ANC]);
+  await H.aller(page, 'parametres');
+  await page.click('[data-action="importerBase"]');
+  await page.fill('#import-txt', ancien.txt);
+  await page.check('input[name="import-mode"][value="remplacer"]');
+  await page.click('[data-action="importerBaseOk"]');
+  await page.waitForSelector('[data-action="importerRemplacerOk"]');
+  await page.click('[data-action="importerRemplacerOk"]');
+  await page.waitForSelector('#login-code');
+  await H.connexion(page, 'MED001');
+  const conv = await page.evaluate(([id, nR, nP]) => { const p = window.RYZE.patient(id); return { pm: p.premedication, r: p.cures.find(c => c.n === nR).premedication, a: p.cures.find(c => c.n === nP).premedication }; }, [iv, ancien.nR, ancien.nP]);
+  t('base ancienne : prémédication retenue « Paracétamol 1 g PO » → « Paracétamol », séance à venir convertie', conv.pm === 'Paracétamol' && conv.a === CHOIX[3], conv);
+  t('base ancienne : séance réalisée inchangée (« Paracétamol 1 g + dexchlorphéniramine 5 mg IV » conservé)', conv.r === ANC[1], conv);
+  await page.evaluate(([pid, n]) => window.RYZE.actions.cureModifier({ dataset: { pid, n: String(n) } }), [iv, ancien.nR]);
+  await page.fill('#modal-root [name="lot"]', 'TEST-LOT-PM');
+  await H.validerModal(page);
+  const apresCorr = await page.evaluate(([id, nR]) => window.RYZE.patient(id).cures.find(c => c.n === nR), [iv, ancien.nR]);
+  t('correction de la séance réalisée : ancien libellé de prémédication conservé', apresCorr.lot === 'TEST-LOT-PM' && apresCorr.premedication === ANC[1], apresCorr.premedication);
+  await page.evaluate(id => { window.RYZE.patient(id).premedication = 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV'; }, iv);
+  await H.aller(page, 'patient', { id: iv });
+  await page.click('.page-actions [data-action="cureEnregistrer"]');
+  const pmHors = await listePm('#modal-root [name="premedication"]');
+  t('valeur enregistrée hors des choix : ajoutée en option supplémentaire et sélectionnée', !!pmHors && JSON.stringify(pmHors.opts) === JSON.stringify([...CHOIX, ANC[1]]) && pmHors.val === ANC[1], pmHors);
+  await page.click('#modal-root [data-action="closeModal"]');
 });

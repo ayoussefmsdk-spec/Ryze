@@ -33,7 +33,7 @@ const CONFIG = {
   /* scènes : durée (s) ; textes : l1, l2, a = apparition ligne 1, b = ligne 2, fin (négatif = avant la fin de scène) */
   scenes: [
     { id: 'arrivee', titre: 'Arrivée', duree: 9, transition: 'aucune',
-      textes: [{ l1: '8 h 00. Hôpital de jour.', l2: '{prenom}, 9 ans, vient pour sa perfusion de biothérapie.\nComme toutes les 8 semaines.', a: 2.3, b: 2.9 }] },
+      textes: [{ l1: '8 h 00. Hôpital de jour.', l2: '{prenom}, 9 ans, vient pour sa perfusion de biothérapie. Comme toutes les 8 semaines.', a: 2.3, b: 2.9 }] },
     { id: 'registre', titre: 'Le registre', duree: 15, transition: 'fondu',
       textes: [{ l1: 'Qu’est-ce qui est prévu aujourd’hui ?', l2: 'Protocole, dose, poids : dans un registre papier, page par page.', a: 0.8, b: 1.4 }] },
     { id: 'dose', titre: 'La dose', duree: 13, transition: 'fondu',
@@ -49,7 +49,7 @@ const CONFIG = {
         { l1: 'Des constantes prises avec soin…', l2: 'T° 36,8 °C · TA 100/60 mmHg · FC 88/min · SpO₂ 99 %', a: 0.7, b: 1.3, fin: 7.3 },
         { l1: '…notées sur une feuille volante.', l2: 'Enregistrées nulle part.', a: 7.8, b: 8.4 }] },
     { id: 'recommence', titre: 'Tout recommence', duree: 13, transition: 'fondu',
-      textes: [{ l1: 'Qui peut retrouver ces informations ?', l2: 'Ni le médecin, ni l’équipe suivante.\nDans 8 semaines, tout recommence.', a: 0.8, b: 1.4 }] },
+      textes: [{ l1: 'Qui peut retrouver ces informations ?', l2: 'Ni le médecin, ni l’équipe suivante. Dans 8 semaines, tout recommence.', a: 0.8, b: 1.4 }] },
     { id: 'constat', titre: 'Le constat', duree: 8, transition: 'fondu',
       mots: ['Temps perdu.', 'Risque d’erreur.', 'Aucun suivi.'],
       phrase: 'Le problème, ce n’est pas l’équipe. C’est le système.' },
@@ -60,11 +60,11 @@ const CONFIG = {
   /* repères numérotés ①–⑥ : scène, instant d’apparition (s après le début de la scène), point de départ à l’écran */
   pastilles: [
     { n: 1, scene: 1, a: 10.4, x: 1290, y: 430, sens: 'Chercher ce qui est prévu, page par page' },
-    { n: 2, scene: 2, a: 10.7, x: 1470, y: 400, sens: 'Recalculer la dose à la main' },
+    { n: 2, scene: 2, a: 10.7, x: 1655, y: 560, sens: 'Recalculer la dose à la main' },
     { n: 3, scene: 3, a: 11.4, x: 860, y: 300, sens: 'Aller aux archives pour les cures précédentes' },
     { n: 4, scene: 4, a: 9.2, x: 960, y: 440, sens: 'Une information critique enfouie' },
-    { n: 5, scene: 6, a: 11.6, x: 1520, y: 520, sens: 'Des constantes notées, enregistrées nulle part' },
-    { n: 6, scene: 7, a: 8.6, x: 760, y: 210, sens: 'Personne ne retrouve rien, aucun suivi, tout recommence' }
+    { n: 5, scene: 6, a: 11.6, x: 1470, y: 560, sens: 'Des constantes notées, enregistrées nulle part' },
+    { n: 6, scene: 7, a: 8.6, x: 1000, y: 300, sens: 'Personne ne retrouve rien, aucun suivi, tout recommence' }
   ]
 };
 
@@ -440,8 +440,8 @@ scene({
   },
   maj(u) {
     const P = this.P;
-    const z = cle(u, [[0.9, 1.22], [3.4, 1.0], [9.5, 1.035]]);
-    const cx = cle(u, [[0.9, 1000], [3.4, 960], [9.5, 1000]]), cy = cle(u, [[0.9, 330], [3.4, 540], [9.5, 530]]);
+    const z = cle(u, [[0.9, 1.22], [3.4, 1.0], [8.3, 1.03], [9.4, 1.9]]);
+    const cx = cle(u, [[0.9, 1000], [3.4, 960], [8.3, 990], [9.4, 1085]]), cy = cle(u, [[0.9, 330], [3.4, 540], [8.3, 530], [9.4, 500]]);
     camera(P, cx, cy, z, [0.85, 1, 1.15]);
     op(this.rayons, 0.38 + 0.08 * Math.sin(u * 0.9));
     /* famille : entre par la porte, avance */
@@ -455,7 +455,7 @@ scene({
     const tourne = K(u, 4.2, 4.6);
     const dir = tourne < 0.5 ? 1 - 2 * tourne : -(2 * tourne - 1);
     const accueil = K(u, 6.9, 7.6) * (1 - K(u, 8.4, 9.2));
-    this.inf.maj({ x: i.x, y: mix(700, 732, K(u, 4.6, 6.4)), s: 1, dir: Math.abs(dir) < 0.06 ? 0.06 : dir, marche: i.marche, phase: i.phase, t: u, brasN: [-55 * accueil, -40 * accueil], tete: -6 * accueil, brasL: [-20 * (1 - tourne), -50 * (1 - tourne)] });
+    this.inf.maj({ x: i.x, y: mix(700, 732, K(u, 4.6, 6.4)), s: 1, dir: Math.abs(dir) < 0.06 ? 0.06 : dir, marche: i.marche, phase: i.phase, t: u, brasN: [-55 * accueil, -40 * accueil], tete: -6 * accueil, brasL: [-45 * (1 - tourne), -45 * (1 - tourne)] });
   }
 });
 
@@ -482,7 +482,7 @@ function contenuPage(g, gauche, graine, numero, vide) {
     });
   }
   [118, 300, 440, 552].forEach(c => S('rect', { x: x0 + c + (gauche ? 0 : 20), y: 196, width: 1.5, height: 560, fill: '#ECE5D6' }, g));
-  if (numero != null) S('text', { x: gauche ? x0 + 30 : x0 + l - 30, y: 768, 'text-anchor': gauche ? 'start' : 'end', 'font-size': 22, fill: '#9A9184', class: 'serif', text: String(numero) }, g);
+  if (numero != null) S('text', { x: gauche ? x0 + 30 : x0 + l - 30, y: 768, 'text-anchor': gauche ? 'start' : 'end', 'font-size': numero === 1 ? 40 : 22, 'font-weight': numero === 1 ? 600 : 400, fill: numero === 1 ? C.vert : '#9A9184', class: 'serif', text: String(numero) }, g);
 }
 function registre(parent, o) {
   o = o || {};
@@ -571,7 +571,7 @@ scene({
   },
   maj(u) {
     const P = this.P;
-    camera(P, cle(u, [[0, 960], [15, 1010]]), cle(u, [[0, 500], [15, 520]]), cle(u, [[0, 1.0], [15, 1.06]], ioS), [0.6, 1]);
+    camera(P, cle(u, [[-0.3, 1060], [1.2, 1000], [15, 1030]]), cle(u, [[-0.3, 520], [1.2, 470], [15, 490]]), cle(u, [[-0.3, 1.18], [1.2, 0.93], [15, 0.98]]), [0.6, 1]);
     /* pages qui tournent */
     const flips = [[3.0, 3.9], [6.0, 6.9], [9.0, 9.9]];
     let k = 0, f = 0;
@@ -631,6 +631,7 @@ scene({
     this.livreTenu = G(milieu);
     S('rect', { x: -6, y: -60, width: 70, height: 92, rx: 6, fill: C.vert }, this.livreTenu);
     S('rect', { x: 58, y: -56, width: 8, height: 84, fill: '#F1EBDD' }, this.livreTenu);
+    S('rect', { x: 50, y: -38, width: 22, height: 18, rx: 9, fill: '#D7A07A' }, this.livreTenu);
     /* ligne du registre */
     const carte = this.carte = G(devant);
     S('rect', { x: 0, y: 0, width: 800, height: 210, rx: 22, fill: '#FFFFFF', filter: 'url(#ombreDouce)' }, carte);
@@ -662,8 +663,8 @@ scene({
   maj(u) {
     const P = this.P;
     if (!this.larg) { this.calc.style.display = ''; this.larg = this.texteCalc.getComputedTextLength(); const deb = this.res.getStartPositionOfChar(0), bb = this.res.getExtentOfChar(CONFIG.calculResultat.length - 1); this.resX0 = deb.x; this.resX1 = bb.x + bb.width; }
-    const z = cle(u, [[0, 1.12], [3.6, 1.12], [5.4, 1.0], [13, 0.985]]);
-    camera(P, cle(u, [[0, 560], [3.6, 600], [5.4, 960], [13, 975]]), cle(u, [[0, 470], [3.6, 480], [5.4, 540]]), z, [0.7, 1, 1.12]);
+    const z = cle(u, [[0, 1.2], [3.6, 1.16], [5.4, 1.0], [13, 0.985]]);
+    camera(P, cle(u, [[0, 540], [3.6, 580], [5.4, 960], [13, 975]]), cle(u, [[0, 520], [3.6, 520], [5.4, 540]]), z, [0.7, 1, 1.12]);
     /* Adam monte sur la balance */
     const fx = t => mix(40, 330, K(t, 0.3, 2.1, ioS));
     const a = marcheur(fx, u, 70);
@@ -676,24 +677,26 @@ scene({
     op(this.anneau, pa > 0 ? 1 - pa : 0); this.anneau.setAttribute('stroke-width', r2(6 + 10 * pa));
     /* infirmière : regarde la balance, puis se tourne vers le calcul */
     const tourne = K(u, 4.7, 5.1), dir = tourne < 0.5 ? -(1 - 2 * tourne) : (2 * tourne - 1);
-    const pI = { x: 700, y: 742, dir: Math.abs(dir) < 0.06 ? 0.06 : dir, t: u, dec: 0.7, brasN: [-62, -58], brasL: [-58, -62], tete: cle(u, [[0, 6], [3.8, 12], [4.7, 0]]) };
+    const dd = Math.abs(dir) < 0.06 ? 0.06 : dir;
+    const pI = { x: 700, y: 742, dir: dd, t: u, dec: 0.7, brasN: [-34, -96], brasL: [-38, -92], tete: cle(u, [[0, 6], [3.8, 12], [4.7, 0]]) };
     this.inf.maj(pI);
-    tr(this.livreTenu, 700 + (dir < 0 ? -1 : 1) * 30 * Math.abs(dir), 742 - 236, 1, 0, Math.abs(dir) < 0.06 ? 0.06 : dir);
+    const mI = this.inf.main(pI);
+    tr(this.livreTenu, 700 + dd * (4 + mI.x - 30), 742 + this.inf.etat.epaule + mI.y + 10, 1, 0, dd);
     /* ligne du registre, puis calcul */
     const kc = K(u, 3.5, 4.3);
-    tr(this.carte, mix(1000, 900, kc), 130, 1); op(this.carte, kc);
+    tr(this.carte, mix(1000, 900, kc), 206, 1); op(this.carte, kc);
     const ks = lin(u, 5.6, 6.3);
     this.souligne.setAttribute('stroke-dasharray', '470'); this.souligne.setAttribute('stroke-dashoffset', r2(470 * (1 - io(ks))));
     op(this.souligne, ks > 0 ? 1 : 0);
     const kf = K(u, 6.0, 6.7);
-    tr(this.calc, 910, mix(560, 420, kf), 1, -2); op(this.calc, kf);
+    tr(this.calc, 910, mix(580, 462, kf), 1, -2); op(this.calc, kf);
     const ke = lin(u, 6.9, 10.0);
     const xe = 96 + (this.larg + 30) * ke;
     this.clipR.setAttribute('width', r2(xe + 20 - 146 * 0.12));
     tr(this.stylo, xe - 4 - 9, 140 + 6 * Math.sin(u * 38) * (ke > 0 && ke < 1 ? 1 : 0), 1);
     op(this.stylo, K(u, 6.6, 6.9) * (1 - K(u, 10.1, 10.5)));
     const kcer = lin(u, 10.1, 10.9);
-    const cx = (this.resX0 + this.resX1) / 2 - 146 * 0.123, rx = (this.resX1 - this.resX0) / 2 + 26;
+    const cx = (this.resX0 + this.resX1) / 2 - 128 * 0.123 + 4, rx = (this.resX1 - this.resX0) / 2 + 16;
     this.cercle.setAttribute('cx', r2(cx)); this.cercle.setAttribute('cy', 128); this.cercle.setAttribute('rx', r2(rx)); this.cercle.setAttribute('ry', 46);
     const per = 2 * Math.PI * Math.sqrt((rx * rx + 46 * 46) / 2);
     this.cercle.setAttribute('stroke-dasharray', r2(per)); this.cercle.setAttribute('stroke-dashoffset', r2(per * (1 - io(kcer))));
@@ -760,18 +763,18 @@ scene({
     this.volantes = [];
     for (let i = 0; i < 12; i++) {
       const g = G(milieu); feuille(g, 70, 92, 60 + i);
-      this.volantes.push({ g, dx: -340 + Rf() * 640, dy: 70 + Rf() * 90, rot: -70 + Rf() * 140, t0: 10.7 + i * 0.16 + Rf() * 0.1, du: 1.5 + Rf() * 0.7, sw: 30 + Rf() * 50 });
+      this.volantes.push({ g, dx: -340 + Rf() * 640, dy: 20 + Rf() * 80, rot: -70 + Rf() * 140, t0: 10.7 + i * 0.16 + Rf() * 0.1, du: 1.5 + Rf() * 0.7, sw: 30 + Rf() * 50 });
     }
     /* montants au premier plan (parallaxe) */
-    for (let i = 0; i < 6; i++) { S('rect', { x: 400 + i * 980, y: -200, width: 70, height: 1500, fill: '#857A69' }, devant); S('rect', { x: 470 + i * 980, y: -200, width: 12, height: 1500, fill: '#6F6555' }, devant); }
+    for (let i = 0; i < 5; i++) { S('rect', { x: 900 + i * 1150, y: -200, width: 54, height: 1500, fill: '#A0937F' }, devant); S('rect', { x: 954 + i * 1150, y: -200, width: 10, height: 1500, fill: '#8C806C' }, devant); }
   },
   maj(u) {
     const P = this.P;
     const fx = t => mix(225, DOSSIER_X - 92, K(t, 0.7, 8.3, ioS));
     const m = marcheur(fx, u, 105);
     const cx = cle(u, [[0, 960], [0.9, 980], [8.3, DOSSIER_X - 150], [10.2, DOSSIER_X + 80], [15, DOSSIER_X + 110]]);
-    const z = cle(u, [[0, 1.0], [8.3, 1.0], [10.2, 1.1], [15, 1.13]]);
-    camera(P, cx, cle(u, [[8.3, 540], [10.2, 470]]), z, [0.55, 1, 1.4]);
+    const z = cle(u, [[0, 1.0], [8.3, 1.0], [10.2, 1.07], [15, 1.09]]);
+    camera(P, cx, cle(u, [[8.3, 540], [10.2, 520], [15, 530]]), z, [0.55, 1, 1.4]);
     const leve = K(u, 8.4, 9.2) * (1 - K(u, 9.7, 10.4));
     const tient = K(u, 9.9, 10.5);
     const regard = K(u, 11.0, 11.6);
@@ -829,11 +832,11 @@ scene({
     /* la feuille avec la ligne critique */
     const gc = pageDossier(table, 'Cure du 14/09', 90, true);
     this.ligne = G(gc);
-    this.surligne = S('rect', { x: 46, y: 420, width: 900, height: 66, rx: 8, fill: C.orange, opacity: 0.2 }, this.ligne);
-    const tri = G(this.ligne, { transform: 'translate(86,452)' });
+    this.surligne = S('rect', { x: 40, y: 424, width: 900, height: 60, rx: 8, fill: C.orange, opacity: 0.2 }, this.ligne);
+    const tri = G(this.ligne, { transform: 'translate(78,452)' });
     S('path', { d: 'M 0 -22 L 22 18 L -22 18 Z', fill: C.orange, stroke: C.orange, 'stroke-width': 6, 'stroke-linejoin': 'round' }, tri);
     S('rect', { x: -2.5, y: -10, width: 5, height: 16, rx: 2, fill: '#FFFFFF' }, tri); S('circle', { cx: 0, cy: 11, r: 3, fill: '#FFFFFF' }, tri);
-    this.texteCle = S('text', { x: 128, y: 466, 'font-size': 40, 'font-weight': 600, fill: C.rouge, text: CONFIG.reaction }, this.ligne);
+    this.texteCle = S('text', { x: 116, y: 465, 'font-size': 34, 'font-weight': 600, fill: C.rouge, text: CONFIG.reaction }, this.ligne);
     this.feuilles.push({ g: gc, t0: 4.5, rot: 0.4, dx: 0, dy: 0, cle: true });
     for (let i = 0; i < 4; i++) { const g = pageDossier(table, AUTRES[i], 95 + i); this.feuilles.push({ g, t0: 8.7 + i * 0.52, rot: (Rr() - 0.5) * 7, dx: (Rr() - 0.5) * 60, dy: (Rr() - 0.5) * 30 }); }
     /* couverture qui se referme */
@@ -855,8 +858,9 @@ scene({
       op(f.g, 1);
       tr(f.g, 460 + f.dx + 1300 * (1 - p), 110 + f.dy - 40 * (1 - p), 1, f.rot + 8 * (1 - p));
     });
+    if (!this.lc) { this.ligne.style.display = ''; this.lc = this.texteCle.getComputedTextLength() + 100; }
     const ks = lin(u, 5.4, 6.2);
-    this.surligne.setAttribute('width', r2(900 * io(ks)));
+    this.surligne.setAttribute('width', r2(this.lc * io(ks)));
     /* fermeture : la couverture vient de la gauche */
     const c = mix(-1, 1, K(u, 10.9, 12.2));
     const lift = 60 * Math.sin(Math.PI * (c + 1) / 2);
@@ -915,8 +919,9 @@ scene({
   maj(u) {
     const e = K(u, -0.35, 0.4);
     tr(this.gauche, -960 * (1 - e), 0); tr(this.droite, 960 * (1 - e), 0); tr(this.separation, 0, -1100 * (1 - e));
-    camera(this.PG, cle(u, [[0, 470], [10, 440]]), 540, cle(u, [[0, 1.0], [10, 1.04]], ioS), [0.7, 1]);
-    camera(this.PD, cle(u, [[0, 1440], [10, 1470]]), 540, cle(u, [[0, 1.0], [10, 1.04]], ioS), [0.7, 1]);
+    const zz = cle(u, [[0, 1.0], [10, 1.05]], ioS);
+    camera(this.PG, 478 + 482 / zz + cle(u, [[0, -10], [10, 10]]), 560, zz, [0.7, 1]);
+    camera(this.PD, 1442 - 482 / zz + cle(u, [[0, 10], [10, -10]]), 560, zz, [0.7, 1]);
     /* l’infirmière trie et écrit ; la pile grandit */
     const cycle = (u % 2.0) / 2.0, n = Math.floor(u / 2.0);
     const prend = Math.sin(Math.PI * borne(cycle * 1.4, 0, 1));
@@ -924,7 +929,7 @@ scene({
     const nVis = borne(6 + n, 6, 14);
     this.pileFeuilles.forEach((f, i) => op(f, i < nVis ? 1 : 0));
     const pv = ioS(borne((cycle - 0.25) / 0.6, 0, 1));
-    tr(this.feuilleMain, mix(380, 495, pv), mix(526, 540 - nVis * 5.5, pv) - 40 * Math.sin(Math.PI * pv), 1, (1 - pv) * -8);
+    tr(this.feuilleMain, mix(585, 495, pv), mix(505, 540 - nVis * 5.5, pv) - 24 * Math.sin(Math.PI * pv), 1, (1 - pv) * 10);
     op(this.feuilleMain, cycle > 0.25 && cycle < 0.85 ? 1 : 0);
     /* la famille : la mère regarde sa montre, Adam balance les jambes */
     const montre = K(u, 2.4, 3.0) * (1 - K(u, 4.2, 4.8)) + K(u, 6.6, 7.1) * (1 - K(u, 8.0, 8.6));
@@ -960,11 +965,11 @@ scene({
     this.adam = perso(milieu, 'adam');
     this.tubulure = S('path', { fill: 'none', stroke: '#C9D6D2', 'stroke-width': 3.5 }, milieu);
     /* chariot et pile */
-    S('rect', { x: 1390, y: 640, width: 280, height: 16, rx: 6, fill: '#B5AEA2' }, milieu);
-    S('rect', { x: 1400, y: 720, width: 260, height: 10, rx: 5, fill: '#C3BCB0' }, milieu);
-    S('rect', { x: 1404, y: 656, width: 10, height: 110, fill: '#A59E92' }, milieu); S('rect', { x: 1646, y: 656, width: 10, height: 110, fill: '#A59E92' }, milieu);
-    S('circle', { cx: 1410, cy: 772, r: 10, fill: '#7D766C' }, milieu); S('circle', { cx: 1650, cy: 772, r: 10, fill: '#7D766C' }, milieu);
-    this.pileC = pile(milieu, 1530, 632, 16, 91, 170, 14);
+    S('rect', { x: 1330, y: 700, width: 280, height: 16, rx: 6, fill: '#B5AEA2' }, milieu);
+    S('rect', { x: 1340, y: 760, width: 260, height: 10, rx: 5, fill: '#C3BCB0' }, milieu);
+    S('rect', { x: 1344, y: 716, width: 10, height: 60, fill: '#A59E92' }, milieu); S('rect', { x: 1586, y: 716, width: 10, height: 60, fill: '#A59E92' }, milieu);
+    S('circle', { cx: 1350, cy: 782, r: 10, fill: '#7D766C' }, milieu); S('circle', { cx: 1590, cy: 782, r: 10, fill: '#7D766C' }, milieu);
+    this.pileC = pile(milieu, 1470, 692, 12, 91, 170, 14);
     this.inf = perso(milieu, 'infirmiere');
     /* la feuille volante */
     this.feuille = G(milieu);
@@ -988,7 +993,7 @@ scene({
   maj(u) {
     const P = this.P;
     camera(P, cle(u, [[0, 900], [7, 960], [15, 1000]]), cle(u, [[0, 520], [15, 540]]), cle(u, [[0, 1.04], [15, 1.0]], ioS), [0.7, 1]);
-    this.mere.maj({ x: 262, y: 780, assis: 1, t: u, dec: 2.2, brasN: [-38, -50], brasL: [-34, -54], tete: cle(u, [[0, 4], [3, 4], [3.6, -6], [7, -6], [7.6, 4]]) });
+    this.mere.maj({ x: 262, y: 780, assis: 1, t: u, dec: 2.2, brasN: [-12, -66], brasL: [-8, -70], tete: cle(u, [[0, 4], [3, 4], [3.6, -6], [7, -6], [7.6, 4]]) });
     const pa = { x: 650, y: 642, s: 1.1, assis: 1, t: u, dec: 0.9, tibiaN: -64, tibiaL: -60, brasN: [-34, -44], brasL: [-20, -30], tete: cle(u, [[0, -4], [4, -4], [4.6, -16], [6.5, -16], [7.2, 6], [11, 6], [11.6, -4]]), penche: -14 };
     this.adam.maj(pa);
     const m = this.adam.main(pa), sh = this.adam.etat.epaule;
@@ -1007,14 +1012,14 @@ scene({
     /* cartes */
     this.cartes.forEach((c, i) => {
       const a = 1.0 + i * 1.2, k = K(u, a, a + 0.55), vers = K(u, 7.0 + i * 0.18, 7.8 + i * 0.18);
-      const x = mix(mix(1240, 1210, k), 1290, vers), y = mix(150 + i * 116, 236 + i * 88, vers);
+      const x = mix(mix(1200, 1170, k), 1220, vers), y = mix(206 + i * 108, 250 + i * 80, vers);
       tr(c, x, y, mix(1, 0.4, vers));
       op(c, k * (1 - vers));
     });
     /* feuille : apparaît, se remplit, glisse sur la pile, disparaît */
     const kf = K(u, 6.9, 7.6), kp = K(u, 9.9, 11.0), kd = K(u, 11.1, 12.0);
-    const fx = mix(1250, 1462, kp), fy = mix(120, 530, kp) - 40 * kd;
-    this.feuille.setAttribute('transform', `translate(${r2(fx)},${r2(fy)}) rotate(${r2(mix(-2, 0, kp))}) scale(${r2(mix(mix(0.6, 1, kf), 0.36, kp) * 1000) / 1000},${r2(mix(mix(0.6, 1, kf), 0.05, kp) * 1000) / 1000})`);
+    const fx = mix(1190, 1402, kp), fy = mix(196, 600, kp) - 40 * kd;
+    this.feuille.setAttribute('transform', `translate(${r2(fx)},${r2(fy)}) rotate(${r2(mix(-2, 0, kp))}) scale(${r2(mix(mix(0.55, 0.92, kf), 0.36, kp) * 1000) / 1000},${r2(mix(mix(0.55, 0.92, kf), 0.05, kp) * 1000) / 1000})`);
     op(this.feuille, kf * (1 - kd));
     this.notes.forEach((nt, i) => op(nt, K(u, 7.6 + i * 0.45, 8.0 + i * 0.45)));
   }
@@ -1049,11 +1054,11 @@ scene({
     }
     [60, 130, 200, 270].forEach(x => S('rect', { x, y: -14, width: 12, height: 34, rx: 6, fill: '#7D766C' }, cal));
     /* bureau */
-    S('rect', { x: 640, y: 540, width: 560, height: 18, rx: 6, fill: C.boisFonce }, milieu);
-    S('rect', { x: 655, y: 558, width: 530, height: 190, rx: 6, fill: '#E3D7C4' }, milieu);
-    S('rect', { x: 655, y: 620, width: 530, height: 10, fill: C.eau, opacity: 0.55 }, milieu);
-    livreFerme(milieu, 700, 540, 190, 18, 34);
-    pile(milieu, 1080, 532, 22, 123, 150, 12);
+    S('rect', { x: 760, y: 540, width: 520, height: 18, rx: 6, fill: C.boisFonce }, milieu);
+    S('rect', { x: 775, y: 558, width: 490, height: 190, rx: 6, fill: '#E3D7C4' }, milieu);
+    S('rect', { x: 775, y: 620, width: 490, height: 10, fill: C.eau, opacity: 0.55 }, milieu);
+    livreFerme(milieu, 820, 540, 190, 18, 34);
+    pile(milieu, 1160, 532, 22, 123, 150, 12);
     this.medecin = perso(milieu, 'medecin');
     this.inf2 = perso(milieu, 'infirmiere2');
     this.aide = perso(milieu, 'aide');
@@ -1063,20 +1068,21 @@ scene({
     this.livre = G(dessus);
     this.reg = registre(this.livre, { id: 'b', graine: 300, debutLivre: true, planches: 2 });
     this.un = G(this.livre);
-    S('circle', { cx: PAGE.x0 + PAGE.l - 38, cy: 760, r: 34, fill: 'none', stroke: C.eau, 'stroke-width': 5 }, this.un);
+    S('circle', { cx: PAGE.x0 + PAGE.l - 42, cy: 755, r: 38, fill: 'none', stroke: C.eau, 'stroke-width': 6 }, this.un);
+    this.main = mainDessus(this.livre);
   },
   maj(u) {
     const P = this.P;
     camera(P, cle(u, [[0, 900], [7, 960], [10, 980]]), cle(u, [[0, 520], [10, 540]]), cle(u, [[0, 1.0], [7, 1.03], [10, 1.05]], ioS), [0.75, 1, 1]);
-    const fm = t => mix(-160, 560, K(t, 0.4, 2.8, ioS));
+    const fm = t => mix(-160, 640, K(t, 0.4, 2.8, ioS));
     const m = marcheur(fm, u, 112);
     const ouvre = K(u, 3.1, 3.8) * (1 - K(u, 8.2, 8.9));
-    this.medecin.maj({ x: m.x, y: 774, marche: m.marche, phase: m.phase, t: u, brasN: [-40 * ouvre, -60 * ouvre], brasL: [-30 * ouvre, -70 * ouvre], tete: cle(u, [[2.6, 0], [3.0, 12], [4.4, 12], [5.0, -4], [7.0, -8], [8.0, 2]]) });
-    const f2 = t => mix(-260, 250, K(t, 4.4, 6.6, ioS)), f3 = t => mix(-420, 400, K(t, 4.6, 6.9, ioS));
+    this.medecin.maj({ x: m.x, y: 774, marche: m.marche, phase: m.phase, t: u, brasN: [-20 * ouvre, -150 * ouvre], brasL: [-26 * ouvre, -36 * ouvre], tete: cle(u, [[2.6, 0], [3.0, 12], [4.4, 12], [5.0, -4], [7.0, -8], [8.0, 2]]) });
+    const f2 = t => mix(-260, 190, K(t, 4.4, 6.6, ioS)), f3 = t => mix(-420, 420, K(t, 4.6, 6.9, ioS));
     const m2 = marcheur(f2, u, 105), m3 = marcheur(f3, u, 108);
     const lev2 = K(u, 6.8, 7.4), lev3 = K(u, 7.0, 7.6);
-    this.inf2.maj({ x: m2.x, y: 752, s: 0.97, marche: m2.marche, phase: m2.phase, t: u, dec: 1.1, brasN: [-35 * lev2, -60 * lev2], brasL: [-25 * lev2, -60 * lev2], tete: 6 * lev2 });
-    this.aide.maj({ x: m3.x, y: 762, s: 0.99, marche: m3.marche, phase: m3.phase, t: u, dec: 2.4, brasN: [-30 * lev3, -70 * lev3], tete: 4 * lev3 });
+    this.inf2.maj({ x: m2.x, y: 752, s: 0.97, marche: m2.marche, phase: m2.phase, t: u, dec: 1.1, brasN: [-26 * lev2, -36 * lev2], brasL: [-22 * lev2, -40 * lev2], tete: 6 * lev2 });
+    this.aide.maj({ x: m3.x, y: 762, s: 0.99, marche: m3.marche, phase: m3.phase, t: u, dec: 2.4, brasN: [-28 * lev3, -34 * lev3], brasL: [-24 * lev3, -38 * lev3], tete: 4 * lev3 });
     [[3.4, () => [m.x + 18, 250]], [6.9, () => [m2.x + 10, 270]], [7.2, () => [m3.x + 10, 254]]].forEach(([a, pos], i) => {
       const k = lin(u, a, a + 0.5), [x, y] = pos();
       tr(this.q[i], x, y - 10 * sortie(k) + 4 * Math.sin(u * 2 + i), ressort(k));
@@ -1096,11 +1102,16 @@ scene({
     const kv = K(u, 9.9, 10.6);
     op(this.voile, 0.9 * kv);
     op(this.livre, kv);
-    tr(this.livre, 960 - 960 * mix(0.5, 0.62, kv), 540 - 480 * mix(0.5, 0.62, kv) + 30 * (1 - kv), mix(0.5, 0.62, kv));
+    const sl = mix(0.5, 0.64, kv);
+    tr(this.livre, 960 - 960 * sl, 400 - 470 * sl + 30 * (1 - kv), sl);
     const ko = lin(u, 10.7, 11.8);
     /* couverture fermée puis ouverte : la « page qui tourne » est la couverture */
     if (ko >= 1) this.reg.maj(0, 0); else this.reg.maj(-1, Math.max(0.0001, io(ko)), true);
-    op(this.un, K(u, 11.9, 12.4));
+    op(this.un, K(u, 11.6, 12.1));
+    const km = K(u, 11.7, 12.6);
+    const fxm = mix(1700, PAGE.x0 + 170, km) + 60 * ioS(lin(u, 12.6, 13.2)), fym = mix(1050, 290, km);
+    this.main.maj(fxm, fym, fxm + 140, fym + 800);
+    op(this.main.g, km > 0 ? 1 : 0);
   }
 });
 
@@ -1158,7 +1169,7 @@ scene({
     const kh = K(u, 0.2, 1.9);
     this.halo.setAttribute('r', r2(30 + 230 * kh + 8 * Math.sin(u * 2.2) * kh));
     op(this.halo, kh);
-    this.coeur.setAttribute('r', r2(26 * sortie(lin(u, 0.4, 1.6)) + 2 * Math.sin(u * 2.2)));
+    this.coeur.setAttribute('r', r2(Math.max(0, 26 * sortie(lin(u, 0.4, 1.6)) + 2 * Math.sin(u * 2.2) * lin(u, 0.4, 1.6))));
     op(this.coeur, K(u, 0.4, 1.0));
   }
 });
@@ -1204,7 +1215,7 @@ const HUD = {};
   HUD.pastilles = CONFIG.pastilles.map(p => {
     const g = G(calqueHUD);
     const halo = S('circle', { cx: 0, cy: 0, r: 46, fill: 'none', stroke: '#8FE3D3', 'stroke-width': 6 }, g);
-    S('circle', { cx: 0, cy: 0, r: 27, fill: C.eau, filter: 'url(#ombrePastille)' }, g);
+    S('circle', { cx: 0, cy: 0, r: 27, fill: C.eau, stroke: '#FFFFFF', 'stroke-width': 3, filter: 'url(#ombrePastille)' }, g);
     S('text', { x: 0, y: 11, 'text-anchor': 'middle', 'font-size': 31, 'font-weight': 600, fill: '#FFFFFF', text: String(p.n) }, g);
     op(g, 0);
     return { def: p, g, halo };
@@ -1284,7 +1295,7 @@ function majHUD(t) {
    TEXTES : bandeau bas, constat, question, mention
    ===================================================================== */
 const $ = id => document.getElementById(id);
-const bandeau = $('bandeau'), bl1 = bandeau.children[0], bl2 = bandeau.children[1];
+const bandeau = $('bandeau'), bl1 = bandeau.children[0], bl2w = bandeau.children[1], bl2 = bl2w.children[0];
 const constat = $('constat'), question = $('question'), mention = $('mention'), voile = $('voile');
 mention.textContent = CONFIG.mention;
 const s8 = SC[8], s9 = SC[9];
@@ -1299,8 +1310,14 @@ function majTextes(t) {
   const x = TEXTES.find(e => t >= e.a - 0.01 && t < e.fin + SORTIE);
   if (!x) style(bandeau, 0);
   else {
-    if (bl1.textContent !== x.l1) bl1.textContent = x.l1;
-    if (bl2.textContent !== x.l2) bl2.textContent = x.l2;
+    if (bl1.textContent !== x.l1 || bl2.textContent !== x.l2) {
+      bl1.textContent = x.l1; bl2.textContent = x.l2; bl2w.style.height = '';
+      /* bandeau calé à 96 px du bas quand les deux lignes sont affichées */
+      x.h2 = bl2w.offsetHeight; bandeau.style.top = (1080 - 96 - bandeau.offsetHeight) + 'px';
+    }
+    /* ligne 2 tardive (scène 4) : le bandeau se déplie vers le bas, la ligne 1 ne bouge pas */
+    if (x.b - x.a > 1.5) bl2w.style.height = r2(x.h2 * K(t, x.b - 0.1, x.b + 0.45)) + 'px';
+    else if (bl2w.style.height) bl2w.style.height = '';
     const ks = 1 - K(t, x.fin, x.fin + SORTIE);
     const kb = K(t, x.a, x.a + ENTREE);
     style(bandeau, kb * ks, 0);
