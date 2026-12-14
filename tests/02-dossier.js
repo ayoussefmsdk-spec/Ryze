@@ -73,9 +73,32 @@ H.executer(async () => {
   const pub0 = await page.evaluate(() => { const el = document.querySelector('#modal-root [name="cl_puberte"]'); return el ? { v: el.value, lib: el.selectedOptions[0].textContent } : null; });
   t('fenêtre de séance, enfant de 14 ans sans stade de Tanner au dossier : puberté vide « — à préciser », jamais « Non applicable (adulte) »', !!pub0 && pub0.v === '' && pub0.lib === '— à préciser', pub0);
   await page.selectOption('#modal-root [name="cl_puberte"]', 'Tanner 3');
+  /* SpO₂ (facultative, entier 50–100) : champ vide à l'ouverture, valeur hors bornes refusée (contrôle du navigateur, puis celui de l'application) */
+  const spo2Champ = await page.evaluate(() => { const el = document.querySelector('#modal-root [name="spo2"]'); return el ? { v: el.value, min: el.min, max: el.max, lab: el.closest('.field').innerText.trim() } : null; });
+  t('fenêtre de séance : champ « SpO₂ (%) » vide, bornes 50–100', !!spo2Champ && spo2Champ.v === '' && spo2Champ.min === '50' && spo2Champ.max === '100' && spo2Champ.lab === 'SpO₂ (%)', spo2Champ);
+  await page.fill('#modal-root [name="spo2"]', '120');
+  await H.validerModal(page);
+  const refus1 = await page.evaluate(id => ({ ouverte: !!document.querySelector('#modal-root [name="spo2"]'), realisee: window.RYZE.patient(id).cures.some(c => c.statut === 'realisee') }), iv);
+  await page.evaluate(() => { const el = document.querySelector('#modal-root [name="spo2"]'); el.removeAttribute('min'); el.removeAttribute('max'); });
+  await page.fill('#modal-root [name="spo2"]', '45');
+  await H.validerModal(page);
+  const refus2 = await page.evaluate(id => ({ ouverte: !!document.querySelector('#modal-root [name="spo2"]'), realisee: window.RYZE.patient(id).cures.some(c => c.statut === 'realisee'), toast: (document.querySelector('.toast:last-child, #toasts') || {}).innerText || '' }), iv);
+  t('SpO₂ hors bornes (120, puis 45 sans le contrôle du navigateur) : séance non enregistrée, fenêtre ouverte', refus1.ouverte && !refus1.realisee && refus2.ouverte && !refus2.realisee, { refus1, refus2 });
+  await page.fill('#modal-root [name="spo2"]', '99');
   await H.validerModal(page);
   p = await etat(page, iv);
   const s0 = p.cures.find(c => c.lot === 'TEST-LOT-1');
+  t('SpO₂ enregistrée avec les constantes de la séance (constantes.spo2 = 99)', !!s0 && !!s0.constantes && String(s0.constantes.spo2) === '99', s0 && s0.constantes);
+  await page.evaluate(([pid, n]) => window.RYZE.actions.cureDetail({ dataset: { pid, n: String(n) } }), [iv, s0.n]);
+  const det0 = await page.evaluate(() => { const m = document.querySelector('#modal-root .modal'); return m ? m.innerHTML : ''; });
+  await page.click('#modal-root [data-action="closeModal"]');
+  t('détail de la séance : « SpO₂ 99 % » (espace insécable) après TA, FC et T°', /T° [^<]*· SpO₂ 99\u00a0%/.test(det0.replace(/&nbsp;/g, '\u00a0')), (det0.match(/Constantes<\/dt><dd>[^<]*/) || [])[0]);
+  const ancienne = await page.evaluate(() => { const R = window.RYZE; for (const q of R.S.patients) { const c = q.cures.find(x => x.statut === 'realisee' && x.constantes && x.constantes.fc && !('spo2' in x.constantes)); if (c) { const div = document.createElement('div'); div.innerHTML = R.detailCureHTML(q, c); const dt = [...div.querySelectorAll('dt')].find(x => x.textContent === 'Constantes'); return dt ? dt.nextElementSibling.textContent : ''; } } return null; });
+  t('séance ancienne sans SpO₂ : constantes affichées comme avant (TA · FC · T°), aucune SpO₂', !!ancienne && /^TA .* · FC .* · T° [^·]*$/.test(ancienne.trim()) && !/SpO/.test(ancienne), ancienne);
+  await page.evaluate(id => window.RYZE.actions.cliniqueCourbes({ dataset: { pid: id } }), iv);
+  const courbesTxt = await H.modal(page);
+  await page.click('#modal-root .modal-foot [data-action="closeModal"], #modal-root [data-action="closeModal"]');
+  t('examens cliniques : courbe « Saturation (SpO₂) » avec la valeur 99 %', /Saturation \(SpO₂\)/.test(courbesTxt) && /99\s*%/.test(courbesTxt), courbesTxt.slice(0, 300));
   t('séance S0 réalisée : date du jour, poids 43 kg, dose 215 mg, lot, IDE notée', !!s0 && s0.label === 'S0' && s0.statut === 'realisee' && s0.dateReelle === today && s0.poids === 43 && s0.dose === 215 && /215 mg/.test(s0.doseTexte) && s0.ide === 'u-med1', s0);
   t('poids du dossier mis à jour, dernière séance notée', p.poids === 43 && p.derniereCure === today, [p.poids, p.derniereCure]);
   t('bilan clinique de la séance : stade « Tanner 3 » enregistré', !!s0 && !!s0.clinique && s0.clinique.puberte === 'Tanner 3', s0 && s0.clinique);
@@ -261,6 +284,23 @@ H.executer(async () => {
   await H.aller(page, 'impression', { id: iv, quoi: 'seances' });
   const imp = await H.texte(page, '#app .carnet-wrap');
   t('trace « corrigée le … » imprimée dans le carnet A4 et l’historique des séances', /Corrigée le \d{2}\/\d{2}\/\d{4}/.test(carnet) && /corrigée le \d{2}\/\d{2}\/\d{4}/i.test(imp), { carnet: /Corrigée le/.test(carnet), imp: /corrigée le/i.test(imp) });
+  t('correction du lot seul : SpO₂ non touchée, jamais comptée comme changée', !corr.corrections[0].changements.some(x => x.champ === 'spo2') && String(corr.constantes.spo2) === '99', corr.corrections[0].changements);
+  await page.evaluate(([pid, n]) => window.RYZE.actions.cureModifier({ dataset: { pid, n: String(n) } }), [iv, nS0]);
+  const spo2Corr = await page.inputValue('#modal-root [name="spo2"]');
+  await page.fill('#modal-root [name="spo2"]', '97');
+  await H.validerModal(page);
+  const corr2 = (await etat(page, iv)).cures.find(c => c.n === nS0);
+  const ch2 = ((corr2.corrections || [])[1] || {}).changements || [];
+  t('fenêtre de correction : SpO₂ pré-remplie (99) et modifiable ; correction tracée « SpO₂ 99 % → 97 % »', spo2Corr === '99' && String(corr2.constantes.spo2) === '97' && corr2.constantes.fc === corr2.constantes.fc && ch2.length === 1 && ch2[0].champ === 'spo2' && ch2[0].avant === '99\u00a0%' && ch2[0].apres === '97\u00a0%', { spo2Corr, c: corr2.constantes, ch2 });
+  await H.aller(page, 'impression', { id: iv, quoi: 'seances' });
+  const imp2 = await H.texte(page, '#app .carnet-wrap');
+  await H.aller(page, 'carnet', { id: iv });
+  const carnet2 = await H.texte(page, '#app .carnet-wrap');
+  t('documents : la correction de SpO₂ est imprimée (historique des séances et carnet A4)', /SpO₂ 99\s%\s→\s97\s%/.test(imp2) && /SpO₂ 99\s%\s→\s97\s%/.test(carnet2), { imp: (imp2.match(/.{0,60}SpO₂.{0,30}/) || [])[0], carnet: (carnet2.match(/.{0,60}SpO₂.{0,30}/) || [])[0] });
+  await page.evaluate(([pid, n]) => window.RYZE.actions.cureDetail({ dataset: { pid, n: String(n) } }), [iv, nS0]);
+  const det2 = await H.modal(page);
+  await page.click('#modal-root [data-action="closeModal"]');
+  t('détail de la séance après correction : « SpO₂ 97 % » et trace de la correction', /SpO₂ 97\s%/.test(det2) && /SpO₂ 99\s%\s→\s97\s%/.test(det2), (det2.match(/.{0,40}SpO₂.{0,40}/g) || []));
 
   /* ---------------- Documents des dossiers créés par l'assistant ---------------- */
   H.section('Documents des dossiers créés par l’assistant');

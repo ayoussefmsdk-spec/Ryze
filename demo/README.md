@@ -130,3 +130,44 @@ La vérification passe 767 contrôles, sans échec ni erreur JavaScript :
 - La liste des prémédications de la fenêtre de séance n'a que des doses adultes (« Paracétamol 1 g + dexchlorphéniramine 5 mg IV »). Pour Omar, une note d'équipe précise donc les doses au poids.
 - Les injections SC n'ont pas d'heure : elles apparaissent comme « SC » dans « Ma journée ».
 - Les libellés « (s) » à l'écran et la mention « grossesse éventuelle » pour les fillettes, signalés lors de la construction, ont été corrigés dans l'application depuis.
+
+## Base matinée (`matinee.json`)
+
+Base du film « La même matinée, avec HDJ » (`docs/VIDEO-REPONSE.md`) : **la base vitrine telle quelle** (31 dossiers, équipe, réglages et rendez-vous identiques octet pour octet) **plus le dossier d'Adam BOUKILI**, entièrement fictif. « Aujourd'hui », c'est le **lundi 9 novembre 2026** : les films figent l'horloge à 8 h 00 (ou 10 h 00).
+
+| Fichier | Rôle |
+|---|---|
+| `matinee.json` | export complet (« Exporter la base ») au 9/11/2026, 32 dossiers |
+| `construire-matinee.js` | importe `vitrine.json` (sans le modifier), crée et alimente le dossier d'Adam par les vraies fenêtres de l'application, horloge avancée de date en date, puis lance la vérification |
+| `verifier-matinee.js` | vérifie le fichier à l'écran, horloge figée au 9/11/2026 à 8 h 00 |
+
+### Le dossier d'Adam
+
+- **Adam BOUKILI**, garçon, né le 14/06/2017 (9 ans), dossier `2026-00148`. Maladie de Crohn, Paris **A1a L3 B1 G0**, sans atteinte périnéale. Médecin référent : **Dr Y. MOUSSADDEK**.
+- **Infliximab IV (Remsima®) 5 mg/kg toutes les 8 semaines**, J0 le lundi 16/02/2026 à 8 h 00. Dossier créé par l'assistant le 09/02/2026 (24 kg, 127,8 cm).
+- **6 séances réalisées** par les IDE (S. OUAHBI, H. ZEMMOURI) : 16/02 (S0), 02/03 (S2), 30/03 (S6), 25/05, 20/07 et 14/09/2026. À chaque séance : poids (24 → 24,3 → 25 → 25,2 → 25,7 → 26,2 kg), taille, lot fictif, TA, FC, T°, **SpO₂**, tolérance, examen clinique.
+- **30/03/2026** : « Modifier la posologie » (5 mg/kg recalculés au poids de 25 kg). Les séances à venir passent de 120 à **125 mg**.
+- **14/09/2026** : **réaction pendant la perfusion** (prurit, flush, débit réduit, reprise sans incident), tolérance « Réaction mineure », prémédication cochée « utiliser aux prochaines séances ». Note du médecin : doses au poids, dosage avant la prochaine perfusion.
+- **Contrôles faits** à leur échéance : bilan standard et calprotectine toutes les 8 semaines (CRP 36 → 1,7 mg/L, calprotectine 1 450 → 88 µg/g), dosages résiduels avant S14 et S30, échographie.
+- **Lundi 9/11/2026, 8 h 00, fauteuil 3** (Yassine BENNANI occupe le fauteuil 1 à la même heure) : séance S38 **prévue, non réalisée**, dose prévue 125 mg, **taux résiduel à prélever avant la perfusion**. Séance suivante le 04/01/2027.
+
+### Ce que la base permet de montrer
+
+- « Ma journée » : la ligne d'Adam à 8 h 00 (infliximab S38, 5 mg/kg → 125 mg, fauteuil 3) et son dosage du jour.
+- « Marquer la séance S38 réalisée » : en saisissant **28 kg**, la fenêtre affiche « 5 mg/kg × 28 kg = 140 mg → 2 flacons de 100 mg nécessaires (reliquat 60 mg) · prévu : 125 mg, 2 fl. · **écart de plus de 10 % avec la dose prévue** ». La prémédication retenue est déjà sélectionnée.
+- « Réaction antérieure le 14/09/2026 (Infliximab) » : feuille du jour, carnet A4, relevé des séances et compte rendu (bloc « Statut et sécurité »). La synthèse du dossier la montre dans les faits marquants (« Réaction à la perfusion — S30 »).
+- Courbes de poids, de taille, de SpO₂, de CRP et de calprotectine ; carnet de la famille en français et en arabe.
+
+**Attention** : la vitrine contient déjà un autre Adam (Adam KETTANI, 8 ans, dossier n° 8). Chercher « BOUKILI » dans la liste des patients.
+
+### Construire et vérifier
+
+```bash
+export NODE_PATH=$(npm root -g)
+node demo/construire-matinee.js          # construit demo/matinee.json puis le vérifie (environ 1 minute)
+node demo/verifier-matinee.js            # vérification seule ; captures et exports dans $MATINEE_OUT
+```
+
+La vérification (69 contrôles) importe la base en remplacement, se connecte avec `AAA111`, puis contrôle à l'écran tout ce qui précède. Elle vérifie aussi que `vitrine.json` est inchangé (`git diff --stat` vide) et que les 31 dossiers d'origine sont identiques. Enfin, elle fait un export, un import « remplacer » et un nouvel export, et vérifie que le contenu est identique.
+
+La base matinée ne suit pas la date du jour : elle reste datée du 9/11/2026, comme `vitrine.json`. Les films doivent donc figer l'horloge à cette date.

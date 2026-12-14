@@ -21,7 +21,7 @@ Application web locale (HTML, CSS, JavaScript sans dépendance) de gestion des b
 ## Commandes
 ```bash
 export NODE_PATH=$(npm root -g)
-bash tests/run.sh                                   # 201 contrôles, « Tout est vert » attendu
+bash tests/run.sh                                   # 211 contrôles, « Tout est vert » attendu
 python3 -I outils/construire-paquets.py --sortie <dossier hors dépôt>   # HDJ-PC.zip et HDJ-Mac.zip
 node video/longue.js --ips 24 ; node video/longue.js   # film long : essai puis rendu final (voir video/README.md)
 node video/courte.js --ips 24 ; node video/courte.js   # film court

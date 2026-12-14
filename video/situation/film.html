@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>HDJ — vidéo d’ouverture (mise en situation)</title>
+<link rel="stylesheet" href="../../app/fonts/fonts.css">
+<style>
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #F4F1EA; }
+  #film { position: relative; width: 1920px; height: 1080px; overflow: hidden; font-family: 'IBM Plex Sans', sans-serif; background: #F4F1EA; -webkit-font-smoothing: antialiased; }
+  #scene { position: absolute; left: 0; top: 0; }
+  #scene text { font-family: 'IBM Plex Sans', sans-serif; }
+  .mono { font-family: 'IBM Plex Mono', monospace !important; }
+  .serif { font-family: 'Source Serif 4', serif !important; }
+
+  /* bandeau de texte bas : même position dans toutes les scènes */
+  #bandeau { position: absolute; left: 96px; bottom: 96px; max-width: 1728px; box-sizing: border-box;
+    background: rgba(20, 51, 46, .95); border-radius: 22px; padding: 26px 50px 30px 58px;
+    box-shadow: 0 18px 50px rgba(20, 51, 46, .28); color: #fff; opacity: 0; overflow: hidden; }
+  #bandeau::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 9px; background: #1C9C8A; }
+  #bandeau .l1 { font-size: 70px; font-weight: 600; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap; }
+  #bandeau .l2 { font-size: 42px; font-weight: 400; line-height: 1.3; color: rgba(255, 255, 255, .9); margin-top: 12px; white-space: pre-line; }
+
+  /* scène 8 : trois mots puis une phrase ; scène 9 : la question */
+  #constat { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; color: #fff; text-align: center; pointer-events: none; }
+  #constat .mot { position: absolute; left: 0; width: 1920px; font-size: 132px; font-weight: 600; letter-spacing: -.02em; line-height: 1; opacity: 0; }
+  #constat .phrase { position: absolute; left: 0; width: 1920px; top: 842px; font-size: 50px; font-weight: 400; line-height: 1.3; color: rgba(255,255,255,.86); opacity: 0; }
+  #constat .phrase b { font-weight: 600; color: #fff; }
+  #question { position: absolute; left: 160px; width: 1600px; top: 590px; text-align: center; color: #fff; font-size: 72px; font-weight: 600; line-height: 1.18; letter-spacing: -.01em; opacity: 0; white-space: pre-line; }
+
+  #mention { position: absolute; right: 96px; bottom: 34px; font-size: 24px; font-weight: 500; color: rgba(20, 51, 46, .62); letter-spacing: .02em; opacity: 0; }
+  #voile { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #14332E; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="film">
+  <svg id="scene" xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+  <div id="constat"></div>
+  <div id="question"></div>
+  <div id="bandeau"><div class="l1"></div><div class="l2"></div></div>
+  <div id="mention"></div>
+  <div id="voile"></div>
+</div>
+<script src="film.js"></script>
+</body>
+</html>

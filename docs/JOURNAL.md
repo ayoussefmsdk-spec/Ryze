@@ -34,6 +34,8 @@
 - 27/11/2026 : code de secours à accès complet (utilisateur virtuel « Accès de secours », jamais écrit dans la base, insensible à la casse, connexion journalisée) ; paquet Mac ; constructeur des deux zips.
 - 28/11/2026 : décisions de l'utilisateur : garder le nom « Accès de secours » (pas « ADMIN ») ; ne pas durcir l'installateur Windows (il décompresse lui-même dans `C:\`) ; garder le dépôt public et le code de secours actuel, le PC n'étant pas accessible physiquement.
 - 04/12/2026 : carnet patient vierge envoyé en PDF (livret A4 recto verso et pages A5) ; les téléphones y sont en pointillés faute de connaître les vrais numéros.
+- 14/12/2026 : champ facultatif « SpO₂ (%) » dans la séance (saisie, détail, correction tracée, courbe à l'écran ; non imprimé, comme TA, FC et T°). Base `demo/matinee.json` : la vitrine inchangée plus **Adam BOUKILI** (fictif, 9 ans, dossier 2026-00148, infliximab 5 mg/kg, six séances, réaction le 14/09/2026, séance du 9/11 à 8 h 00 sur le fauteuil 3 ; 28 kg saisis donnent 140 mg contre 125 mg prévus, écart signalé). 211 contrôles.
+- À traiter avant la démonstration « matinée » : « Réaction antérieure » absente de l'en-tête du dossier et de la fenêtre de séance ; poids, taille et IMC affichés avec un point au lieu d'une virgule ; prémédications proposées en doses adultes (décision du médecin attendue).
 
 ## Incidents
 - 27/11/2026 : sur le PC du service, l'icône a affiché « fichier déplacé » ; l'équipe a réinstallé. Cause non établie (antivirus, emplacement provisoire ou PC qui s'efface au redémarrage) : l'utilisateur n'a pas encore vérifié `chemin.txt` ni l'historique de protection. Les données de l'ancienne installation sont dans son dossier `donnees`.
