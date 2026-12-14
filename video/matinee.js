@@ -8,7 +8,8 @@
      node video/matinee.js --ips 24 --segment repere-2   # un seul segment
      node video/controle.js <sortie>/HDJ-matinee.mp4
    Sortie : <scratchpad>/video/matinee/ (ou --sortie dossier).
-   Scènes et textes : video/scenes-matinee.js (objet TEXTES).
+   Scènes et configuration (repères, textes, dessin, compteur, valeurs) :
+   video/scenes-matinee.js (objet CONFIG).
    ===================================================================== */
 'use strict';
 const fs = require('fs');
@@ -17,8 +18,8 @@ const studio = require('./studio');
 const S = require('./scenes-matinee');
 
 const SORTIE_DEFAUT = '/tmp/claude-0/-home-user-Ryze/d683416b-3238-53e6-a9a0-b6d3024a5424/scratchpad/video/matinee';
-/* durées du script (docs/VIDEO-REPONSE.md), contrôlées par controle.js (± 10 %) */
-const PREVU = { ouverture: 8, 'repere-1': 22, 'repere-2': 25, 'repere-3': 20, 'repere-4': 25, 'repere-5': 25, 'repere-6': 35, fin: 20 };
+/* durées prévues par segment (CONFIG : ouverture, chaque repère, fin), contrôlées par controle.js (± 10 %) */
+const PREVU = Object.assign({ ouverture: S.CONFIG.ouverture.prevu, fin: S.CONFIG.fin.prevu }, ...S.REPERES.map(r => ({ [`repere-${r.n}`]: r.prevu })));
 
 (async () => {
   const a = studio.arguments();
@@ -28,24 +29,19 @@ const PREVU = { ouverture: 8, 'repere-1': 22, 'repere-2': 25, 'repere-3': 20, 'r
   try {
     await S.preparer(st);
     await st.segment('ouverture');  await S.ouverture(st);
-    await st.segment('repere-1');   await S.repere1(st);
-    await st.segment('repere-2');   await S.repere2(st);
-    await st.segment('repere-3');   await S.repere3(st);
-    await st.segment('repere-4');   await S.repere4(st);
-    await st.segment('repere-5');   await S.repere5(st);
-    await st.segment('repere-6');   await S.repere6(st);
+    for (const r of S.REPERES) { await st.segment(`repere-${r.n}`); await S.jouerRepere(st, r); }
     await st.segment('fin');        await S.fin(st);
     const r = await st.assembler('HDJ-matinee.mp4');
     /* chronomètre : valeur figée, en temps de film (images / ips) */
     const m = JSON.parse(fs.readFileSync(r.minutage, 'utf8'));
-    m.chronometre = Object.assign({ mesure: 'temps du film, de l’apparition du tableau de bord à la fin du repère ④ (cartons de rappel compris, sans accélération)', debut: +(st.vm.chrono.f0 / st.ips).toFixed(3), fin: +(st.vm.chrono.fFin / st.ips).toFixed(3) }, st.mesure);
+    m.chronometre = Object.assign({ mesure: `temps du film, du premier écran de l’application à la réponse de la scène « ${S.CONFIG.chrono.arretApres} » (cartons de rappel compris, sans accélération)`, debut: +(st.vm.chrono.f0 / st.ips).toFixed(3), fin: +(st.vm.chrono.fFin / st.ips).toFixed(3) }, st.mesure);
     m.repèresCoches = Object.fromEntries(Object.entries(st.vm.coches).map(([k, f]) => [k, +(f / st.ips).toFixed(3)]));
     fs.writeFileSync(r.minutage, JSON.stringify(m, null, 2));
     const b = st.bilanRendu();
     console.log(`Film : ${r.film} (${r.duree.toFixed(2)} s)`);
     console.log(`Chronomètre figé : ${st.mesure.affiche} (${st.mesure.secondes} s de film)`);
     console.log(`Rendu : ${b.images} images en ${((Date.now() - debut) / 1000).toFixed(1)} s (${b.imagesParSeconde} i/s)`);
-    if (r.duree < 170 || r.duree > 195) console.log(`  attention : durée ${r.duree.toFixed(1)} s hors de 2 min 50 – 3 min 15`);
+    if (r.duree < 170 || r.duree > 195) /* cible du script actuel : 2 min 50 à 3 min 15 */ console.log(`  attention : durée ${r.duree.toFixed(1)} s hors de 2 min 50 – 3 min 15`);
     ok = true;
   } catch (e) {
     console.error('Échec du film :', e && e.stack || e);

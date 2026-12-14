@@ -307,12 +307,13 @@ await st.segment('dossier');  …  await st.assembler('HDJ-demo-courte.mp4');
 Réponse à la vidéo d'ouverture (`docs/VIDEO-REPONSE.md`, `docs/VIDEO-SITUATION.md`
 § 5) : la matinée d'Adam BOUKILI (dossier fictif 2026-00148) rejouée dans
 l'application, dans l'ordre des six repères ① à ⑥. Base `demo/matinee.json`,
-code `AAA111`, horloge figée au lundi 9/11/2026 08:00. Environ 2 min 56.
+code `AAA111`, horloge figée au lundi 9/11/2026 08:00. Environ 2 min 56 avec
+les six repères actuels.
 
 | Fichier | Rôle |
 |---|---|
 | `matinee.js` | le scénario (segments, durées prévues, assemblage, valeur du chronomètre dans `minutage.json`) |
-| `scenes-matinee.js` | les scènes, les calques propres au film et **tous les textes à l'écran** (objet `TEXTES`) |
+| `scenes-matinee.js` | **l'objet `CONFIG` en tête de fichier** (tout ce qui peut changer), les calques propres au film et les scènes |
 
 ```sh
 export NODE_PATH=$(npm root -g)
@@ -322,17 +323,33 @@ node video/matinee.js --ips 24 --segment repere-4   # un seul segment (les autre
 node video/controle.js <scratchpad>/video/matinee/HDJ-matinee.mp4
 ```
 
-Segments : `ouverture`, `repere-1` … `repere-6`, `fin`. Après un `--segment`
-qui change une durée, rendre le film entier (le chronomètre et le minutage
-des segments suivants en dépendent).
+Segments : `ouverture`, `repere-1` … `repere-N` (un par repère, dans l'ordre
+de `CONFIG.reperes`), `fin`. Après un `--segment` qui change une durée,
+rendre le film entier (le compteur et le minutage des segments suivants en
+dépendent).
 
-**Changer un texte** : tout est dans `TEXTES`, en tête de `scenes-matinee.js`
-— `rappels[n]` (carton « Sur papier : … » avant le repère n), `sousTitres[n]`
-(ligne 1 en gras, ligne 2), `ouverture`, `chrono` (« 8 h 00 », « temps réel »,
-« La perfusion peut commencer ») et `fin` (colonnes « Sur papier » / « Avec
-HDJ » et phrase finale, découpée en lignes à chaque point). Puis rendre le
-film entier : un texte plus long peut allonger un sous-titre, donc le
-chronomètre.
+**Changer le film sans toucher aux scènes** : tout est dans `CONFIG`, en
+tête de `scenes-matinee.js` —
+- `reperes` : la liste, **dans l'ordre**, de `{ scene, rappel, sousTitre:
+  [ligne 1, ligne 2], prevu, etiquette? }`. `scene` choisit l'écran de
+  l'application qui répond : `journee` (Ma journée), `dose` (poids du jour et
+  calcul de dose), `archives` (séances passées), `reaction` (réaction
+  antérieure et prémédication), `constantes` (saisie, enregistrement, détail
+  de la séance), `equipe` (courbes, prochaine séance, carnet FR/AR). Chaque
+  scène se remet elle-même dans le bon état pendant son carton de rappel :
+  l'ordre peut changer (seule `constantes` doit venir après `dose`, sinon la
+  fenêtre est rouverte sur le poids d'origine) ;
+- `marque` : dessin des repères — `forme: 'pastille'` (rond numéroté gris →
+  vert d'eau → coche) ou `'etiquette'` (texte `texteAttente`, par ex.
+  « ✕ problème », qui devient `texteFait`, « ✓ »), couleurs, taille, position
+  de la colonne ;
+- `chrono` : heure affichée, mention, message de fin, `arretApres` (scène
+  dont la réponse arrête le compteur) ;
+- `saisie` : poids, lot, TA, FC, T°, SpO₂ frappés dans la fenêtre de séance ;
+- `horloge` (date et heure de la page), `ouverture`, `fin` (textes des
+  cartons et durées visées), `couleurs`.
+Puis rendre le film entier : un texte plus long peut allonger un sous-titre,
+donc le compteur.
 
 Calques propres au film (dans `#vs-racine`, jamais zoomés) : colonne des six
 pastilles à droite (grise, vert d'eau quand le repère est en cours, coche
@@ -343,9 +360,9 @@ chaque image) et `window.__studio.appliquer` dans la page. Le seul ajout au
 studio est l'option facultative `carton({ html, nItems })` (contenu déjà
 construit, éléments animés marqués `data-i`).
 
-Le **chronomètre** compte le temps du film (numéro d'image / ips), de
-l'apparition du tableau de bord (fin du carton de rappel ①) à la fin du
-repère ④ ; cartons de rappel compris, et sans aucune rampe de vitesse entre
+Le **chronomètre** compte le temps du film (numéro d'image / ips), du
+premier écran de l'application (fin du premier carton de rappel) à la
+réponse de la scène `CONFIG.chrono.arretApres` ; cartons de rappel compris, et sans aucune rampe de vitesse entre
 ces deux instants (saisies et défilements à vitesse réelle). Sa valeur figée
 est lue au rendu pour le carton final et notée dans `minutage.json`
 (`chronometre`). Elle peut différer d'une image ou deux entre 24 et 60 i/s

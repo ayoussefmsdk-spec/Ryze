@@ -1,25 +1,35 @@
-# Démonstration « La même matinée, avec HDJ » — script (version 1)
+# Démonstration « La même matinée, avec HDJ » — script (version 2)
 
-> Seconde vidéo de la paire (voir `docs/VIDEO-SITUATION.md`, § 5). Elle rejoue la matinée d'Adam, 9 ans, dans l'application réelle, et répond aux six repères de la vidéo d'ouverture, dans le même ordre.
-> Durée visée : 3 minutes. 1920 × 1080, 60 i/s, sous-titres français, sans voix. Base fictive `demo/matinee.json` (la base vitrine, plus Adam). Horloge figée au lundi 9/11/2026, 8 h 00.
-> La visite complète existante (`video/longue.js`, 4 min 36) reste disponible telle quelle.
-> Règle : tout ce qui est montré existe réellement dans l'application. Le chronomètre affiché mesure le temps réel du film, sans accélération, de l'ouverture du tableau de bord au début de la perfusion.
+> Seconde vidéo de la paire. Elle répond à la vidéo d'ouverture retenue : celle de l'utilisateur (« Hôpital de jour, système actuel »), étendue à dix problèmes (`video/ouverture/`).
+> Elle en reprend **les codes** : police Inter, cartons sombres et chauds, la même étiquette rouge « ✕ problème » avec le même texte, qui devient verte « ✓ » quand l'application répond, et le compteur en haut à droite, ici « Problèmes résolus : N / 10 ».
+> Elle en reprend **les données** : mardi, 8 h 30 ; Adam B., 9 ans ; réaction pendant la perfusion à la cure n° 5 (débit lent et prémédication prévus pour la suivante) ; 125 mg notés pour 25 kg, 28 kg le jour même ; constantes T 37,4 °C, TA 105/65 mmHg, FC 92/min, SpO₂ 98 %.
+> Application réelle, base fictive `demo/matinee.json`, horloge figée au mardi 10/11/2026 à 8 h 30. Durée visée : 3 min 15 à 3 min 30. 1920 × 1080, sous-titres français, sans voix.
+> Règle absolue : **tout ce qui est montré est ce que l'application affiche réellement**. Aucun texte de l'application n'est retouché à l'image ; un défaut d'affichage se corrige dans l'application, pas dans le film.
+> Le chronomètre mesure le temps réel du film, sans accélération, de l'apparition du tableau de bord au moment où la perfusion peut commencer.
 
-| # | Temps | Repère | Ce qu'on fait à l'écran | Carton de rappel (1,5 s) puis sous-titre |
-|---|---|---|---|---|
-| 0 | 0:00 – 0:08 | — | Carton vert : « La même matinée. Avec HDJ. » ; les six pastilles grises alignées ; « 8 h 00 ». Le chronomètre démarre. | — |
-| 1 | 0:08 – 0:30 | ① | Tableau de bord, « Ma journée » : la ligne d'Adam (8 h 00, molécule, dose prévue, fauteuil). Zoom. Puis la feuille du jour en un clic. | Rappel : « Sur papier : un registre, page par page. » → **Tout ce qui est prévu, sur un écran** / séance, dose, fauteuil, prélèvements du jour |
-| 2 | 0:30 – 0:55 | ② | Ouverture de la séance d'Adam. Saisie du poids du jour : 28 kg. La dose se recalcule : 5 mg/kg × 28 kg = 140 mg ; l'alerte d'écart avec la dose prévue (125 mg) apparaît. Zoom, pause. | Rappel : « Sur papier : un calcul à la main. » → **La dose se calcule au poids du jour** / 140 mg au lieu de 125 mg : l'écart est signalé |
-| 3 | 0:55 – 1:15 | ③ | Dossier d'Adam : la liste de toutes ses séances (dates, doses, poids, lots, tolérance). Défilement court. | Rappel : « Sur papier : les archives. » → **Toutes les cures précédentes, en un clic** / dates, doses, poids, tolérance |
-| 4 | 1:15 – 1:40 | ④ | L'alerte « Réaction antérieure » sur le dossier, dans la fenêtre de séance et sur la feuille du jour ; la prémédication retenue. La séance commence : le chronomètre s'arrête et reste affiché. | Rappel : « Sur papier : une ligne enfouie. » → **L'information critique ne peut plus être manquée** / réaction de la cure précédente, prémédication : visibles partout |
-| 5 | 1:40 – 2:05 | ⑤ | Saisie des constantes dans la séance : T°, TA, FC, SpO₂, tolérance. Validation : la séance apparaît dans le dossier, signée, horodatée. | Rappel : « Sur papier : une feuille volante. » → **Les constantes sont enregistrées** / dans la séance, au nom de la personne qui les a prises |
-| 6 | 2:05 – 2:40 | ⑥ | Le médecin ouvre le même dossier : courbes de poids, de CRP et de calprotectine ; la prochaine séance déjà planifiée dans 8 semaines ; le carnet de la famille en français et en arabe. | Rappel : « Sur papier : personne ne retrouve rien. » → **Toute l'équipe voit le même dossier** / évolution, prochaine séance, carnet remis à la famille |
-| 7 | 2:40 – 3:00 | — | Carton final : les six pastilles cochées ; à gauche « 40 minutes d'attente », à droite le temps mesuré par le chronomètre du film ; puis « Tout au même endroit. En un clic. Pour toute l'équipe. » | — |
+## Déroulé (ordre naturel du travail dans l'application)
 
-## Données d'Adam à créer dans la base
-- Adam, 9 ans, garçon, maladie de Crohn, infliximab 5 mg/kg toutes les 8 semaines ; nom de famille fictif, absent de la base vitrine.
-- Séances réalisées à des lundis : 16/02/2026 (S0), 02/03 (S2), 30/03 (S6), 25/05, 20/07, 14/09 ; séance du jour le lundi 9/11/2026 à 8 h 00.
-- Dose prévue pour la séance du jour : 125 mg (25 kg) ; poids du jour 28 kg, soit 140 mg, avec l'alerte d'écart de plus de 10 %.
-- Réaction pendant la perfusion du 14/09/2026 (prurit, flush, débit réduit), tracée ; prémédication retenue pour les séances suivantes.
-- Bilans : CRP et calprotectine en baisse, poids et taille en hausse, pour des courbes lisibles.
-- Constantes du jour à saisir dans le film : T° 36,8 °C, TA 100/60 mmHg, FC 88/min, SpO₂ 99 %.
+| # | Étiquette reprise de la vidéo d'ouverture | Ce qu'on fait à l'écran | Sous-titre (ligne 1 / ligne 2) |
+|---|---|---|---|
+| 0 | — | Carton : « La même matinée. Avec HDJ. » ; « Mardi, 8 h 30 » ; compteur « Problèmes résolus : 0 / 10 ». Le chronomètre démarre avec le tableau de bord. | — |
+| 1 | Registre papier : l'information est difficile à trouver | Tableau de bord, « Ma journée » : la ligne d'Adam (heure, molécule, dose prévue, fauteuil). | **Tout ce qui est prévu, sur un écran** / séance, dose, fauteuil : sans chercher |
+| 2 | Historique éparpillé dans les archives | Dossier d'Adam : la liste de ses cinq cures (dates, doses, poids, lots, tolérance). | **Toutes les cures précédentes, en un clic** / dates, doses, poids, tolérance |
+| 3 | Informations critiques invisibles | La pastille « Réaction antérieure » en tête du dossier, puis l'encadré de la fenêtre de séance (réaction de la cure précédente, prémédication retenue). | **L'information critique ne peut plus être manquée** / réaction de la dernière cure, prémédication : visibles partout |
+| 4 | Dose recalculée à la main | Dans la fenêtre de séance : poids du jour 28 kg ; 5 mg/kg × 28 kg = 140 mg ; écart signalé avec les 125 mg prévus. | **La dose se calcule au poids du jour** / 140 mg au lieu de 125 mg : l'écart est signalé |
+| 5 | Contrôles et prélèvements oubliés | Le dosage « à prélever AVANT la perfusion » sur la ligne du jour et la feuille du jour ; les contrôles en retard dans « À traiter ». | **Les contrôles se rappellent d'eux-mêmes** / à prélever avant la perfusion, retards signalés |
+| 6 | Temps perdu pour le patient et pour l'équipe | Le chronomètre s'arrête : « La perfusion peut commencer ». | **Prêt en moins de deux minutes** / temps réel du film, sans accélération |
+| 7 | Données de surveillance jamais enregistrées | Saisie des constantes dans la séance (T°, TA, FC, SpO₂), validation ; la séance apparaît dans le dossier, signée. | **Les constantes sont enregistrées** / dans la séance, au nom de la personne qui les a prises |
+| 8 | Aucun partage entre soignants | Le même dossier vu par le médecin : courbes (CRP, calprotectine, poids), historique du traitement. | **Toute l'équipe voit le même dossier** / l'évolution du patient, d'une cure à l'autre |
+| 9 | Planning tenu à la main | Planning des fauteuils de la semaine ; un créneau déjà pris ne peut pas être réservé deux fois ; la prochaine cure d'Adam est déjà planifiée dans 8 semaines. | **Un fauteuil, un enfant** / créneaux sans double réservation, prochaine cure déjà planifiée |
+| 10 | Aucun document pour la famille | Le carnet patient d'Adam, en français et en arabe : séances, examens, consignes, carte « Je suis sous biothérapie ». | **La famille repart avec son carnet** / prochaine cure, examens, quoi surveiller : en français et en arabe |
+| F | — | Carton final : les dix étiquettes vertes ; « Sur papier : 1 heure d'attente » face au temps mesuré par le chronomètre ; puis « Tout au même endroit. En un clic. Pour toute l'équipe. » | — |
+
+Le libellé de la ligne 6 dépend du temps réellement mesuré : l'écrire à partir de la valeur du chronomètre, jamais en dur. L'attente « sur papier » est celle de la vidéo d'ouverture : arrivée à 8 h 30, perfusion à 9 h 30.
+
+## Données d'Adam dans la base (`demo/construire-matinee.js`)
+- Adam B., 9 ans, maladie de Crohn, infliximab 5 mg/kg toutes les 8 semaines.
+- Cinq cures réalisées, des mardis : 14/04/2026 (S0), 28/04 (S2), 26/05 (S6), 21/07 (S14), 15/09 (S22, **cure n° 5**) ; cure du jour le mardi 10/11/2026 à 8 h 30.
+- Dose prévue pour la cure du jour : 125 mg (25 kg) ; poids du jour 28 kg, soit 140 mg, écart signalé.
+- 15/09/2026 : réaction pendant la perfusion, débit ralenti ; pour la suite, débit lent et prémédication retenue (« Paracétamol + dexchlorphéniramine »).
+- Un dosage (taux résiduel) à prélever avant la perfusion du 10/11 ; un contrôle en retard quelque part dans la base pour « À traiter ».
+- Constantes à saisir dans le film : T° 37,4 ; TA 105/65 ; FC 92 ; SpO₂ 98.

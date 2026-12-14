@@ -301,7 +301,7 @@ async function rappel(st, r, pendant, o = {}) {
   await tenir(st);
   if (st.vm.col.f0 == null) st.vm.col.f0 = st.f;
   st.vm.actif = r.n; st.vm.fActif = st.f;
-  const html = `${marqueHTML(r, 'grande', 'data-i="0"')}<p class="vm-rappel" data-i="1">${esc(r.rappel)}</p>`;
+  const html = `<div data-i="0">${marqueHTML(r, 'grande')}</div><p class="vm-rappel" data-i="1">${esc(r.rappel)}</p>`; /* data-i sur une enveloppe : la cascade du carton ne doit pas écraser l'échelle du repère */
   await st.carton({ type: 'rappel', titre: `Rappel ${r.n}`, html, nItems: 2, entree: o.entree != null ? o.entree : 0.3, duree: o.duree != null ? o.duree : 1.45, sortie: 0.45, ecart: 0.2,
     pendant: async (p, s) => { s.cam = { s: 1, cx: W / 2, cy: H / 2 }; s.vm.halo = null; if (pendant) await pendant(p, s);
       await p.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && !a.closest('#modal-root')) a.blur(); document.querySelectorAll('details.menu[open]').forEach(d => d.removeAttribute('open')); }); await s.stable(); } });
@@ -569,7 +569,7 @@ async function fin(st) {
   const mesure = V.chrono.fFin != null && V.chrono.f0 != null ? (V.chrono.fFin - V.chrono.f0) / st.ips : 0; /* valeur figée du chronomètre, lue au rendu */
   st.mesure = { secondes: +mesure.toFixed(3), affiche: mmss(mesure), enClair: enClair(mesure) };
   V.col.f1 = st.f; V.chrono.fCache = st.f;
-  const rang = `<div class="vm-rang coches">${REPERES.map((r, k) => marqueHTML(r, 'faite', `data-i="${k}"`)).join('')}</div>`;
+  const rang = `<div class="vm-rang coches">${REPERES.map((r, k) => `<div data-i="${k}">${marqueHTML(r, 'faite')}</div>`).join('')}</div>`;
   await st.carton({ type: 'fin-reperes', titre: 'Repères cochés', html: rang, nItems: REPERES.length, entree: 0.4, duree: 4.5, sortie: 0.4, sortieContenu: true, ecart: 0.18 });
   const cols = `<div class="vm-cols"><div class="pap" data-i="0"><div class="lab">${esc(F.papier)}</div><div class="val">${esc(F.attente)}</div><div class="sous">${esc(F.attenteSous)}</div></div>`
     + `<div class="hdj" data-i="1"><div class="lab">${esc(F.hdj)}</div><div class="val">${esc(enClair(mesure))}</div><div class="sous">${esc(F.hdjSous)}</div></div></div>`;
