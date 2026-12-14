@@ -133,13 +133,25 @@ La vérification passe 767 contrôles, sans échec ni erreur JavaScript :
 
 ## Base matinée (`matinee.json`)
 
-Base du film « La même matinée, avec HDJ » (`docs/VIDEO-REPONSE.md`, version 2, alignée sur la vidéo d'ouverture : « Mardi, 8 h 30 », Adam B., réaction à la cure n° 5, « 125 mg (25 kg) », 28 kg le jour même) : **la base vitrine telle quelle** (31 dossiers, protocoles, réglages et rendez-vous identiques ; seule la date de dernière connexion du compte `AAA111` change) **plus le dossier d'Adam BOUKILI**, entièrement fictif. « Aujourd'hui », c'est le **mardi 10 novembre 2026** : le film fige l'horloge à cette date (8 h 00 ou plus tard).
+Base du film « La même matinée, avec HDJ » (`docs/VIDEO-REPONSE.md`, version 2, alignée sur la vidéo d'ouverture : « Mardi, 8 h 30 », Adam B., réaction à la cure n° 5, « 125 mg (25 kg) », 28 kg le jour même) : **la base vitrine** (31 dossiers, protocoles, réglages et rendez-vous identiques ; seule la date de dernière connexion du compte `AAA111` change) **dont la journée du lundi 9/11 est terminée**, **plus le dossier d'Adam BOUKILI**, entièrement fictif. « Aujourd'hui », c'est le **mardi 10 novembre 2026** : le film fige l'horloge à cette date (8 h 00 ou plus tard).
 
 | Fichier | Rôle |
 |---|---|
 | `matinee.json` | export complet (« Exporter la base ») au 10/11/2026, 32 dossiers |
 | `construire-matinee.js` | importe `vitrine.json` (sans le modifier), crée et alimente le dossier d'Adam par les vraies fenêtres de l'application, horloge avancée de date en date, puis lance la vérification |
 | `verifier-matinee.js` | vérifie le fichier à l'écran, horloge figée au 10/11/2026 à 8 h 00 |
+
+### La journée du lundi 9/11 de la vitrine
+
+La vitrine est datée du lundi 9/11 et laisse « prévues » les séances de ce jour-là. Au mardi 10/11, elles passeraient « en retard » et le service aurait l'air d'avoir manqué sa journée de la veille. Le constructeur les marque donc faites le 9/11, par les vraies fenêtres :
+- séances **réalisées par les IDE** (IDE444 S. OUAHBI, IDE555 H. ZEMMOURI), poids à moins de 1 kg du dernier, lot fictif, TA, FC, T°, SpO₂, tolérance bonne, créneau inchangé :
+  - Yassine BENNANI, S62, 08:00, 43,6 kg : 218 mg. La dose prévue par la vitrine (188 mg) avait été calculée sur un ancien poids : la fenêtre impose 5 mg/kg × 43,6 kg et signale l'écart de plus de 10 %, comme pour ses séances précédentes (217 mg le 14/09) ;
+  - Mehdi TAZI, S20, ustékinumab sous-cutané 90 mg, 43,8 kg ;
+  - Anas AMRANI, S22, 09:00, 25,4 kg : 127 mg (prévu 122 mg) ;
+  - Kenza ZNIBER, S2, 11:30, 38,4 kg : 192 mg (prévu 190 mg) ;
+- **dosage de Yassine BENNANI** (avant S62) fait par Dr Y. MOUSSADDEK : infliximab résiduel 6,8 µg/mL, anticorps négatifs, dans la cible (≥ 5 µg/mL ; précédents 7,4 · 8,2 · 7,5 · 6,4).
+
+Rien d'autre de la vitrine ne change : les retards d'avant le 9/11 restent pour « À traiter » (contrôles en retard de Nour FASSI et d'Aya SEBTI, transition adulte de Nour FASSI, suspension de Lina BERRADA). Au 10/11, le tableau de bord affiche « Retards : 2 » et 4 alertes, comme la vitrine au 9/11.
 
 ### Le dossier d'Adam
 
@@ -162,8 +174,7 @@ Base du film « La même matinée, avec HDJ » (`docs/VIDEO-REPONSE.md`, version
 
 **Attention** :
 - la vitrine contient déjà un autre Adam (Adam KETTANI, 8 ans, dossier n° 8). Chercher « BOUKILI » dans la liste des patients ;
-- Omar CHRAIBI a lui aussi une séance à 8 h 30 le 10/11 avec la pastille « Réaction antérieure » : deux lignes semblables se suivent en tête de « Ma journée » ;
-- la vitrine est datée du lundi 9/11 : au 10/11, les 4 séances du 9/11 qu'elle laisse « prévues » (Yassine BENNANI, Mehdi TAZI, Anas AMRANI, Kenza ZNIBER) et le dosage de Yassine BENNANI du 9/11 passent en retard (« Retards » : 6 au lieu de 2 ; alertes : 9 au lieu de 4).
+- Omar CHRAIBI a lui aussi une séance à 8 h 30 le 10/11 avec la pastille « Réaction antérieure » : deux lignes semblables se suivent en tête de « Ma journée ».
 
 ### Construire et vérifier
 
@@ -173,6 +184,6 @@ node demo/construire-matinee.js          # construit demo/matinee.json puis le v
 node demo/verifier-matinee.js            # vérification seule ; captures et exports dans $MATINEE_OUT
 ```
 
-La vérification (76 contrôles) importe la base en remplacement, se connecte avec `AAA111`, puis contrôle à l'écran tout ce qui précède. Elle vérifie aussi que `vitrine.json` est inchangé (`git diff --stat` vide) et que les 31 dossiers d'origine sont identiques (au libellé de prémédication près : l'import convertit l'ancien libellé avec dose de la vitrine, « Paracétamol 1 g + dexchlorphéniramine 5 mg IV », pour la valeur retenue du patient ; ses séances réalisées gardent l'ancien libellé). Enfin, elle fait un export, un import « remplacer » et un nouvel export, et vérifie que le contenu est identique.
+La vérification (82 contrôles) importe la base en remplacement, se connecte avec `AAA111`, puis contrôle à l'écran tout ce qui précède. Elle vérifie aussi que `vitrine.json` est inchangé (`git diff --stat` vide) et que les 31 dossiers d'origine sont identiques, hors les 4 séances et le dosage du 9/11 et ce qu'ils mettent à jour dans le dossier (poids, taille, date de la dernière séance), qu'elle contrôle à part (au libellé de prémédication près : l'import convertit l'ancien libellé avec dose de la vitrine, « Paracétamol 1 g + dexchlorphéniramine 5 mg IV », pour la valeur retenue du patient ; ses séances réalisées gardent l'ancien libellé). Elle contrôle aussi le tableau de bord du 10/11 : aucune séance de la veille « non réalisée », retards d'avant le 9/11 conservés. Enfin, elle fait un export, un import « remplacer » et un nouvel export, et vérifie que le contenu est identique.
 
 La base matinée ne suit pas la date du jour : elle reste datée du 10/11/2026. Le film doit donc figer l'horloge à cette date.

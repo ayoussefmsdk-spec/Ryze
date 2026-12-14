@@ -22,6 +22,9 @@
      systématique. » ;
    - mardi 10/11/2026 à 08:30 : cure du jour PRÉVUE (125 mg), dosage
      résiduel à prélever avant la perfusion ; cure suivante le 05/01/2027.
+   Lundi 9/11 (date de la vitrine) : les 4 séances du jour de la vitrine sont
+   marquées réalisées par les IDE et le dosage de Yassine BENNANI fait par le
+   médecin, pour qu'elles ne passent pas « en retard » au 10/11.
    L'horloge de la page avance de date en date (page.clock) et finit au
    mardi 10 novembre 2026 (lendemain de la date de la base vitrine). Export
    final par « Exporter la base » à cette date.
@@ -112,6 +115,19 @@ function bilanPre(date) {
   };
   return Object.keys(b).map(id => Object.assign({ id }, b[id]));
 }
+/* lundi 9/11/2026 dans la vitrine : séances prévues ce jour-là et dosage de Yassine BENNANI, laissés « prévus » par la base vitrine
+   (datée du 9/11). Au mardi 10/11, ils passeraient « en retard » : on les marque faits le 9/11, par les vraies fenêtres
+   (IDE pour les séances, médecin pour le dosage). Rien d'autre de la vitrine n'est touché (verifier-matinee.js le contrôle). */
+const VEILLE = '2026-11-09';
+const VEILLE_SEANCES = [
+  { nom: 'BENNANI', prenom: 'Yassine', label: 'S62', saisie: '09:30', ide: 'OUAHBI', poids: 43.6, taille: 158.0, lot: 'RMS26K031', ta: '108/64', fc: 74, temp: '36.6', spo2: 99, duree: '1 h', puberte: 'Tanner 3', digestif: '1 à 2 selles/j, moulées, sans sang' },
+  { nom: 'TAZI', prenom: 'Mehdi', label: 'S20', saisie: '10:15', ide: 'ZEMMOURI', poids: 43.8, taille: 160.6, lot: 'STL26J118', ta: '106/62', fc: 78, temp: '36.7', spo2: 99, duree: '— (SC / PO)', puberte: 'Tanner 3', digestif: '1 à 2 selles/j, moulées, sans sang' },
+  { nom: 'AMRANI', prenom: 'Anas', label: 'S22', saisie: '11:00', ide: 'ZEMMOURI', poids: 25.4, taille: 123.6, lot: 'RMS26K031', ta: '98/60', fc: 86, temp: '36.8', spo2: 98, duree: '1 h', puberte: 'Tanner 1', digestif: '1 à 2 selles/j, moulées, sans sang' },
+  { nom: 'ZNIBER', prenom: 'Kenza', label: 'S2', saisie: '14:15', ide: 'OUAHBI', poids: 38.4, taille: 152.6, lot: 'RMS26K031', ta: '104/62', fc: 80, temp: '36.7', spo2: 99, duree: '2 h', puberte: 'Tanner 2', digestif: '3 selles/j, quelques traces de sang, sans réveil nocturne' }
+];
+/* dosage de Yassine BENNANI (avant S62) : précédents 7,4 · 8,2 · 7,5 · 6,4 µg/mL sans anticorps, cible ≥ 5 µg/mL */
+const VEILLE_TDM = { nom: 'BENNANI', prenom: 'Yassine', saisie: '07:50', par: 'MOUSSADDEK', vals: { tdm_mol: 'Infliximab', tdm_taux: '6.8', tdm_ac: 'neg', tdm_titre: '', note: '' } };
+
 /* événements datés (heure, auteur) en dehors des séances et des contrôles */
 const EV = [
   { date: '2026-04-07', heure: '11:00', par: 'OUAHBI', type: 'note', txt: 'Première perfusion prévue le mardi 14/04 à 8 h 30 : famille informée (à jeun non nécessaire, crème anesthésiante 1 h avant).' },
@@ -237,6 +253,28 @@ async function principal() {
       log('  ' + r);
     }
     for (const e of evts.filter(x => x.date === d && x.heure >= '12:00')) await lancer(e);
+  }
+
+  /* ---------- 3 bis. lundi 9/11 : la journée de la vitrine terminée (dosage de Yassine, puis les 4 séances) ---------- */
+  {
+    await heure(VEILLE, VEILLE_TDM.saisie);
+    const r = await E(([q, d]) => { const R = window.RYZE, S = R.S, V = window.__V; V.connecte(q.par); const p = S.patients.find(x => x.nom === q.nom && x.prenom === q.prenom); if (!p) throw new Error('dossier ' + q.nom);
+      const i = p.surveillance.findIndex(s => s.id === 'tdm' && s.statut === 'prevue' && s.echeance === d); if (i < 0) throw new Error('dosage du ' + d + ' introuvable : ' + q.nom);
+      V.fenetre('survSaisir', { pid: p.id, i: String(i) }, Object.assign({ date: d }, q.vals)); V.calme(); const s = p.surveillance[i]; const it = R.interpTdm(R.tdmDe(s, p), R.ctxTdm(s, p));
+      return `${q.prenom} ${q.nom} : dosage ${s.statut} le ${s.dateFaite} — ${s.resultat} — ${it.constat} (${it.niveau})`; }, [VEILLE_TDM, VEILLE]);
+    log('  9/11 vitrine : ' + r);
+    for (const q of VEILLE_SEANCES) {
+      await heure(VEILLE, q.saisie);
+      const v = { dateReelle: VEILLE, poids: q.poids.toFixed(1), lot: q.lot, premedication: 'Aucune', duree: q.duree, ta: q.ta, fc: String(q.fc), temp: q.temp, spo2: String(q.spo2), tolerance: 'Bonne', commentaire: '',
+        cl_taille: q.taille.toFixed(1), cl_puberte: q.puberte, cl_digestif: q.digestif, cl_fievre: 'non' };
+      const res = await E(([q, v, d]) => { const R = window.RYZE, S = R.S, V = window.__V; V.connecte(q.ide); const p = S.patients.find(x => x.nom === q.nom && x.prenom === q.prenom); if (!p) throw new Error('dossier ' + q.nom);
+        const c = p.cures.find(x => x.statut === 'prevue' && x.datePrevue === d && x.label === q.label); if (!c) throw new Error(`séance ${q.label} du ${d} introuvable : ${q.nom}`);
+        R.closeModal(); R.actions.cureEnregistrer(V.el({ pid: p.id, n: String(c.n) })); const f = document.querySelector('#modal-root form'); if (!f) throw new Error('fenêtre séance absente : ' + V.toasts());
+        const vals = {}; Object.keys(v).forEach(k => { const e = f.querySelector(`[name="${k}"]`); if (!e) return; if (e.tagName === 'SELECT' && ![...e.options].some(o => o.value === String(v[k]))) return; vals[k] = v[k]; });
+        V.remplir(f, vals); const calc = (document.getElementById('calc-dose') || {}).innerText || ''; f.requestSubmit(); if (f.isConnected && document.querySelector('#modal-root form') === f) throw new Error(`séance ${c.label} non enregistrée : ${V.toasts()}`); V.calme();
+        return `${q.prenom} ${q.nom} ${c.label} ${c.voie} ${c.heure || ''} : ${c.statut}, ${c.poids} kg, ${c.doseTexte} (${c.dose} mg)${calc ? ' — ' + calc.replace(/\s+/g, ' ') : ''}`; }, [q, v, VEILLE]);
+      log('  9/11 vitrine : ' + res);
+    }
   }
 
   /* ---------- 4. mardi 10/11/2026, 07:45 : état du jour, export ---------- */

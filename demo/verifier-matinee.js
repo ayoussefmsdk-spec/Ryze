@@ -13,7 +13,9 @@
    - 5 cures réalisées (des mardis), « T° 36,8 °C » et SpO₂ dans le détail
      d'une cure passée, dose sans doublon, courbes, dosage à prélever avant
      la perfusion, cure suivante 8 semaines plus tard ;
-   - vitrine.json inchangé, 31 dossiers d'origine identiques ;
+   - vitrine.json inchangé, 31 dossiers d'origine identiques hors les 4 séances
+     et le dosage du lundi 9/11 marqués faits à la construction ; tableau de bord
+     du 10/11 sans retard de la veille, retards d'avant le 9/11 conservés ;
    - export → import « remplacer » → export : contenu identique.
    Usage : NODE_PATH=$(npm root -g) node demo/verifier-matinee.js [fichier.json]
    Captures et exports : $MATINEE_OUT (par défaut <tmp>/matinee-verif).
@@ -56,8 +58,26 @@ async function verifier(fichier) {
   /* l'application convertit à l'import les anciens libellés de prémédication avec dose (valeur retenue du patient et séances à venir ; séances réalisées gardées telles quelles) : même conversion ici */
   const PREMED_ANCIENS = { 'Paracétamol 1 g PO': 'Paracétamol', 'Paracétamol 1 g + dexchlorphéniramine 5 mg IV': 'Paracétamol + dexchlorphéniramine', 'Paracétamol 1 g + dexchlorphéniramine 5 mg + hydrocortisone 100 mg IV': 'Paracétamol + dexchlorphéniramine + hydrocortisone' };
   const convertir = p => { const q = JSON.parse(JSON.stringify(p)); if (PREMED_ANCIENS[q.premedication]) q.premedication = PREMED_ANCIENS[q.premedication]; (q.cures || []).forEach(c => { if (c.statut !== 'realisee' && PREMED_ANCIENS[c.premedication]) c.premedication = PREMED_ANCIENS[c.premedication]; }); return q; };
-  const differents = vitrine.patients.filter(p => JSON.stringify(convertir(p)) !== JSON.stringify(parId.get(p.id))).map(p => p.prenom + ' ' + p.nom);
-  t(`les ${vitrine.patients.length} dossiers de la vitrine sont identiques dans la base matinée (libellés de prémédication convertis comme à l’import)`, base.patients.length === vitrine.patients.length + 1 && !differents.length, differents);
+  /* lundi 9/11 (construire-matinee.js) : 4 séances de la vitrine marquées réalisées et le dosage de Yassine BENNANI marqué fait.
+     Exclus de la comparaison : exactement ces 4 séances, ce dosage, et ce qu'ils mettent à jour dans le dossier (poids, taille, date de la dernière séance). */
+  const VEILLE = '2026-11-09', SEANCES_VEILLE = [['BENNANI', 'S62'], ['TAZI', 'S20'], ['AMRANI', 'S22'], ['ZNIBER', 'S2']];
+  const estVeille = (p, c) => SEANCES_VEILLE.some(([n, l]) => p.nom === n && c.label === l && c.datePrevue === VEILLE);
+  const estTdmVeille = (p, s) => p.nom === 'BENNANI' && s.id === 'tdm' && s.echeance === VEILLE;
+  const masquer = p => { const q = JSON.parse(JSON.stringify(p)); if (SEANCES_VEILLE.some(([n]) => n === q.nom)) { delete q.poids; delete q.taille; delete q.derniereCure; }
+    q.cures = (q.cures || []).map(c => estVeille(q, c) ? '(séance du 9/11)' : c); q.surveillance = (q.surveillance || []).map(s => estTdmVeille(q, s) ? '(dosage du 9/11)' : s); return q; };
+  const differents = vitrine.patients.filter(p => JSON.stringify(masquer(convertir(p))) !== JSON.stringify(masquer(parId.get(p.id) || {}))).map(p => p.prenom + ' ' + p.nom);
+  t(`les ${vitrine.patients.length} dossiers de la vitrine sont identiques dans la base matinée, hors séances et dosage du 9/11 (libellés de prémédication convertis comme à l’import)`, base.patients.length === vitrine.patients.length + 1 && !differents.length, differents);
+  const veilleAv = vitrine.patients.flatMap(p => p.cures.filter(c => c.datePrevue === VEILLE && c.statut === 'prevue').map(c => p.nom + ' ' + c.label)).sort();
+  t('vitrine : exactement 4 séances prévues le 9/11 (Yassine BENNANI, Mehdi TAZI, Anas AMRANI, Kenza ZNIBER) et un dosage de Yassine BENNANI', JSON.stringify(veilleAv) === JSON.stringify(SEANCES_VEILLE.map(x => x.join(' ')).sort()) && vitrine.patients.flatMap(p => p.surveillance.filter(s => s.echeance === VEILLE && s.statut === 'prevue').map(s => p.nom + ' ' + s.id)).join() === 'BENNANI tdm', veilleAv);
+  const IDE_V = new Set(base.users.filter(u => /^IDE(444|555)$/.test(u.code)).map(u => u.id));
+  const seancesV = SEANCES_VEILLE.map(([n, l]) => { const p0 = vitrine.patients.find(p => p.nom === n), p = parId.get(p0.id), c0 = p0.cures.find(c => estVeille(p0, c)), c = p.cures.find(c => c.n === c0.n);
+    return { n, l, c, c0, p0, ok: !!c && c.statut === 'realisee' && c.dateReelle === VEILLE && c.label === c0.label && c.datePrevue === c0.datePrevue && (c0.heure ? c.heure === c0.heure : true) && c.fauteuil === c0.fauteuil && c.voie === c0.voie && IDE_V.has(c.ide) && c.tolerance === 'Bonne' && !!c.lot && c.constantes && c.constantes.ta && c.constantes.fc && c.constantes.temp && c.constantes.spo2 && Math.abs(c.poids - p0.poids) <= 1 && p.poids === c.poids }; });
+  t('9/11 : les 4 séances marquées réalisées par les IDE (IDE444 / IDE555) le jour même, poids à moins de 1 kg du dernier, lot, constantes, tolérance bonne, créneau inchangé', seancesV.every(x => x.ok), seancesV.filter(x => !x.ok).map(x => ({ n: x.n, c: x.c })));
+  const ecartsV = seancesV.map(x => ({ n: x.n, prevu: x.c0.dose, donne: x.c.dose, ecart: Math.round(Math.abs(x.c.dose - x.c0.dose) / x.c0.dose * 100) }));
+  t('9/11 : dose de chaque séance à moins de 10 % de la dose prévue, sauf Yassine BENNANI (dose prévue calculée par la vitrine sur un ancien poids : 5 mg/kg × 43,6 kg imposé par la fenêtre)', ecartsV.every(x => x.ecart <= 10 || x.n === 'BENNANI') && ecartsV.find(x => x.n === 'BENNANI').donne === Math.round(5 * seancesV[0].c.poids), ecartsV);
+  console.log('  info  séances du 9/11 : ' + ecartsV.map(x => `${x.n} ${x.prevu} → ${x.donne} mg (${x.ecart} %)`).join(' · '));
+  { const y0 = vitrine.patients.find(p => p.nom === 'BENNANI'), y = parId.get(y0.id), s = y.surveillance.find(s => estTdmVeille(y, s)), med = base.users.find(u => u.id === s.par);
+    t('9/11 : dosage de Yassine BENNANI fait par un médecin, taux dans la cible (≥ 5 µg/mL, comme ses dosages précédents), anticorps négatifs', !!s && s.statut === 'faite' && s.dateFaite === VEILLE && !!med && !!med.medecin && s.tdm && s.tdm.taux >= 5 && s.tdm.taux <= 9 && s.tdm.ac === 'neg' && /Taux dans la cible/.test(s.interpretation || ''), s && { statut: s.statut, tdm: s.tdm, par: med && med.nom, interp: s.interpretation }); }
     /* équipe : seule la date de dernière connexion (users[].derniere) change, la base étant exportée le 10/11 */
   const sansDerniere = L => JSON.stringify((L || []).map(u => Object.assign({}, u, { derniere: undefined })));
   t('équipe (hors date de dernière connexion), protocoles, réglages et rendez-vous de la vitrine inchangés', sansDerniere(base.users) === sansDerniere(vitrine.users) && ['protocoles', 'settings', 'rdv'].every(k => JSON.stringify(base[k]) === JSON.stringify(vitrine[k])), ['protocoles', 'settings', 'rdv'].filter(k => JSON.stringify(base[k]) !== JSON.stringify(vitrine[k])));
@@ -110,6 +130,10 @@ async function verifier(fichier) {
 
   /* ---------- 3. Ma journée ---------- */
   await aller('dashboard'); const tb = await texteApp(); propre('tableau de bord', tb);
+  const al = await R(() => window.RYZE.alertes().map(a => a.t));
+  t('tableau de bord du 10/11 : aucune séance de la veille « non réalisée », aucun dosage de la veille en retard ; « Retards » : 2', !al.some(a => /non réalisée/.test(a)) && !al.some(a => /Contrôle en retard — BENNANI/.test(a)) && /Retards\s*\n\s*2\s*\n/.test(tb), { al, retards: (tb.match(/Retards\s*\n\s*\d+/) || [])[0] });
+  t('« À traiter » : retards d’avant le 9/11 conservés (contrôles de Nour FASSI et d’Aya SEBTI, transition de Nour FASSI, suspension de Lina BERRADA)', ['Contrôle en retard — FASSI Nour', 'Contrôle en retard — SEBTI Aya', 'Transition vers le service adulte — FASSI Nour', 'Traitement suspendu — BERRADA Lina'].every(x => al.includes(x)), al);
+  console.log('  info  alertes du 10/11 : ' + al.join(' / '));
   const ligne = (tb.match(/08:30\s*Séance\s*BOUKILI Adam\s*(?:Réaction antérieure\s*)?[^\n]*/) || [])[0] || '';
   t('Ma journée : ligne d’Adam à 08:30 (molécule, dose prévue 125 mg, fauteuil)', /Ma journée — mar\. 10 nov\. 2026/.test(tb) && /Infliximab S30 · 5 mg\/kg → 125 mg[^·\n]*· fauteuil \d/.test(ligne), ligne || tb.slice(0, 400));
   t('Ma journée : dosage d’Adam à prélever ce jour', /Contrôle\s*BOUKILI Adam\s*Dosage de l’anti-TNF/.test(tb));
