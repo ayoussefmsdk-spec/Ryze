@@ -205,8 +205,8 @@ function perso(parent, type) {
     S('circle', { cx: 0, cy: -r, r, fill: P.peau }, crane);
     if (P.coiffure === 'chignon') S('circle', { cx: -r * 0.95, cy: -r * 1.35, r: r * 0.46, fill: P.cheveux }, crane);
     if (P.coiffure === 'queue') S('path', { d: `M ${-r * 0.8} ${-r * 1.5} Q ${-r * 1.7} ${-r * 1.3} ${-r * 1.35} ${-r * 0.2} Q ${-r * 1.1} ${-r * 0.9} ${-r * 0.7} ${-r * 1.1} Z`, fill: P.cheveux }, crane);
-    S('path', { d: `M ${r * 0.78} ${-r * 1.58} A ${r * 1.04} ${r * 1.04} 0 1 0 ${-r * 0.62} ${-r * 0.12} L ${-r * 0.28} ${-r * 0.6} Q ${r * 0.1} ${-r * 1.05} ${r * 0.78} ${-r * 1.58} Z`, fill: P.cheveux }, crane);
-    S('circle', { cx: -r * 0.08, cy: -r * 0.92, r: r * 0.16, fill: shade(P.peau, -0.1) }, crane); /* oreille */
+    S('path', { d: `M ${r * 0.92} ${-r * 1.42} A ${r * 1.05} ${r * 1.05} 0 1 0 ${-r * 0.8} ${-r * 0.36} L ${-r * 0.34} ${-r * 0.74} Q ${-r * 0.05} ${-r * 1.3} ${r * 0.92} ${-r * 1.42} Z`, fill: P.cheveux }, crane);
+    S('circle', { cx: -r * 0.12, cy: -r * 0.9, r: r * 0.15, fill: shade(P.peau, -0.1) }, crane); /* oreille */
   }
   const brasPres = membre(P.haut, P.manche === 'courte' ? P.peau : P.haut, P.bras, P.avant, P.epB, null, P.manche === 'courte' ? P.peau : null);
   const extra = G(corps); /* objets tenus (dessinés devant) */
@@ -399,11 +399,13 @@ scene({
     /* fenêtre et lumière du matin */
     const lg = S('linearGradient', { id: 'vitre', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
     S('stop', { offset: 0, 'stop-color': '#FFF9EA' }, lg); S('stop', { offset: 1, 'stop-color': '#F5E8CB' }, lg);
-    S('rect', { x: 1370, y: 110, width: 390, height: 360, rx: 10, fill: '#FFFFFF' }, fond);
-    S('rect', { x: 1386, y: 126, width: 358, height: 328, fill: 'url(#vitre)' }, fond);
-    S('rect', { x: 1561, y: 126, width: 8, height: 328, fill: '#FFFFFF' }, fond);
-    S('rect', { x: 1386, y: 286, width: 358, height: 8, fill: '#FFFFFF' }, fond);
-    this.rayons = S('path', { d: 'M 1386 454 L 1744 454 L 1560 1000 L 980 1000 Z', fill: '#FFF4DA', opacity: 0.45 }, fond);
+    S('rect', { x: 1390, y: 214, width: 340, height: 300, rx: 10, fill: '#FFFFFF' }, fond);
+    S('rect', { x: 1404, y: 228, width: 312, height: 272, fill: 'url(#vitre)' }, fond);
+    S('rect', { x: 1556, y: 228, width: 8, height: 272, fill: '#FFFFFF' }, fond);
+    S('rect', { x: 1404, y: 360, width: 312, height: 8, fill: '#FFFFFF' }, fond);
+    const lum = S('linearGradient', { id: 'lumiere', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    S('stop', { offset: 0, 'stop-color': '#FFF4DA', 'stop-opacity': 0.9 }, lum); S('stop', { offset: 1, 'stop-color': '#FFF4DA', 'stop-opacity': 0 }, lum);
+    this.rayons = S('path', { d: 'M 1404 500 L 1716 500 L 1520 980 L 1010 980 Z', fill: 'url(#lumiere)', opacity: 0.45 }, fond);
     /* porte et panneau */
     S('rect', { x: 92, y: 168, width: 246, height: 432, rx: 4, fill: '#D8CFBF' }, fond);
     S('rect', { x: 110, y: 186, width: 210, height: 414, fill: '#C3B9A7' }, fond);
@@ -417,9 +419,9 @@ scene({
     S('circle', { cx: 750, cy: 240, r: 20, fill: '#F2D9A9' }, fond);
     /* mobilier (plan milieu) */
     plante(milieu, 440, 700, 1);
-    fauteuil(milieu, 1500, 700, 0.85);
-    fauteuil(milieu, 1720, 700, 0.85);
-    const po = potence(milieu, 1610, 700, 0.85, 'vide');
+    fauteuil(milieu, 1470, 700, 0.68);
+    fauteuil(milieu, 1660, 700, 0.68);
+    const po = potence(milieu, 1565, 700, 0.72, 'vide');
     void po;
     /* infirmière derrière le bureau, puis bureau */
     this.inf = perso(milieu, 'infirmiere');
@@ -439,7 +441,7 @@ scene({
   maj(u) {
     const P = this.P;
     const z = cle(u, [[0.9, 1.22], [3.4, 1.0], [9.5, 1.035]]);
-    const cx = cle(u, [[0.9, 700], [3.4, 960], [9.5, 1000]]), cy = cle(u, [[0.9, 330], [3.4, 540], [9.5, 530]]);
+    const cx = cle(u, [[0.9, 1000], [3.4, 960], [9.5, 1000]]), cy = cle(u, [[0.9, 330], [3.4, 540], [9.5, 530]]);
     camera(P, cx, cy, z, [0.85, 1, 1.15]);
     op(this.rayons, 0.38 + 0.08 * Math.sin(u * 0.9));
     /* famille : entre par la porte, avance */
@@ -453,7 +455,7 @@ scene({
     const tourne = K(u, 4.2, 4.6);
     const dir = tourne < 0.5 ? 1 - 2 * tourne : -(2 * tourne - 1);
     const accueil = K(u, 6.9, 7.6) * (1 - K(u, 8.4, 9.2));
-    this.inf.maj({ x: i.x, y: 730, s: 1, dir: Math.abs(dir) < 0.06 ? 0.06 : dir, marche: i.marche, phase: i.phase, t: u, brasN: [-55 * accueil, -40 * accueil], tete: -6 * accueil, brasL: [-20 * (1 - tourne), -50 * (1 - tourne)] });
+    this.inf.maj({ x: i.x, y: mix(700, 732, K(u, 4.6, 6.4)), s: 1, dir: Math.abs(dir) < 0.06 ? 0.06 : dir, marche: i.marche, phase: i.phase, t: u, brasN: [-55 * accueil, -40 * accueil], tete: -6 * accueil, brasL: [-20 * (1 - tourne), -50 * (1 - tourne)] });
   }
 });
 
