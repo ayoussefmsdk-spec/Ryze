@@ -246,7 +246,7 @@
 
   /* ---------- Trace des corrections d'une séance (contrat c.corrections) ----------
      « Corrigée le 05/10/2026 par Dr Y. ALAMI : dose 300 → 150 ; lot A12 → B34 » — '' sans correction ; opts.derniere : seulement la dernière */
-  const CHAMPS = { dose: 'dose', doseTexte: 'dose', lot: 'lot', tolerance: 'tolérance', statut: 'statut', poids: 'poids', dateReelle: 'date', datePrevue: 'date prévue', heure: 'heure', voie: 'voie', flacons: 'flacons', flaconsUtilises: 'flacons utilisés', premedication: 'prémédication', ide: 'administré par', motif: 'motif', label: 'séance', phase: 'phase' };
+  const CHAMPS = { dose: 'dose', doseTexte: 'dose', lot: 'lot', tolerance: 'tolérance', statut: 'statut', poids: 'poids', dateReelle: 'date', datePrevue: 'date prévue', heure: 'heure', voie: 'voie', flacons: 'flacons', flaconsUtilises: 'flacons utilisés', premedication: 'prémédication', ide: 'administré par', motif: 'motif', label: 'séance', phase: 'phase', spo2: 'SpO₂' };
   const STATUTS = { realisee: 'réalisée', prevue: 'prévue', reportee: 'reportée', manquee: 'manquée', annulee: 'annulée' };
   const valCorr = (champ, v) => vide(v) ? '∅' : champ === 'statut' ? STATUTS[v] || String(v) : champ === 'ide' ? R.userName(v) : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? R.fmtDate(v) : typeof v === 'number' ? R.nbFr(v) : String(v);
   R.correctionsTexte = (c, opts) => { const L = (c && Array.isArray(c.corrections) ? c.corrections : []).filter(x => x && x.le); if (!L.length) return ''; const sel = opts && opts.derniere ? L.slice(-1) : L;

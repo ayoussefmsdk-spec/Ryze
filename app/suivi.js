@@ -356,7 +356,7 @@
      imcMesure : taille du jour, sinon dernière taille mesurée AVANT (tailleMesuree), jamais celle du dossier — tableaux des documents (relevé des bilans, carnet A4, résumé du compte rendu) :
      p.taille est écrasé à chaque mesure (séance, consultation, dossier), il peut donc venir d'une mesure POSTÉRIEURE à la ligne (enfant qui grandit : IMC faux, et document qui change après coup) */
   R.lignesCliniques = p => {
-    const rows = [...(p.curesRetro || []).filter(c => c.statut === 'realisee' && c.date && c.poids).map(c => ({ objet: c, date: c.date, src: `Séance antérieure ${c.label || ''}`.trim(), poids: c.poids, taille: null, temp: null, fc: null, ta: '', d: null, tolerance: '' })), ...p.cures.filter(c => c.statut === 'realisee' && c.dateReelle).map(c => ({ objet: c, date: c.dateReelle, src: `Séance ${c.label}`, poids: c.poids || null, taille: (c.clinique && c.clinique.taille) || null, temp: R.num(c.constantes && c.constantes.temp) ?? (c.clinique && c.clinique.temperature) ?? null, fc: R.num(c.constantes && c.constantes.fc), ta: (c.constantes && c.constantes.ta) || '', d: c.clinique || null, tolerance: c.tolerance || '' })),
+    const rows = [...(p.curesRetro || []).filter(c => c.statut === 'realisee' && c.date && c.poids).map(c => ({ objet: c, date: c.date, src: `Séance antérieure ${c.label || ''}`.trim(), poids: c.poids, taille: null, temp: null, fc: null, ta: '', d: null, tolerance: '' })), ...p.cures.filter(c => c.statut === 'realisee' && c.dateReelle).map(c => ({ objet: c, date: c.dateReelle, src: `Séance ${c.label}`, poids: c.poids || null, taille: (c.clinique && c.clinique.taille) || null, temp: R.num(c.constantes && c.constantes.temp) ?? (c.clinique && c.clinique.temperature) ?? null, fc: R.num(c.constantes && c.constantes.fc), spo2: R.num(c.constantes && c.constantes.spo2), ta: (c.constantes && c.constantes.ta) || '', d: c.clinique || null, tolerance: c.tolerance || '' })),
       ...p.surveillance.filter(s => s.statut === 'faite' && s.dateFaite && s.clinique).map(s => ({ objet: s, date: s.dateFaite, src: s.label, poids: s.clinique.poids || null, taille: s.clinique.taille || null, temp: s.clinique.temperature || null, fc: null, ta: '', d: s.clinique, tolerance: '' }))];
     rows.sort((a, b) => a.date.localeCompare(b.date)); let tc = null;
     rows.forEach(r => { if (+r.taille > 0) tc = +r.taille; const t = +r.taille > 0 ? +r.taille : tc || (+p.taille > 0 ? +p.taille : null); r.tailleImc = t; r.imc = +r.poids > 0 && t ? +(r.poids / Math.pow(t / 100, 2)).toFixed(1) : null;
@@ -370,11 +370,12 @@
       if (r.taille) { const ch = charts.taille || (charts.taille = nouvChart('taille', 'Taille', 'cm', null)); ajouterPt(ch, 'Taille', { date: r.date, v: r.taille, brut: r.taille + ' cm', note: r.src }); }
       if (r.temp != null && r.temp > 30) { const ch = charts.temp || (charts.temp = nouvChart('temp', 'Température', '°C', R.REFS.temperature)); ajouterPt(ch, 'Température', { date: r.date, v: r.temp, brut: r.temp + ' °C', note: r.src }); }
       if (r.fc) { const ch = charts.fc || (charts.fc = nouvChart('fc', 'Fréquence cardiaque', 'bpm', refAdulte(p, R.REFS.fc))); ajouterPt(ch, 'FC', { date: r.date, v: r.fc, brut: r.fc + ' bpm', note: r.src }); }
+      if (r.spo2) { const ch = charts.spo2 || (charts.spo2 = nouvChart('spo2', 'Saturation (SpO₂)', '%', null)); ajouterPt(ch, 'SpO₂', { date: r.date, v: r.spo2, brut: r.spo2 + '\u00a0%', note: r.src }); } /* SpO₂ de la séance : sans zone de référence */
       const ta = R.nums(r.ta); if (ta.length >= 2) { const ch = charts.ta || (charts.ta = nouvChart('ta', 'Tension artérielle', 'mmHg', null)); ajouterPt(ch, 'Systolique', { date: r.date, v: ta[0], brut: r.ta, note: r.src }); ajouterPt(ch, 'Diastolique', { date: r.date, v: ta[1], brut: r.ta, note: r.src }); }
     });
     /* taille : courbe dès 2 mesures, même identiques, à tout âge (chez l'enfant, une taille qui stagne est une information) */
     if (charts.taille && charts.taille.lignes[0].pts.length < 2) delete charts.taille;
-    const ordre = ['poids', 'imc', 'taille', 'temp', 'fc', 'ta'];
+    const ordre = ['poids', 'imc', 'taille', 'temp', 'fc', 'spo2', 'ta'];
     return finaliser(charts).sort((a, b) => ordre.indexOf(a.key) - ordre.indexOf(b.key));
   };
 
@@ -450,7 +451,7 @@
     R.ui.courbes = R.ui.courbes || { periode: 12 }; const d = depuis(); const bio = quoi === 'bio';
     const charts = filtrerCharts(bio ? R.seriesBio(p) : R.seriesClinique(p), d);
     const rows = bio ? null : R.lignesCliniques(p).filter(r => !d || r.date >= d);
-    const body = `<div class="row between" style="gap:10px"><div class="small ink2">${bio ? 'Une courbe par analyse : les valeurs sont celles saisies dans les contrôles marqués « Fait ». Survolez un point ou utilisez les flèches du clavier pour lire les valeurs.' : 'Une courbe par mesure : poids, IMC, température, fréquence cardiaque et tension viennent de chaque séance réalisée et de chaque consultation saisie.'}</div>${filtrePeriode()}</div>
+    const body = `<div class="row between" style="gap:10px"><div class="small ink2">${bio ? 'Une courbe par analyse : les valeurs sont celles saisies dans les contrôles marqués « Fait ». Survolez un point ou utilisez les flèches du clavier pour lire les valeurs.' : 'Une courbe par mesure : poids, IMC, température, fréquence cardiaque, saturation (SpO₂) et tension viennent de chaque séance réalisée et de chaque consultation saisie.'}</div>${filtrePeriode()}</div>
       ${charts.length ? `<div class="courbes-grid">${charts.map(carteCourbe).join('')}</div>` : `<div class="empty">Aucune valeur numérique${d ? ' sur cette période' : ''}. ${bio ? 'Saisissez les résultats dans la fenêtre « Fait » des contrôles biologiques.' : 'Renseignez le poids et les constantes dans la fenêtre « Fait » des séances.'}</div>`}
       ${bio ? '' : `<div><div class="caps mb8">Signes cliniques par séance</div>${R.stripSignes(rows)}</div>`}
       <div><div class="caps mb8">${bio ? 'Tableau des résultats' : 'Tableau des examens cliniques'}</div>${bio ? R.tableBio(p, d) : R.tableClinique(p, d)}</div>
@@ -477,7 +478,7 @@
   const valeurAnormale = (p, ch, l, v) => { const a = agePatient(p); if (ch.key === 'temp') return v < R.REFS.temperature[0] || v > R.REFS.temperature[1];
     if (ch.key === 'fc') { const r = a == null ? null : a >= 18 ? R.REFS.fc : (FC_ENFANT.find(x => a < x[0]) || []).slice(1); return !!(r && r.length === 2 && (v < r[0] || v > r[1])); }
     if (ch.key === 'ta') { const sys = /^sys/i.test(l.nom || ''); return a != null && a < 18 ? (sys ? v >= 130 : v >= 80) : (sys ? v >= 140 || v < 90 : v >= 90); } return false; };
-  const courbeUtile = (p, ch) => !['temp', 'fc', 'ta'].includes(ch.key) || ch.lignes.some(l => l.pts.some(x => valeurAnormale(p, ch, l, x.v)));
+  const courbeUtile = (p, ch) => !['temp', 'fc', 'spo2', 'ta'].includes(ch.key) /* SpO₂ : aucun seuil défini, courbe jamais imprimée (écran seulement) */ || ch.lignes.some(l => l.pts.some(x => valeurAnormale(p, ch, l, x.v)));
   /* courbes des documents : au moins 2 points sur la période ; taille (dès 2 mesures, même identiques) en premier avant 18 ans, juste après le poids sinon —
      elle est dans l'ordre fixe, donc jamais évincée par le plafond (9 dans le carnet A4, 6 dans le relevé et le compte rendu) */
   const ORDRE_ADULTE = ORDRE_DOC.flatMap(k => k === 'poids' ? ['poids', 'taille'] : [k]);
