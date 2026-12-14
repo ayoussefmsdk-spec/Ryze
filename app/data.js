@@ -95,7 +95,7 @@ window.RYZE = window.RYZE || {};
   R.SCORES = { MC: { nom: 'PCDAI', max: 100, seuils: [[10, 'rémission'], [30, 'activité légère'], [40, 'activité modérée'], [Infinity, 'activité sévère']], aide: '< 10 rémission · 10–27,5 léger · 30–37,5 modéré · ≥ 40 sévère' }, RCH: { nom: 'PUCAI', max: 85, seuils: [[10, 'rémission'], [35, 'activité légère'], [65, 'activité modérée'], [Infinity, 'activité sévère']], aide: '< 10 rémission · 10–34 léger · 35–64 modéré · ≥ 65 sévère' } };
   R.scoreDef = patho => R.SCORES[patho] || R.SCORES.MC;
   R.scoreVal = p => { const c = (p && p.paris) || {}; const v = c.score; return v == null || v === '' || isNaN(v) ? null : +v; };
-  R.scoreTxt = p => { const v = R.scoreVal(p); if (v == null) return ''; const d = R.scoreDef(p.pathologie); const s = d.seuils.find(x => v < x[0]) || d.seuils[d.seuils.length - 1]; return `${d.nom} ${v} — ${s[1]}`; };
+  R.scoreTxt = p => { const v = R.scoreVal(p); if (v == null) return ''; const d = R.scoreDef(p.pathologie); const s = d.seuils.find(x => v < x[0]) || d.seuils[d.seuils.length - 1]; return `${d.nom} ${String(v).replace('.', ',')} — ${s[1]}`; /* virgule décimale : « PCDAI 32,5 » */ };
   R.ATCD_TYPES = ['Maladie de Crohn', 'Rectocolite hémorragique', 'MICI non classée', 'Autre maladie auto-immune'];
   R.atcdTxt = p => { const a = (p || {}).atcdFam; if (!a || !a.oui) return ''; return [a.type || 'MICI', a.qui].filter(Boolean).join(' — '); };
   /* causes usuelles d'un changement de protocole (liste proposée, précision libre à côté) */

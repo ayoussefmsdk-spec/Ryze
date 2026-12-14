@@ -5,22 +5,26 @@
    quelle) + le dossier d'Adam BOUKILI, ENTIÈREMENT FICTIF, créé et alimenté
    par les vraies fenêtres de l'application, comme construire-vitrine.js.
 
-   Adam, 9 ans, maladie de Crohn, infliximab 5 mg/kg toutes les 8 semaines :
-   - 09/02/2026 : dossier créé par l'assistant (24 kg), J0 le lundi 16/02 à 08:00 ;
-   - séances réalisées par les IDE les lundis 16/02 (S0), 02/03 (S2),
-     30/03 (S6), 25/05, 20/07 et 14/09/2026 (poids, taille, lot, TA, FC,
-     T°, SpO₂, tolérance, examen clinique) ;
-   - 30/03 : « Modifier la posologie » (5 mg/kg recalculés au poids de
-     25 kg) : les séances à venir passent à 125 mg ;
-   - contrôles du plan de surveillance « Marquer fait » à leur échéance
-     (CRP et calprotectine en baisse, dosages) ;
-   - 14/09 : réaction pendant la perfusion (prurit, flush, débit réduit),
-     prémédication retenue pour les séances suivantes ;
-   - lundi 09/11/2026 à 08:00 : séance du jour PRÉVUE (125 mg), dosage
-     résiduel à prélever avant la perfusion ; séance suivante le 04/01/2027.
+   Adam, 9 ans, maladie de Crohn, infliximab 5 mg/kg toutes les 8 semaines
+   (données de la vidéo d'ouverture, docs/VIDEO-REPONSE.md) :
+   - mardi 07/04/2026 : dossier créé par l'assistant (24 kg), J0 le mardi 14/04 à 08:30 ;
+   - cinq cures réalisées par les IDE, des mardis : 14/04 (S0), 28/04 (S2),
+     26/05 (S6), 21/07 (S14) et 15/09/2026 (S22 = cure n° 5) (poids, taille,
+     lot, TA, FC, T°, SpO₂, tolérance, examen clinique) ;
+   - 26/05 : « Modifier la posologie » (5 mg/kg recalculés au poids de
+     25 kg) : les cures à venir passent à 125 mg ;
+   - 14/04 : bilan biologique et calprotectine de J0 ajoutés (« Ajouter un
+     contrôle ») ; contrôles du plan de surveillance « Marquer fait » à leur
+     échéance (CRP et calprotectine en baisse nette d'avril à septembre) ;
+   - 15/09 : réaction pendant la perfusion (prurit, flush du visage, débit
+     ralenti, reprise sans incident), prémédication retenue pour les cures
+     suivantes, note du médecin « Prochaine cure : débit lent, prémédication
+     systématique. » ;
+   - mardi 10/11/2026 à 08:30 : cure du jour PRÉVUE (125 mg), dosage
+     résiduel à prélever avant la perfusion ; cure suivante le 05/01/2027.
    L'horloge de la page avance de date en date (page.clock) et finit au
-   lundi 9 novembre 2026, date de la base vitrine. Export final par
-   « Exporter la base » à cette date.
+   mardi 10 novembre 2026 (lendemain de la date de la base vitrine). Export
+   final par « Exporter la base » à cette date.
 
    Usage :
      export NODE_PATH=$(npm root -g)
@@ -61,24 +65,23 @@ const decr = (t, a, b, tau) => b + (a - b) * Math.exp(-Math.max(0, t) / tau);
 /* =====================================================================
    Le dossier d'Adam (fictif)
    ===================================================================== */
-const AUJ = '2026-11-09'; /* « aujourd'hui » de la base vitrine et des films */
+const AUJ = '2026-11-10'; /* « aujourd'hui » du film : mardi 10/11/2026 (la base vitrine est datée du lundi 9/11) */
 const ADAM = {
   ipp: '2026-00148', prenom: 'Adam', nom: 'BOUKILI', sexe: 'M', ddn: '2017-06-14', tel: '06 62 37 51 84', medecin: 'MOUSSADDEK',
-  patho: 'MC', paris: { A: 'A1a', L: 'L3', B: 'B1', G: 'G0', sev: 'jamais', score: 35 }, dateDiag: '2026-01-12',
-  proto: 'ifx-iv', specialite: 'Remsima®', cree: '2026-02-09', j0: '2026-02-16', heure: '08:00',
+  patho: 'MC', paris: { A: 'A1a', L: 'L3', B: 'B1', G: 'G0', sev: 'jamais', score: 35 }, dateDiag: '2026-03-10',
+  proto: 'ifx-iv', specialite: 'Remsima®', cree: '2026-04-07', j0: '2026-04-14', heure: '08:30',
   tt: 'Azathioprine 2,5 mg/kg/j (60 mg/j) ; fer per os 3 mois', allergies: 'Aucune allergie connue', consang: 'non', comorb: '—', atcd: { oui: false }
 };
 const POIDS_CREATION = 24.0, TAILLE_CREATION = 127.8;
-/* séances réalisées : poids croissants (24 kg en février, 25 kg ensuite, puis reprise de poids), taille, lot fictif, constantes, IDE */
+/* cures réalisées (des mardis) : poids croissants (24 kg en avril, 25 kg à S6, reprise de poids ensuite, 26,2 kg le 15/09), taille, lot fictif, constantes, IDE */
 const SEANCES = [
-  { d: '2026-02-16', poids: 24.0, taille: 127.9, lot: 'RMS25L307', ta: '98/58', fc: 96, temp: '36.8', spo2: 99, ide: 'OUAHBI', digestif: '4 selles/j, douleurs abdominales post-prandiales' },
-  { d: '2026-03-02', poids: 24.3, taille: 128.1, lot: 'RMS25L307', ta: '100/60', fc: 92, temp: '36.7', spo2: 99, ide: 'ZEMMOURI', digestif: '2 selles/j, molles, sans sang' },
-  { d: '2026-03-30', poids: 25.0, taille: 128.6, lot: 'RMS26C045', ta: '102/62', fc: 90, temp: '36.9', spo2: 98, ide: 'OUAHBI', digestif: '1 à 2 selles/j, moulées, sans sang' },
-  { d: '2026-05-25', poids: 25.2, taille: 129.3, lot: 'RMS26C045', ta: '100/58', fc: 88, temp: '36.6', spo2: 99, ide: 'ZEMMOURI', digestif: '1 à 2 selles/j, moulées, sans sang' },
-  { d: '2026-07-20', poids: 25.7, taille: 130.0, lot: 'RMS26G218', ta: '104/62', fc: 86, temp: '36.8', spo2: 98, ide: 'OUAHBI', digestif: '1 selle/j, moulée, sans sang' },
-  { d: '2026-09-14', poids: 26.2, taille: 130.7, lot: 'RMS26G218', ta: '102/60', fc: 90, temp: '36.9', spo2: 98, ide: 'ZEMMOURI', digestif: '1 selle/j, moulée, sans sang',
-    tolerance: 'Réaction mineure (gérée, perfusion terminée)', commentaire: 'prurit et flush du visage à 40 min — débit réduit, dexchlorphéniramine IV, reprise sans incident',
-    premedication: 'Paracétamol + dexchlorphéniramine', premedDefaut: true }
+  { d: '2026-04-14', poids: 24.0, taille: 128.0, lot: 'RMS26C045', ta: '98/58', fc: 96, temp: '36.8', spo2: 99, ide: 'OUAHBI', digestif: '4 selles/j, douleurs abdominales post-prandiales' },
+  { d: '2026-04-28', poids: 24.3, taille: 128.2, lot: 'RMS26C045', ta: '100/60', fc: 92, temp: '36.7', spo2: 99, ide: 'ZEMMOURI', digestif: '2 selles/j, molles, sans sang' },
+  { d: '2026-05-26', poids: 25.0, taille: 128.6, lot: 'RMS26D112', ta: '102/62', fc: 90, temp: '36.9', spo2: 98, ide: 'OUAHBI', digestif: '1 à 2 selles/j, moulées, sans sang' },
+  { d: '2026-07-21', poids: 25.6, taille: 129.5, lot: 'RMS26G218', ta: '100/58', fc: 88, temp: '36.6', spo2: 99, ide: 'ZEMMOURI', digestif: '1 selle/j, moulée, sans sang' },
+  { d: '2026-09-15', poids: 26.2, taille: 130.4, lot: 'RMS26G218', ta: '102/60', fc: 90, temp: '36.9', spo2: 98, ide: 'ZEMMOURI', digestif: '1 selle/j, moulée, sans sang',
+    tolerance: 'Réaction mineure (gérée, perfusion terminée)', commentaire: 'prurit et flush du visage à 40 min — débit ralenti, dexchlorphéniramine IV, reprise sans incident',
+    premedication: 'Paracétamol + dexchlorphéniramine', premedDefaut: true, duree: '2 h' /* débit ralenti */ }
 ];
 /* biologie : t = jours depuis J0 (CRP et calprotectine en baisse nette, bilans normaux ensuite) */
 const BIO = t => ({ crp: decr(t, 36, 1.6, 40), calpro: decr(t, 1450, 55, 60), hb: decr(t, 10.9, 12.8, 80), alb: decr(t, 32, 41.5, 60), ferr: decr(t, 11, 55, 90), gb: 7.4, plq: decr(t, 470, 300, 60), asat: 27, alat: 18, b12: 410 });
@@ -111,9 +114,12 @@ function bilanPre(date) {
 }
 /* événements datés (heure, auteur) en dehors des séances et des contrôles */
 const EV = [
-  { date: '2026-02-09', heure: '11:00', par: 'OUAHBI', type: 'note', txt: 'Première perfusion prévue le 16/02 à 8 h : famille informée (à jeun non nécessaire, crème anesthésiante 1 h avant).' },
-  { date: '2026-03-30', heure: '14:00', par: 'MOUSSADDEK', type: 'posologie', vals: { type: 'mgkg', valeur: '5', intervalle: '56', intervalle_sem: '8', motif: 'dose recalculée au poids de 25 kg (S6), entretien toutes les 8 semaines' } },
-  { date: '2026-09-14', heure: '14:30', par: 'MOUSSADDEK', type: 'note', titre: 'Réaction à la perfusion', txt: 'Prurit et flush à 40 min de la perfusion du 14/09, cédant au ralentissement du débit et à la dexchlorphéniramine. Prémédication avant chaque perfusion, doses au poids : paracétamol 15 mg/kg per os et dexchlorphéniramine 0,1 mg/kg IV, 30 min avant ; débit progressif. Taux résiduel et anticorps à prélever avant la prochaine perfusion.' }
+  { date: '2026-04-07', heure: '11:00', par: 'OUAHBI', type: 'note', txt: 'Première perfusion prévue le mardi 14/04 à 8 h 30 : famille informée (à jeun non nécessaire, crème anesthésiante 1 h avant).' },
+  /* bilan biologique et calprotectine de J0 (« Ajouter un contrôle », faits le matin de S0) : premier point des courbes en avril */
+  { date: '2026-04-14', heure: '08:00', par: 'MOUSSADDEK', type: 'controle', vals: { id: 'biostd', date: '2026-04-14' } },
+  { date: '2026-04-14', heure: '08:05', par: 'MOUSSADDEK', type: 'controle', vals: { id: 'calpro', date: '2026-04-14' } },
+  { date: '2026-05-26', heure: '14:00', par: 'MOUSSADDEK', type: 'posologie', vals: { type: 'mgkg', valeur: '5', intervalle: '56', intervalle_sem: '8', motif: 'dose recalculée au poids de 25 kg (S6), entretien toutes les 8 semaines' } },
+  { date: '2026-09-15', heure: '14:30', par: 'MOUSSADDEK', type: 'note', titre: 'Réaction à la perfusion (cure n° 5)', txt: 'Prochaine cure : débit lent, prémédication systématique.' }
 ];
 
 /* ---------- pilotage de la page (mêmes outils que construire-vitrine.js) ---------- */
@@ -193,13 +199,14 @@ async function principal() {
   const plan = await E(ipp => { const p = window.__V.pid(ipp); return { cures: p.cures.map(c => `${c.label} ${c.datePrevue} ${c.heure} f${c.fauteuil} ${c.doseTexte}`), surv: p.surveillance.filter(s => s.mode === 'echeance').map(s => `${s.id} ${s.echeance}${s.avantSeance ? ' (avant ' + s.avantSeance + ')' : ''}`) }; }, ADAM.ipp);
   log('  séances planifiées : ' + plan.cures.join(' | ')); log('  contrôles : ' + plan.surv.join(' | '));
 
-  /* ---------- 3. jour après jour jusqu'au vendredi 6/11 ---------- */
+  /* ---------- 3. jour après jour jusqu'au lundi 9/11 ---------- */
   const evts = EV.slice().sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure));
   const lancer = async e => {
     await heure(e.date, e.heure);
     await E(([e, ipp]) => { const V = window.__V; V.connecte(e.par); const p = V.pid(ipp);
       if (e.type === 'note') V.soumettre('noteAdd', { pid: p.id, titre: e.titre || '', txt: e.txt, epingle: false });
       else if (e.type === 'posologie') V.fenetre('posologieModifier', { pid: p.id }, e.vals);
+      else if (e.type === 'controle') V.fenetre('survAjouter', { pid: p.id }, e.vals);
       else throw new Error('événement inconnu ' + e.type);
       V.calme(); }, [e, ADAM.ipp]);
   };
@@ -218,7 +225,7 @@ async function principal() {
     const sc = SEANCES.find(x => x.d === d);
     if (sc) {
       await heure(d, '10:00'); nS++;
-      const v = { dateReelle: d, heure: ADAM.heure, poids: sc.poids.toFixed(1), lot: sc.lot, premedication: sc.premedication || 'Aucune', duree: nS <= 3 ? '2 h' : '1 h', ta: sc.ta, fc: String(sc.fc), temp: sc.temp, spo2: String(sc.spo2), tolerance: sc.tolerance || 'Bonne', commentaire: sc.commentaire || '',
+      const v = { dateReelle: d, heure: ADAM.heure, poids: sc.poids.toFixed(1), lot: sc.lot, premedication: sc.premedication || 'Aucune', duree: sc.duree || (nS <= 3 ? '2 h' : '1 h'), ta: sc.ta, fc: String(sc.fc), temp: sc.temp, spo2: String(sc.spo2), tolerance: sc.tolerance || 'Bonne', commentaire: sc.commentaire || '',
         cl_taille: sc.taille.toFixed(1), cl_puberte: 'Tanner 1', cl_digestif: sc.digestif, cl_fievre: 'non', cl_remarques: '', cl_perineal: [], cl_douleur: false };
       if (sc.premedDefaut) v.premedDefaut = true;
       const r = await E(([ipp, d, v, nom]) => { const R = window.RYZE, V = window.__V; V.connecte(nom); const p = V.pid(ipp); const c = p.cures.find(x => x.statut === 'prevue' && x.datePrevue === d); if (!c) throw new Error('séance du ' + d + ' introuvable');
@@ -232,18 +239,18 @@ async function principal() {
     for (const e of evts.filter(x => x.date === d && x.heure >= '12:00')) await lancer(e);
   }
 
-  /* ---------- 4. lundi 9/11/2026, 07:45 : état du jour, export ---------- */
+  /* ---------- 4. mardi 10/11/2026, 07:45 : état du jour, export ---------- */
   await heure(AUJ, '07:45');
   const bilan = await E(([ipp, auj]) => { const R = window.RYZE, p = window.__V.pid(ipp); const c = p.cures.find(x => x.datePrevue === auj);
     const suiv = p.cures.filter(x => x.statut === 'prevue' && x.datePrevue > auj)[0];
     const autres = R.S.patients.filter(q => q !== p).flatMap(q => q.cures.filter(x => x.datePrevue === auj && x.statut === 'prevue').map(x => `${q.prenom} ${x.heure} f${x.fauteuil || '-'}`));
     return { jour: c && `${c.label} ${c.statut} ${c.heure} fauteuil ${c.fauteuil} ${c.doseTexte} (${c.dose} mg)`, suivante: suiv && `${suiv.label} ${suiv.datePrevue}`, premed: p.premedication, poids: p.poids, autres, tdm: p.surveillance.filter(s => s.id === 'tdm').map(s => `${s.echeance} ${s.statut}${s.avantSeance ? ' avant ' + s.avantSeance : ''}`) }; }, [ADAM.ipp, AUJ]);
-  log('  9/11 : ' + JSON.stringify(bilan));
+  log('  10/11 : ' + JSON.stringify(bilan));
   const texte = await E(() => { const R = window.RYZE; R.closeModal(); R.S.route = { page: 'dashboard', params: {} }; return R.texteBase(); });
   log(`Construction terminée : ${nS} séances, ${nC} contrôles ; erreurs JS : ${erreurs.length}`); erreurs.slice(0, 10).forEach(x => log('  ! ' + x));
   await ctx.close();
 
-  /* ---------- 5. rechargement au 9/11/2026, connexion, « Exporter la base » ---------- */
+  /* ---------- 5. rechargement au 10/11/2026, connexion, « Exporter la base » ---------- */
   const ctx2 = await nav.newContext({ viewport: { width: 1360, height: 900 }, locale: 'fr-FR', timezoneId: 'UTC', acceptDownloads: true });
   const pg = await ctx2.newPage(); const err2 = []; pg.on('pageerror', e => err2.push(e.message)); pg.on('console', m => { if (m.type() === 'error') err2.push(m.text()); });
   await pg.clock.install({ time: instant(AUJ, '07:50') });

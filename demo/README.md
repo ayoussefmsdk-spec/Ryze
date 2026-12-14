@@ -133,32 +133,37 @@ La vérification passe 767 contrôles, sans échec ni erreur JavaScript :
 
 ## Base matinée (`matinee.json`)
 
-Base du film « La même matinée, avec HDJ » (`docs/VIDEO-REPONSE.md`) : **la base vitrine telle quelle** (31 dossiers, équipe, réglages et rendez-vous identiques octet pour octet) **plus le dossier d'Adam BOUKILI**, entièrement fictif. « Aujourd'hui », c'est le **lundi 9 novembre 2026** : les films figent l'horloge à 8 h 00 (ou 10 h 00).
+Base du film « La même matinée, avec HDJ » (`docs/VIDEO-REPONSE.md`, version 2, alignée sur la vidéo d'ouverture : « Mardi, 8 h 30 », Adam B., réaction à la cure n° 5, « 125 mg (25 kg) », 28 kg le jour même) : **la base vitrine telle quelle** (31 dossiers, protocoles, réglages et rendez-vous identiques ; seule la date de dernière connexion du compte `AAA111` change) **plus le dossier d'Adam BOUKILI**, entièrement fictif. « Aujourd'hui », c'est le **mardi 10 novembre 2026** : le film fige l'horloge à cette date (8 h 00 ou plus tard).
 
 | Fichier | Rôle |
 |---|---|
-| `matinee.json` | export complet (« Exporter la base ») au 9/11/2026, 32 dossiers |
+| `matinee.json` | export complet (« Exporter la base ») au 10/11/2026, 32 dossiers |
 | `construire-matinee.js` | importe `vitrine.json` (sans le modifier), crée et alimente le dossier d'Adam par les vraies fenêtres de l'application, horloge avancée de date en date, puis lance la vérification |
-| `verifier-matinee.js` | vérifie le fichier à l'écran, horloge figée au 9/11/2026 à 8 h 00 |
+| `verifier-matinee.js` | vérifie le fichier à l'écran, horloge figée au 10/11/2026 à 8 h 00 |
 
 ### Le dossier d'Adam
 
 - **Adam BOUKILI**, garçon, né le 14/06/2017 (9 ans), dossier `2026-00148`. Maladie de Crohn, Paris **A1a L3 B1 G0**, sans atteinte périnéale. Médecin référent : **Dr Y. MOUSSADDEK**.
-- **Infliximab IV (Remsima®) 5 mg/kg toutes les 8 semaines**, J0 le lundi 16/02/2026 à 8 h 00. Dossier créé par l'assistant le 09/02/2026 (24 kg, 127,8 cm).
-- **6 séances réalisées** par les IDE (S. OUAHBI, H. ZEMMOURI) : 16/02 (S0), 02/03 (S2), 30/03 (S6), 25/05, 20/07 et 14/09/2026. À chaque séance : poids (24 → 24,3 → 25 → 25,2 → 25,7 → 26,2 kg), taille, lot fictif, TA, FC, T°, **SpO₂**, tolérance, examen clinique.
-- **30/03/2026** : « Modifier la posologie » (5 mg/kg recalculés au poids de 25 kg). Les séances à venir passent de 120 à **125 mg**.
-- **14/09/2026** : **réaction pendant la perfusion** (prurit, flush, débit réduit, reprise sans incident), tolérance « Réaction mineure », prémédication « Paracétamol + dexchlorphéniramine » cochée « utiliser aux prochaines séances » (libellé sans dose : dose et voie selon la prescription). Note du médecin : doses au poids, dosage avant la prochaine perfusion.
-- **Contrôles faits** à leur échéance : bilan standard et calprotectine toutes les 8 semaines (CRP 36 → 1,7 mg/L, calprotectine 1 450 → 88 µg/g), dosages résiduels avant S14 et S30, échographie.
-- **Lundi 9/11/2026, 8 h 00, fauteuil 3** (Yassine BENNANI occupe le fauteuil 1 à la même heure) : séance S38 **prévue, non réalisée**, dose prévue 125 mg, **taux résiduel à prélever avant la perfusion**. Séance suivante le 04/01/2027.
+- **Infliximab IV (Remsima®) 5 mg/kg toutes les 8 semaines**, J0 le mardi 14/04/2026 à 8 h 30. Dossier créé par l'assistant le mardi 07/04/2026 (24 kg, 127,8 cm).
+- **5 cures réalisées**, des mardis, par les IDE (S. OUAHBI, H. ZEMMOURI) : 14/04 (S0), 28/04 (S2), 26/05 (S6), 21/07 (S14) et 15/09/2026 (S22, **cure n° 5**). À chaque cure : poids (24 → 24,3 → 25 → 25,6 → 26,2 kg), taille, lot fictif, TA, FC, T°, SpO₂, tolérance, examen clinique. Doses données : 120, 122, 125, 128 et 131 mg.
+- **26/05/2026** : « Modifier la posologie » (5 mg/kg recalculés au poids de 25 kg). Les cures à venir passent de 120 à **125 mg**.
+- **15/09/2026 (cure n° 5)** : **réaction pendant la perfusion** (prurit et flush du visage à 40 min, débit ralenti, dexchlorphéniramine IV, reprise sans incident), tolérance « Réaction mineure », perfusion de 2 h, prémédication « Paracétamol + dexchlorphéniramine » cochée « utiliser aux prochaines séances » (seul moyen offert par l'application pour la retenir : le détail de cette cure l'affiche donc comme prémédication). Note du médecin, titre « Réaction à la perfusion (cure n° 5) » : « Prochaine cure : débit lent, prémédication systématique. »
+- **Contrôles faits** : bilan standard et calprotectine ajoutés le matin de S0 (14/04), puis toutes les 8 semaines (CRP 36 → 10,1 → 3,7 → 2,1 mg/L ; calprotectine 1 450 → 604 → 271 → 140 µg/g, d'avril à septembre), dosage résiduel avant S14 (5,8 µg/mL), échographie le 13/10.
+- **Mardi 10/11/2026, 8 h 30, fauteuil 2** (Omar CHRAIBI occupe le fauteuil 1 à la même heure) : cure S30 **prévue, non réalisée**, dose prévue **125 mg**, **taux résiduel à prélever avant la perfusion**. Cure suivante le 05/01/2027.
 
 ### Ce que la base permet de montrer
 
-- « Ma journée » : la ligne d'Adam à 8 h 00 (infliximab S38, 5 mg/kg → 125 mg, fauteuil 3) et son dosage du jour.
-- « Marquer la séance S38 réalisée » : en saisissant **28 kg**, la fenêtre affiche « 5 mg/kg × 28 kg = 140 mg → 2 flacons de 100 mg nécessaires (reliquat 60 mg) · prévu : 125 mg, 2 fl. · **écart de plus de 10 % avec la dose prévue** ». La prémédication retenue est déjà sélectionnée.
-- « Réaction antérieure le 14/09/2026 (Infliximab) » : feuille du jour, carnet A4, relevé des séances et compte rendu (bloc « Statut et sécurité »). La synthèse du dossier la montre dans les faits marquants (« Réaction à la perfusion — S30 »). À l'écran : pastille « Réaction antérieure · 14/09/2026 » dans l'en-tête du dossier (détail au survol), pastille « Réaction antérieure » sur la ligne d'Adam dans « Ma journée », encadré « Réaction lors de la séance du 14/09/2026 : … Prémédication retenue : Paracétamol + dexchlorphéniramine. » en haut de la fenêtre de séance.
+- « Ma journée — mar. 10 nov. 2026 » : la ligne d'Adam « 08:30 · Séance · BOUKILI Adam · Réaction antérieure · Infliximab S30 · 5 mg/kg → 125 mg (modifiée) · fauteuil 2 » et son dosage du jour.
+- « Marquer la séance S30 réalisée » : en saisissant **28 kg**, la fenêtre affiche « 5 mg/kg × 28 kg = 140 mg → 2 flacons de 100 mg nécessaires (reliquat 60 mg) · prévu : 125 mg, 2 fl. · **écart de plus de 10 % avec la dose prévue** ». La prémédication retenue est déjà sélectionnée.
+- « Réaction antérieure le 15/09/2026 (Infliximab) » : feuille du jour, carnet A4, relevé des séances et compte rendu. La synthèse du dossier la montre dans les faits marquants (« Réaction à la perfusion — S22 »). À l'écran : pastille « Réaction antérieure · 15/09/2026 » dans l'en-tête du dossier (détail au survol), pastille « Réaction antérieure » sur la ligne d'Adam dans « Ma journée », encadré « Réaction lors de la séance du 15/09/2026 : … Prémédication retenue : Paracétamol + dexchlorphéniramine. » en haut de la fenêtre de séance.
+- Feuille du jour : « Dosage de l’anti-TNF (taux résiduel) : à prélever AVANT la perfusion » sur la ligne d'Adam.
+- Détail d'une cure passée : « TA 98/58 · FC 96 · T° 36,8 °C · SpO₂ 99 % », dose « 5 mg/kg → 120 mg » (sans doublon).
 - Courbes de poids, de taille, de SpO₂, de CRP et de calprotectine ; carnet de la famille en français et en arabe.
 
-**Attention** : la vitrine contient déjà un autre Adam (Adam KETTANI, 8 ans, dossier n° 8). Chercher « BOUKILI » dans la liste des patients.
+**Attention** :
+- la vitrine contient déjà un autre Adam (Adam KETTANI, 8 ans, dossier n° 8). Chercher « BOUKILI » dans la liste des patients ;
+- Omar CHRAIBI a lui aussi une séance à 8 h 30 le 10/11 avec la pastille « Réaction antérieure » : deux lignes semblables se suivent en tête de « Ma journée » ;
+- la vitrine est datée du lundi 9/11 : au 10/11, les 4 séances du 9/11 qu'elle laisse « prévues » (Yassine BENNANI, Mehdi TAZI, Anas AMRANI, Kenza ZNIBER) et le dosage de Yassine BENNANI du 9/11 passent en retard (« Retards » : 6 au lieu de 2 ; alertes : 9 au lieu de 4).
 
 ### Construire et vérifier
 
@@ -168,6 +173,6 @@ node demo/construire-matinee.js          # construit demo/matinee.json puis le v
 node demo/verifier-matinee.js            # vérification seule ; captures et exports dans $MATINEE_OUT
 ```
 
-La vérification (74 contrôles) importe la base en remplacement, se connecte avec `AAA111`, puis contrôle à l'écran tout ce qui précède. Elle vérifie aussi que `vitrine.json` est inchangé (`git diff --stat` vide) et que les 31 dossiers d'origine sont identiques (au libellé de prémédication près : l'import convertit l'ancien libellé avec dose de la vitrine, « Paracétamol 1 g + dexchlorphéniramine 5 mg IV », pour la valeur retenue du patient ; ses séances réalisées gardent l'ancien libellé). Enfin, elle fait un export, un import « remplacer » et un nouvel export, et vérifie que le contenu est identique.
+La vérification (76 contrôles) importe la base en remplacement, se connecte avec `AAA111`, puis contrôle à l'écran tout ce qui précède. Elle vérifie aussi que `vitrine.json` est inchangé (`git diff --stat` vide) et que les 31 dossiers d'origine sont identiques (au libellé de prémédication près : l'import convertit l'ancien libellé avec dose de la vitrine, « Paracétamol 1 g + dexchlorphéniramine 5 mg IV », pour la valeur retenue du patient ; ses séances réalisées gardent l'ancien libellé). Enfin, elle fait un export, un import « remplacer » et un nouvel export, et vérifie que le contenu est identique.
 
-La base matinée ne suit pas la date du jour : elle reste datée du 9/11/2026, comme `vitrine.json`. Les films doivent donc figer l'horloge à cette date.
+La base matinée ne suit pas la date du jour : elle reste datée du 10/11/2026. Le film doit donc figer l'horloge à cette date.

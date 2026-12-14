@@ -20,6 +20,10 @@
 
   /* ---------- Textes ---------- */
   /* nombre à la française : 64.9 → « 64,9 » ; dec = nombre maximal de décimales (défaut 2) ; '' si vide ; texte non numérique rendu tel quel */
+  /* température affichée : « 36,8 °C » (virgule, espace insécable) ; '' sans valeur numérique (texte saisi gardé tel quel) */
+  R.tempTexte = v => { if (v == null || String(v).trim() === '') return ''; const n = Number(String(v).trim().replace(',', '.')); return isFinite(n) ? R.nbFr(n) + '\u00a0°C' : String(v).trim(); };
+  /* valeur saisie en texte libre (contrôle composite : CRP, Hb…) : « 4.2 » → « 4,2 » ; tout autre texte inchangé */
+  R.decFr = v => /^\s*-?\d+\.\d+\s*$/.test(String(v == null ? '' : v)) ? String(v).trim().replace('.', ',') : v;
   R.nbFr = (x, dec) => { if (x == null || x === '') return ''; const v = typeof x === 'number' ? x : Number(String(x).trim().replace(',', '.')); if (!isFinite(v)) return String(x); const r = dec == null ? Math.round(v * 100) / 100 : +v.toFixed(dec); return String(r).replace('.', ','); };
   /* virgule décimale dans un texte saisi (« Hb 12.8 g/dL » → « Hb 12,8 g/dL ») : même règle que l'impression des bilans, pour le carnet A4 et le compte rendu */
   R.virguleTexte = t => String(t == null ? '' : t).replace(/(\d)\.(\d)/g, '$1,$2');

@@ -85,6 +85,9 @@ H.executer(async () => {
   const refus2 = await page.evaluate(id => ({ ouverte: !!document.querySelector('#modal-root [name="spo2"]'), realisee: window.RYZE.patient(id).cures.some(c => c.statut === 'realisee'), toast: (document.querySelector('.toast:last-child, #toasts') || {}).innerText || '' }), iv);
   t('SpO₂ hors bornes (120, puis 45 sans le contrôle du navigateur) : séance non enregistrée, fenêtre ouverte', refus1.ouverte && !refus1.realisee && refus2.ouverte && !refus2.realisee, { refus1, refus2 });
   await page.fill('#modal-root [name="spo2"]', '99');
+  const tempChamp = await page.evaluate(() => { const el = document.querySelector('#modal-root [name="temp"]'); return el ? { type: el.type, ph: el.placeholder } : null; });
+  t('fenêtre de séance : exemple du champ Température « 36,8 » (virgule), champ numérique', !!tempChamp && tempChamp.type === 'number' && tempChamp.ph === '36,8', tempChamp);
+  await page.fill('#modal-root [name="temp"]', '36.8');
   await H.validerModal(page);
   p = await etat(page, iv);
   const s0 = p.cures.find(c => c.lot === 'TEST-LOT-1');
@@ -93,6 +96,15 @@ H.executer(async () => {
   const det0 = await page.evaluate(() => { const m = document.querySelector('#modal-root .modal'); return m ? m.innerHTML : ''; });
   await page.click('#modal-root [data-action="closeModal"]');
   t('détail de la séance : « SpO₂ 99 % » (espace insécable) après TA, FC et T°', /T° [^<]*· SpO₂ 99\u00a0%/.test(det0.replace(/&nbsp;/g, '\u00a0')), (det0.match(/Constantes<\/dt><dd>[^<]*/) || [])[0]);
+  /* détail : température « 36,8 °C » (virgule, espace insécable) ; dose sans doublon ; dose administrée différente du libellé : les deux, libellées */
+  t('température enregistrée telle quelle (constantes.temp = "36.8")', !!s0 && s0.constantes && s0.constantes.temp === '36.8', s0 && s0.constantes);
+  const detDose = await page.evaluate(([pid, n]) => { const R = window.RYZE, p = R.patient(pid), c = p.cures.find(x => x.n === n);
+    const dd = (cc, lib) => { const div = document.createElement('div'); div.innerHTML = R.detailCureHTML(p, cc); const dt = [...div.querySelectorAll('dt')].find(x => x.textContent === lib); return dt ? dt.nextElementSibling.textContent : ''; };
+    const autre = Object.assign({}, c, { dose: 200 }), prevue = Object.assign({}, c, { statut: 'prevue', doseTexte: 'palier 2 flacons', dose: 260 });
+    return { texte: c.doseTexte, dose: dd(c, 'Dose'), temp: dd(c, 'Constantes'), autre: dd(autre, 'Dose'), prevue: dd(prevue, 'Dose'), virgule: dd(Object.assign({}, c, { constantes: Object.assign({}, c.constantes, { temp: '38.5' }) }), 'Constantes') }; }, [iv, s0.n]);
+  t('détail de la séance : « T° 36,8 °C » (virgule, espace insécable avant °C), jamais « 36.8 »', /T° 36,8\u00a0°C · SpO₂/.test(detDose.temp) && !/36\.8/.test(detDose.temp) && /T° 38,5\u00a0°C/.test(detDose.virgule), detDose);
+  t('détail de la séance : dose sans doublon « 5 mg/kg → 215 mg » (pas « — 215 mg »)', detDose.texte === '5 mg/kg → 215 mg' && detDose.dose.startsWith('5 mg/kg → 215 mg · ') && !/215 mg\s*—\s*215 mg/.test(detDose.dose), detDose.dose);
+  t('détail de la séance : dose administrée différente du libellé, les deux affichées et libellées', /5 mg\/kg → 215 mg \(prévu\) — dose administrée : 200 mg/.test(detDose.autre) && /palier 2 flacons — 260 mg/.test(detDose.prevue), { autre: detDose.autre, prevue: detDose.prevue });
   const ancienne = await page.evaluate(() => { const R = window.RYZE; for (const q of R.S.patients) { const c = q.cures.find(x => x.statut === 'realisee' && x.constantes && x.constantes.fc && !('spo2' in x.constantes)); if (c) { const div = document.createElement('div'); div.innerHTML = R.detailCureHTML(q, c); const dt = [...div.querySelectorAll('dt')].find(x => x.textContent === 'Constantes'); return dt ? dt.nextElementSibling.textContent : ''; } } return null; });
   t('séance ancienne sans SpO₂ : constantes affichées comme avant (TA · FC · T°), aucune SpO₂', !!ancienne && /^TA .* · FC .* · T° [^·]*$/.test(ancienne.trim()) && !/SpO/.test(ancienne), ancienne);
   await page.evaluate(id => window.RYZE.actions.cliniqueCourbes({ dataset: { pid: id } }), iv);

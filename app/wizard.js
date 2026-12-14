@@ -435,7 +435,7 @@
         if (R.digestifAnormal(d.digestif)) L.push('Digestif : ' + String(d.digestif).trim());
         if (d.douleur) L.push('Douleur ' + (lib(CL.douleurLoc, d.douleurLoc).join(' + ') || 'présente') + (d.douleurNote ? ' (' + d.douleurNote + ')' : ''));
         const tC = nombre(d.temperature) ? +d.temperature : c.constantes && c.constantes.temp && R.num ? R.num(String(c.constantes.temp)) : null;
-        if (d.fievre || (tC != null && tC >= 38)) L.push('Fièvre' + (tC != null ? ' ' + R.nbFr(tC) + ' °C' : '') + (d.fievreNote ? ' (' + d.fievreNote + ')' : ''));
+        if (d.fievre || (tC != null && tC >= 38)) L.push('Fièvre' + (tC != null ? ' ' + R.tempTexte(tC) : '') + (d.fievreNote ? ' (' + d.fievreNote + ')' : ''));
         if ((d.perineal || []).length) L.push('Périnéal : ' + lib(CL.perineal, d.perineal).join(', ') + (d.cutaneNote ? ' (' + d.cutaneNote + ')' : '')); else if (d.cutaneNote) L.push('Cutané : ' + d.cutaneNote);
         if (R.pubertePediatrique(d)) L.push('Puberté : ' + R.pubertePediatrique(d));
         if (d.remarques) L.push(d.remarques); return L.join(' · '); };
@@ -669,7 +669,7 @@
       return L.length ? `<div class="impr-trace">${L.join(' ; ')}</div>` : ''; };
     const tolCell = c => {
       if (c.statut === 'realisee') { const tol = String(c.tolerance || '').trim(), tC = R.num(c.constantes && c.constantes.temp) ?? (c.clinique && nombreI(c.clinique.temperature) ? +c.clinique.temperature : null);
-        return [tol ? (R.estReaction(tol) ? `<span class="st-al"><b>⚠ ${esc(tol)}</b></span>` : esc(tol)) : '', tC != null && tC >= 38 ? `<span class="st-al"><b>T° ${nbI(tC)} °C</b></span>` : ''].filter(Boolean).join(' · ') + (pmTete === false && pmDe(c) ? `<div class="impr-mut">Prémédication : ${esc(pmDe(c))}</div>` : ''); }
+        return [tol ? (R.estReaction(tol) ? `<span class="st-al"><b>⚠ ${esc(tol)}</b></span>` : esc(tol)) : '', tC != null && tC >= 38 ? `<span class="st-al"><b>T° ${esc(R.tempTexte(tC))}</b></span>` : ''].filter(Boolean).join(' · ') + (pmTete === false && pmDe(c) ? `<div class="impr-mut">Prémédication : ${esc(pmDe(c))}</div>` : ''); }
       if (st(c) === 'manquee') { const m = derAbs(c).motif || (tr(c) ? c.motifAvantChg : c.motif); return (m ? esc(m) : '') + apresAnn(c); }
       if (tr(c)) { const r = derRep(c), m = r.motif || ((R.CATS_REPORT || {})[r.categorie] || '') || c.motifAvantChg || ''; return `${m ? esc(m) + ' — ' : ''}reportée, non reprogrammée${apresAnn(c)}`; }
       if (c.statut === 'reportee') return `${c.motif ? esc(c.motif) + ' — ' : ''}<span class="st-af"><b>non reprogrammée</b></span>`;
