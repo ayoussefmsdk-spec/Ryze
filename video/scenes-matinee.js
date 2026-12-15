@@ -70,6 +70,8 @@ const CONFIG = {
   ouverture: { l1: 'La même matinée.', l2: 'Avec HDJ.', date: 'Mardi, 8 h 30', prevu: 8 },
   fin: {
     titreListe: "Avec HDJ, à l'hôpital de jour :",
+    /* pastille verte sous la liste, en miroir de la pastille orange de la vidéo d'ouverture (morceaux séparés par « · ») */
+    pastille: ['Temps gagné', "Risque d'erreur réduit", 'Évolution du patient suivie'],
     papier: 'Sur papier', papierValeur: "1 heure d'attente",
     hdj: 'Avec HDJ', hdjSous: 'temps réel du film, du tableau de bord à la perfusion',
     phrase: ['Tout au même endroit.', 'En un clic.', "Pour toute l'équipe."],
@@ -276,12 +278,30 @@ function haloDebut(st, b0, marge = 10) {
   st.vm.halo = { b, f0: st.f, f1: null };
   return async () => { if (!st.vm.halo) return; st.vm.halo.f1 = st.f; await st.attendre(0.3); st.vm.halo = null; };
 }
-/* zoom sur une boîte du contenu (coordonnées à 1×), centrée dans la zone utile ; o.ancre = { x, ecran } : le point x du contenu est placé à l'abscisse `ecran` */
+/* zoom sur une boîte du contenu (coordonnées à 1×), centrée dans la zone utile ; o.ancre = { x, ecran } : le point x du contenu est placé à l'abscisse `ecran` ;
+   o.haut : ordonnée du contenu placée en haut de l'image (au lieu du centrage vertical) */
 async function zoomBoite(st, b, echelle, duree = 1.0, o = {}) {
   const yZ = (ZONE.haut + ZONE.bas) / 2 + (o.dy || 0), uc = { x: b.x + b.width / 2 + (o.dx || 0), y: b.y + b.height / 2 };
-  const cy = uc.y + H / (2 * echelle) - yZ / echelle;
+  const cy = o.haut != null ? o.haut + H / (2 * echelle) : uc.y + H / (2 * echelle) - yZ / echelle;
   const cx = o.ancre ? o.ancre.x - o.ancre.ecran / echelle + W / (2 * echelle) : uc.x;
   await st.zoom({ x: cx, y: cy }, echelle, duree);
+}
+/* caméra sur un cadre du contenu k = { s, rx, ry } (coin haut gauche à l'échelle s) ; duree 0 : posé d'un coup (en coulisse, derrière un noir) */
+async function cadreCoin(st, k, duree) {
+  const z = st.journal.zooms[st.journal.zooms.length - 1], t0 = +st.t.toFixed(3); if (z && z.fin == null) z.fin = t0;
+  if (duree) await st.camera(k.s, k.rx + W / (2 * k.s), k.ry + H / (2 * k.s), duree);
+  else st.cam = { s: k.s, cx: k.rx + W / (2 * k.s), cy: k.ry + H / (2 * k.s) };
+  st.journal.zooms.push({ cible: `cadre ${Math.round(k.rx)},${Math.round(k.ry)}`, echelle: +k.s.toFixed(2), debut: t0, atteint: +st.t.toFixed(3), fin: null });
+}
+/* passage à durée imposée : l'action est complétée par une attente jusqu'à `duree` s.
+   Les durées sont celles de la première version du film : bascules et chronomètre restent aux mêmes instants
+   (les déplacements du curseur durent selon la distance à l'écran, qui change avec le cadre) */
+async function dans(st, duree, action) {
+  const f0 = st.f, N = st.n(duree);
+  await action();
+  const reste = N - (st.f - f0);
+  if (reste < 0) throw new Error(`passage trop long : ${st.f - f0} images pour ${N} prévues (${duree} s)`);
+  await st.images(reste);
 }
 const cadre = (st, cible, echelle, o = {}) => cadrer(st, cible, echelle, Object.assign({ haut: ZONE.haut, bas: ZONE.bas }, o));
 /* curseur posé juste sous un élément (jamais sur le texte commenté) */
@@ -381,8 +401,10 @@ async function sceneJournee(st, r) {
   const ligne = await ligneAdam(st), texte = `${ligne} > div >> nth=0`;
   const b = await boiteDe(st, texte, { texte: true });
   await st.deplacer(b.x + 160, b.y + b.height + 30, 0.9);
-  /* badges « Aujourd'hui » et boutons hors champ à droite */
-  await zoomBoite(st, { x: 150, y: b.y - 90, width: b.x + b.width - 150, height: b.height + 90 }, 1.6, 1.2, { ancre: { x: 1290, ecran: W } });
+  /* badges « Aujourd'hui » et boutons hors champ à droite ; en haut, l'étiquette tombe dans le blanc entre les cartes
+     de chiffres (hors champ) et le titre « Ma journée », la pastille du chronomètre sur l'en-tête vide de la carte */
+  const h2 = await st.boite(`${JOURNEE} h2`);
+  await zoomBoite(st, { x: 150, y: b.y - 90, width: b.x + b.width - 150, height: b.height + 90 }, 1.6, 1.2, { ancre: { x: 1290, ecran: W }, haut: h2.y - 78 });
   await curseurSous(st, texte, 0.6, { fx: 0.5, dy: 26 });
   await st.attendre(0.6);
   const fin = haloDebut(st, await boiteDe(st, texte, { texte: true }), 14);
@@ -395,8 +417,11 @@ async function sceneJournee(st, r) {
 /* 2 · archives → un clic sur le nom : la liste des cures */
 async function sceneArchives(st, r) {
   await carton(st, r, null);
-  await st.attendre(0.5);
-  await st.naviguer('[data-vs="adam-ligne"] button:has-text("BOUKILI Adam")', { attente: 1.0 });
+  /* durée fixe : le trajet du curseur dépend du cadre de fin du problème 1 */
+  await dans(st, 2.25, async () => {
+    await st.attendre(0.5);
+    await st.naviguer('[data-vs="adam-ligne"] button:has-text("BOUKILI Adam")', { attente: 1.0 });
+  });
   st.cur.x = Math.min(st.cur.x, 1200);
   /* deux cures voisines (S2, S6) : au-dessus d'elles, rien que des lignes de texte ; la barre de boutons et les « ⋯ » restent hors champ */
   const r0 = 'tbody tr:has-text("28/04/2026 08:30")', r1_ = 'tbody tr:has-text("26/05/2026 08:30")';
@@ -416,6 +441,23 @@ async function sceneArchives(st, r) {
 }
 
 /* 3 · informations critiques → pastille de l'en-tête, puis encadré de la fenêtre de séance */
+/* cadre de la fenêtre de séance (problèmes 3, 4, 6, 7), mesuré une fois en coulisse depuis le dossier d'Adam : à 1,55×,
+   le titre de la fenêtre est hors de l'image, le texte du bandeau passe au-dessus de l'étiquette et du compteur,
+   l'encadré de réaction dessous, et le bord droit de l'encadré reste à gauche de la pastille du chronomètre */
+async function mesurerCadreFenetre(st) {
+  const cam = st.cam;
+  await st.coulisse(async p => { st.cam = { s: 1, cx: W / 2, cy: H / 2 }; await st.appliquer(false); await p.click('.page-actions [data-action="cureEnregistrer"]'); await st.stable(); });
+  const s = 1.55, bandeau = await boiteDe(st, `${MODAL} .callout`, { texte: true }), reac = await boiteDe(st, `${MODAL} .reac-encadre`, { texte: true }), enc = await st.boite(`${MODAL} .reac-encadre`);
+  const ryMin = bandeau.y + bandeau.height - 49 / s, ryMax = reac.y - 118 / s;
+  if (ryMin > ryMax) console.log(`  attention : cadre de la fenêtre de séance serré (${ryMin.toFixed(1)} > ${ryMax.toFixed(1)})`);
+  st.cadreFenetre = { s, rx: enc.x + enc.width - 1590 / s, ry: (ryMin + ryMax) / 2 };
+  /* cadre du bouton Enregistrer (problème 7), à 1,7× : bouton visible, titre hors de l'image ; l'étiquette et le compteur
+     tombent entre la ligne de calcul de la dose et les champs « N° de lot »… (seuls les intitulés de gauche passent dessous) */
+  const calc = await st.boite(`${MODAL} #calc-dose`), lot = await boiteDe(st, `${MODAL} .field:has(> input[name="lot"]) > label`, { texte: true });
+  st.cadreEnregistrer = { s: 1.7, rx: lot.x - 31, ry: calc.y + calc.height - 36 };
+  await st.coulisse(async p => { await p.evaluate(() => window.RYZE.closeModal()); await st.stable(); st.cam = cam; await st.appliquer(false); });
+}
+
 async function sceneCritiques(st, r) {
   await carton(st, r, async p => { await p.evaluate(() => { (document.scrollingElement || document.documentElement).scrollTop = 0; }); });
   st.cur.x = 1100; st.cur.y = 450;
@@ -425,34 +467,38 @@ async function sceneCritiques(st, r) {
   await zoomBoite(st, { x: bp.x, y: bp.y - 60, width: bp.width, height: bp.height + 120 }, 1.45, 1.1, { ancre: { x: 1572, ecran: 1800 } });
   await curseurSous(st, pas, 0.6, { fx: 0.4, dy: 18 });
   await halo(st, pas, 2.2, { marge: 8 });
-  await st.dezoom(0.7);
-  await st.cliquer('.page-actions [data-action="cureEnregistrer"]', { apres: 0.2 });
-  await nettoyer(st);
-  await st.attendre(0.6);
-  await cadre(st, `${MODAL} .reac-encadre`, 1.5, { fixe: true, duree: 1.0, curseur: false });
-  await curseurSous(st, `${MODAL} .reac-encadre`, 0.6, { fx: 0.5, dy: 24 });
-  const fin = haloDebut(st, await st.boite(`${MODAL} .reac-encadre`), 8);
-  await st.attendre(1.6);
+  if (!st.cadreFenetre) await mesurerCadreFenetre(st);
+  /* la fenêtre de séance s'ouvre déjà cadrée : son titre reste hors de l'image */
+  let fin;
+  await dans(st, 5.4, async () => {
+    await cadreCoin(st, st.cadreFenetre, 0.7);
+    await st.cliquer('.page-actions [data-action="cureEnregistrer"]', { apres: 0 });
+    await nettoyer(st);   /* focus retiré du champ date : pas d'éclair de sélection */
+    await st.attendre(0.8);
+    await curseurSous(st, `${MODAL} .reac-encadre`, 0.6, { fx: 0.5, dy: 24 });
+    fin = haloDebut(st, await st.boite(`${MODAL} .reac-encadre`), 8);
+    await st.attendre(1.6);
+  });
   await resoudre(st, r, 2.0);
   await fin();
-  await st.dezoom(0.6);
+  await st.attendre(0.6);   /* le cadre reste : le titre ne revient pas sous l'étiquette */
 }
 
 /* 4 · dose → poids du jour, 140 mg, écart signalé */
 async function sceneDose(st, r) {
-  await carton(st, r, async (p, s) => { if (!(await p.evaluate(() => !!document.querySelector('#modal-root form [name="poids"]')))) { await versDossier(st, p); await p.click('.page-actions [data-action="cureEnregistrer"]'); await s.stable(); } });
+  await carton(st, r, async (p, s) => { if (!(await p.evaluate(() => !!document.querySelector('#modal-root form [name="poids"]')))) { await versDossier(st, p); await p.click('.page-actions [data-action="cureEnregistrer"]'); await s.stable(); } await cadreCoin(st, st.cadreFenetre, 0); });
   await nettoyer(st);
-  await st.attendre(0.6);
-  const zp = await unionBoites(st, [`${MODAL} input[name="poids"]`, `${MODAL} #calc-dose`, `${MODAL} input[name="mgkg"]`]);
-  await zoomBoite(st, { x: zp.x, y: zp.y - 30, width: zp.width, height: zp.height + 30 }, 1.45, 1.1);
-  await st.attendre(0.4);
-  await st.taper(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids, { effacer: true, rampe: false, caracteresParSeconde: 4, apres: 1.0 });
-  await curseurSous(st, `${MODAL} #calc-dose`, 0.6, { fx: 0.3, dy: 22 });
-  const fin = haloDebut(st, await st.boite(`${MODAL} #calc-dose`), 8);
-  await st.attendre(1.4);
+  let fin;
+  await dans(st, 6.283, async () => {
+    await st.attendre(1.2);
+    await st.taper(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids, { effacer: true, rampe: false, caracteresParSeconde: 4, apres: 1.0 });
+    await curseurSous(st, `${MODAL} #calc-dose`, 0.6, { fx: 0.3, dy: 22 });
+    fin = haloDebut(st, await st.boite(`${MODAL} #calc-dose`), 8);
+    await st.attendre(1.4);
+  });
   await resoudre(st, r, 2.2);
   await fin();
-  await st.dezoom(0.6);
+  await st.attendre(0.6);
 }
 async function versDossier(st, p, tab = 'plan') { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('patient', { id: st.adam, tab }); await p.evaluate(() => { (document.scrollingElement || document.documentElement).scrollTop = 0; }); }
 
@@ -478,27 +524,28 @@ async function scenePrelevements(st, r) {
   await st.naviguer(`${JOURNEE} button:has-text("Voir le planning")`, { attente: 0.4 });
   await st.naviguer('button:has-text("Imprimer la feuille")', { attente: 0.6 });
   const cell = await marquer(st, 'adam-al', () => { const tr = [...document.querySelectorAll('tr')].find(t => /BOUKILI Adam/.test(t.innerText) && t.querySelector('.fp-al')); return tr && tr.querySelector('.fp-al'); });
-  const bcell = await st.boite(cell);
-  /* la colonne « Traitement · dose prévue » (dose recalculée sur le dernier poids) reste hors champ, à gauche */
-  st.camLibre = true;   /* le cadre déborde à droite de la feuille (fond de page) */
-  await zoomBoite(st, { x: bcell.x, y: bcell.y, width: bcell.width, height: bcell.height }, 1.8, 1.1, { ancre: { x: bcell.x - 4, ecran: 30 } });
+  /* le tableau sur toute sa largeur, centré ; l'étiquette dans la marge blanche du haut de la feuille, au-dessus de l'en-tête */
+  const table = await st.boite(await marquer(st, 'feuille-table', sel => document.querySelector(sel).closest('table'), cell));
+  const ech = Math.min(1.8, (W - 120) / table.width);
+  await zoomBoite(st, table, ech, 1.1, { haut: table.y - 219 });
   await st.deplacer((await st.boite(cell)).x + (await st.boite(cell)).width + 40, (await st.boite(cell)).y + 40, 0.6);
   const fin = haloDebut(st, await st.boite(`${cell} .fp-avant`), 8);
   await st.attendre(1.4);
   await resoudre(st, r, 2.0);
   await fin();
   await st.dezoom(0.6);
-  st.camLibre = false;
 }
 
 /* 6 · temps perdu → la fenêtre de séance est prête : la perfusion peut commencer, le chronomètre s'arrête */
 async function sceneTemps(st, r) {
-  await carton(st, r, async p => { await versDossier(st, p); });
+  /* le dossier apparaît déjà au cadre de la fenêtre de séance : le titre de la fenêtre reste hors de l'image */
+  await carton(st, r, async p => { await versDossier(st, p); await cadreCoin(st, st.cadreFenetre, 0); });
   st.cur.x = 1100; st.cur.y = 450;
-  await st.attendre(0.5);
-  await st.cliquer('.page-actions [data-action="cureEnregistrer"]', { apres: 0.2 });
-  await nettoyer(st);
-  await st.attendre(0.8);
+  await dans(st, 2.183, async () => {
+    await st.attendre(0.3);
+    await st.cliquer('.page-actions [data-action="cureEnregistrer"]', { apres: 0 });
+    await nettoyer(st);   /* focus retiré du champ date : pas d'éclair de sélection */
+  });
   await resoudre(st, r, 0.4);
   /* sous-titre écrit d'après la valeur mesurée */
   const s = (st.vm.chrono.fFin - st.vm.chrono.f0) / st.ips;
@@ -509,23 +556,27 @@ async function sceneTemps(st, r) {
 
 /* 7 · données de surveillance → constantes saisies, séance enregistrée, détail signé */
 async function sceneConstantes(st, r) {
-  await carton(st, r, async (p, s) => { if (!(await p.evaluate(() => !!document.querySelector('#modal-root form [name="poids"]')))) { await versDossier(st, p); await p.click('.page-actions [data-action="cureEnregistrer"]'); await s.stable(); } });
+  await carton(st, r, async (p, s) => { if (!(await p.evaluate(() => !!document.querySelector('#modal-root form [name="poids"]')))) { await versDossier(st, p); await p.click('.page-actions [data-action="cureEnregistrer"]'); await s.stable(); } await cadreCoin(st, st.cadreFenetre, 0); });
   await nettoyer(st);
-  await st.attendre(0.6);
-  const S = CONFIG.saisie, vite = { rampe: rampePermise(st), caracteresParSeconde: 9, vitesseMax: 2.5, apres: 0.1 };
-  await st.taper(`${MODAL} input[name="poids"]`, S.poids, { effacer: true, rampe: false, caracteresParSeconde: 5, apres: 0.2 });
-  await st.taper(`${MODAL} input[name="lot"]`, S.lot, vite);
-  await st.taper(`${MODAL} input[name="ta"]`, S.ta, vite);
-  await st.taper(`${MODAL} input[name="fc"]`, S.fc, vite);
-  await st.taper(`${MODAL} input[name="temp"]`, S.temp, vite);
-  await st.taper(`${MODAL} input[name="spo2"]`, S.spo2, vite);
-  await st.vers(`${MODAL} select[name="tolerance"]`, 0.5);
-  await st.attendre(0.4);
-  const champs = await unionBoites(st, [`${MODAL} input[name="ta"]`, `${MODAL} input[name="fc"]`, `${MODAL} select[name="tolerance"]`]);
-  await halo(st, { x: champs.x, y: champs.y - 32, width: champs.width, height: champs.height + 32 }, 1.4, { marge: 10 });
-  await st.cliquer(`${MODAL} button[type=submit]`, { apres: 0.3 });
-  await st.stable();
-  await st.attendre(0.4);
+  const S = CONFIG.saisie;
+  await dans(st, 12.7, async () => {
+    await st.attendre(0.2);
+    const vite = { rampe: rampePermise(st), caracteresParSeconde: 9, vitesseMax: 2.5, apres: 0.1 };
+    await st.taper(`${MODAL} input[name="poids"]`, S.poids, { effacer: true, rampe: false, caracteresParSeconde: 5, apres: 0.2 });
+    await st.taper(`${MODAL} input[name="lot"]`, S.lot, vite);
+    await st.taper(`${MODAL} input[name="ta"]`, S.ta, vite);
+    await st.taper(`${MODAL} input[name="fc"]`, S.fc, vite);
+    await st.taper(`${MODAL} input[name="temp"]`, S.temp, vite);
+    await st.taper(`${MODAL} input[name="spo2"]`, S.spo2, vite);
+    await st.vers(`${MODAL} select[name="tolerance"]`, 0.5);
+    const champs = await unionBoites(st, [`${MODAL} input[name="ta"]`, `${MODAL} input[name="fc"]`, `${MODAL} select[name="tolerance"]`]);
+    await halo(st, { x: champs.x, y: champs.y - 32, width: champs.width, height: champs.height + 32 }, 1.4, { marge: 10 });
+    /* cadre descendu jusqu'au bouton Enregistrer : le titre de la fenêtre reste hors de l'image */
+    await cadreCoin(st, st.cadreEnregistrer, 0.45);
+    await st.cliquer(`${MODAL} button[type=submit]`, { apres: 0.3 });
+    await st.stable();
+    await st.dezoom(0.4);   /* fenêtre fermée : retour à 1× */
+  });
   const ligne = 'tbody tr:has-text("10/11/2026 08:30")';
   await st.defiler(ligne, { duree: 1.4, position: 0.4 });
   await st.attendre(0.2);
@@ -612,7 +663,10 @@ async function scenePlanning(st, r) {
   await st.attendre(0.4);
   const hint = `${MODAL} #creneau-hint`;
   const zone = await unionBoites(st, [`${MODAL} input[name="date"]`, `${MODAL} input[name="heure"]`, hint]);
-  await zoomBoite(st, { x: zone.x, y: zone.y - 30, width: zone.width, height: zone.height + 30 }, 1.6, 1.0);
+  /* titre de la fenêtre juste sous l'étiquette, entièrement lisible ; l'étiquette sur le haut vide de la fenêtre et la bande grise
+     du jour, dont la date passe entièrement dessous (cadre décalé de 210 px vers la gauche du contenu) */
+  const titre = await boiteDe(st, `${MODAL} .modal-head h2, ${MODAL} .modal-head h3`, { texte: true });
+  await zoomBoite(st, { x: zone.x, y: zone.y - 30, width: zone.width, height: zone.height + 30 }, 1.6, 1.0, { haut: titre.y - 126 / 1.6, ancre: { x: zone.x + zone.width / 2, ecran: W / 2 + 210 } });
   await curseurSous(st, hint, 0.6, { fx: 0.3, dy: 26 });
   const fin = haloDebut(st, await boiteDe(st, hint, { texte: true }), 10);
   await st.attendre(1.6);
@@ -669,7 +723,10 @@ async function fin(st) {
   /* 1) la liste : les dix étiquettes, vertes, sur deux colonnes (mise en page de la liste de la vidéo d'ouverture) */
   const textes = PROBLEMES.map(r => r.etiquette), moitie = Math.ceil(NB / 2), cols = [textes.slice(0, moitie), textes.slice(moitie)];
   const tailles = []; for (let s = 37; s >= 30; s -= 0.5) tailles.push(s);
-  await mesurer(st, [[F.titreListe, 62.5]].concat(...tailles.map(s => textes.map(x => [x, s]))));
+  await mesurer(st, [[F.titreListe, 62.5], ['·', 40]].concat(F.pastille.map(x => [x, 40]), ...tailles.map(s => textes.map(x => [x, s]))));
+  /* pastille (vidéo d'ouverture : y 850–940, hauteur 90, texte 40 px, 44 px de marge, « · » à 20 px des mots), après les dix lignes */
+  const pEsp = 20, pPt = largeur('·', 40), pW = F.pastille.reduce((a, x) => a + largeur(x, 40), 0) + (F.pastille.length - 1) * (2 * pEsp + pPt), pBw = pW + 88;
+  const pT0 = 1.0 + (NB - 1) * 0.45 + 0.8;
   let taille = 37; const larg = col => Math.max(...col.map(x => largeur(x, taille)));
   const total = () => 2 * (taille * 1.18 + taille * 0.6) + larg(cols[0]) + larg(cols[1]) + 70;
   while (total() > 1780 && taille > 30) taille -= 0.5;
@@ -685,6 +742,12 @@ async function fin(st) {
       const g = glisse(t, t0, 12), x = (c ? xs1 : xs0) + g.dx, y = 262 + i * 100;
       s += `<g opacity="${g.o.toFixed(3)}">${COCHE(x + ic / 2, y, ic / 2, C.vert, borne((t - t0 - 0.1) / 0.35))}<text x="${r1(x + ic + gap)}" y="${r1(y + taille * 0.36)}" font-size="${taille}" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
     }));
+    const op = borne((t - pT0) / 0.47);
+    if (op > 0) {
+      let x = 960 - pW / 2, txt = '';
+      F.pastille.forEach((m, i) => { if (i) { txt += `<text x="${r1(x + pEsp)}" y="909.5" font-size="40" font-weight="700" fill="${C.vert}">·</text>`; x += 2 * pEsp + pPt; } txt += `<text x="${r1(x)}" y="909.5" font-size="40" font-weight="700" fill="${C.vert}">${esc(m)}</text>`; x += largeur(m, 40); });
+      s += `<g opacity="${op.toFixed(3)}"><rect x="${r1(960 - pBw / 2)}" y="851.5" width="${r1(pBw)}" height="87" rx="43.5" fill="#0d2419" stroke="${C.vert}" stroke-width="3"/>${txt}</g>`;
+    }
     return s;
   } };
   await depuisNoir(st, 0.47);

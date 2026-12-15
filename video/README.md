@@ -340,7 +340,9 @@ autre période), bouclée, 6 dB plus bas, fondus 1 s et 2 s.
 - `sousTitreTemps(s)` : sous-titre du problème « temps perdu », écrit d'après
   la valeur mesurée du chronomètre ;
 - `chrono` (mention, message de fin, `arretApres`), `compteur`, `saisie`
-  (poids, lot, TA, FC, T°, SpO₂), `horloge`, `ouverture`, `fin`, `couleurs`.
+  (poids, lot, TA, FC, T°, SpO₂), `horloge`, `ouverture`, `fin` (dont
+  `pastille` : la pastille verte sous la liste finale, morceaux séparés par
+  « · »), `couleurs`.
 
 Calque (`#vm`, SVG dans `#vs-racine`, jamais zoomé) recalculé en Node à
 chaque image : étiquette rouge « ✕ » en haut à gauche qui bascule au vert
@@ -357,9 +359,14 @@ l'apparition du tableau de bord à la bascule du problème `temps` ; cartons
 compris, sans rampe de vitesse (les rampes ne reprennent qu'après). Valeur
 lue au rendu (carton final, sous-titre du problème 6, `minutage.json`).
 
-Ajouts facultatifs faits pour ce film : `studio.carton({ html, nItems })`,
-`st.camLibre` (le cadre d'un zoom peut déborder la page, pour écarter la
-colonne des doses de la feuille du jour) et, dans `controle.js`, la lecture
-de `fondusNoir` du minutage (les noirs voulus ne sont pas des alertes).
+Cadrages : la fenêtre de séance (problèmes 3, 4, 6, 7) est vue à 1,55× avec
+son titre hors de l'image (cadre mesuré une fois, `mesurerCadreFenetre`) ;
+ailleurs, l'étiquette et le compteur tombent sur des zones sans texte. Les
+passages recadrés gardent les durées de la première version (`dans(st, s, …)`
+complète par une attente) : bascules et chronomètre aux mêmes instants.
+
+Ajouts facultatifs faits pour ce film : `studio.carton({ html, nItems })` et,
+dans `controle.js`, la lecture de `fondusNoir` du minutage (les noirs voulus
+ne sont pas des alertes).
 Rien de l'application n'est retouché à l'image ; seuls les messages
 (toasts) sont masqués, leur durée dépendant de la vitesse de rendu.

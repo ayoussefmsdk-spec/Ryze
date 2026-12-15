@@ -398,8 +398,7 @@ class Studio {
   }
 
   /* ---------------- Caméra (zoom) ---------------- */
-  /* camLibre (facultatif, false par défaut) : le cadre peut déborder la page à droite ou à gauche (fond de page visible), pour écarter une colonne du champ */
-  rect() { const s = this.cam.s, w = this.W / s, h = this.H / s; return { s, rx: this.camLibre ? this.cam.cx - w / 2 : borne(this.cam.cx - w / 2, 0, this.W - w), ry: borne(this.cam.cy - h / 2, 0, this.H - h) }; }
+  rect() { const s = this.cam.s, w = this.W / s, h = this.H / s; return { s, rx: borne(this.cam.cx - w / 2, 0, this.W - w), ry: borne(this.cam.cy - h / 2, 0, this.H - h) }; }
   /* point d'écran actuel → point du contenu non zoomé */
   versContenu(x, y) { const r = this.rect(); return { x: r.rx + x / r.s, y: r.ry + y / r.s }; }
   versEcran(u) { const r = this.rect(); return { x: (u.x - r.rx) * r.s, y: (u.y - r.ry) * r.s }; }
@@ -418,7 +417,7 @@ class Studio {
   async camera(s1, cx1, cy1, duree) {
     const a = { ...this.cam }, N = Math.max(1, this.n(duree)), u = this.versContenu(this.cur.x, this.cur.y);
     /* le centre visé est d'abord ramené dans les bornes (sinon la caméra « attendrait » à mi-chemin) */
-    const w1 = this.W / s1, h1 = this.H / s1; if (!this.camLibre) cx1 = borne(cx1, w1 / 2, this.W - w1 / 2); cy1 = borne(cy1, h1 / 2, this.H - h1 / 2);
+    const w1 = this.W / s1, h1 = this.H / s1; cx1 = borne(cx1, w1 / 2, this.W - w1 / 2); cy1 = borne(cy1, h1 / 2, this.H - h1 / 2);
     const ra = this.rect();
     for (let i = 1; i <= N; i++) {
       const k = lisse(i / N);
