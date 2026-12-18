@@ -1,35 +1,41 @@
 /* =====================================================================
    HDJ — video/scenes-matinee.js : film « La même matinée, avec HDJ »
-   (docs/VIDEO-REPONSE.md, version 2), réponse à la vidéo d'ouverture
-   (video/ouverture/, charte mesurée dans video/ouverture/CHARTE.md).
+   (docs/VIDEO-REPONSE.md, version 3), réponse point par point à la vidéo
+   des problèmes « Arrêt sur image » (docs/VIDEO-PROBLEMES.md).
    Rendu par video/matinee.js.
 
    La matinée d'Adam BOUKILI (dossier fictif 2026-00148, base
    demo/matinee.json, mardi 10/11/2026, 8 h 30) rejouée dans l'application
-   réelle, dans l'ordre des dix problèmes de la vidéo d'ouverture. Chaque
-   problème : un court carton sombre avec l'étiquette rouge « ✕ problème »
-   (même pilule, même texte que la vidéo d'ouverture), puis l'application ;
-   l'étiquette reste en haut à gauche et bascule au vert « ✓ » au moment
-   où l'application répond ; le compteur « Problèmes résolus : N / 10 »
-   saute.
+   réelle, dans l'ordre des dix problèmes. Chaque chapitre :
+     1. le RAPPEL : l'image figée et grise du problème (tirée de la vidéo des
+        problèmes : arret-01.png … arret-10.png), plein écran, avec son
+        étiquette rouge « ✕ problème » au centre ; tant que l'image manque,
+        un carton sombre provisoire ; puis une image noire ;
+     2. la RÉPONSE : l'application ; l'étiquette reste en haut à gauche et
+        bascule au vert « ✓ » quand l'application répond ; le compteur
+        « Problèmes résolus : N / 10 » saute et la jauge de risque perd un cran.
+   Un segment par rappel et un par réponse (rappel-N, reponse-N) : chacun
+   commence après une image noire et finit sur une image noire. Un montage
+   alterné (problème puis réponse) peut donc être assemblé sans rien refaire.
 
-   Codes visuels repris de la vidéo d'ouverture (Inter Bold, étiquette,
-   compteur, pastille d'heure, sous-titre, fondus au noir, cartons à halo
-   chaud) : un calque SVG (#vm, dans #vs-racine du studio, jamais zoomé)
-   recalculé en Node à chaque image (numéro d'image → temps du film).
-   Le studio garde : application, curseur, zooms, défilements.
+   Codes visuels de la vidéo de l'utilisateur (video/ouverture/CHARTE.md) :
+   un calque (#vm, dans #vs-racine du studio, jamais zoomé) recalculé en Node
+   à chaque image. Le studio garde : application, curseur, zooms, défilements.
 
    Règle : rien de l'application n'est retouché à l'image.
 
    CONFIGURATION : tout ce qui peut changer (problèmes, textes, couleurs,
-   valeurs saisies, date) est dans l'objet CONFIG ci-dessous.
+   valeurs saisies, durées, dessin de la jauge, dossier des images d'arrêt)
+   est dans l'objet CONFIG ci-dessous.
    ===================================================================== */
 'use strict';
-const studio = require('./studio');
-const { cadrer, marquer } = require('./scenes');
+const fs = require('fs');
+const path = require('path');
+const { marquer } = require('./scenes');
 
 const W = 1920, H = 1080;
 const MODAL = '#modal-root';
+const SCRATCHPAD = '/tmp/claude-0/-home-user-Ryze/d683416b-3238-53e6-a9a0-b6d3024a5424/scratchpad';
 
 /* =====================================================================
    CONFIGURATION DU FILM
@@ -38,47 +44,87 @@ const CONFIG = {
   horloge: '2026-11-10T08:30:00',   /* date et heure de la page (figées) */
   code: 'AAA111',                   /* Dr Y. MOUSSADDEK */
 
-  /* les dix problèmes, DANS L'ORDRE du film.
-     etiquette : texte EXACT de l'étiquette de la vidéo d'ouverture ;
+  /* les dix problèmes, DANS L'ORDRE de la vidéo des problèmes.
+     etiquette : texte EXACT de l'étiquette de la vidéo des problèmes ;
      sousTitre : [ligne 1 (mots orange entre *astérisques*), ligne 2] ;
-     scene : écran de l'application qui répond (voir SCENES en fin de fichier) ;
-     prevu : durée visée du segment (carton compris), contrôlée par controle.js (± 10 %). */
+     scene : écran de l'application qui répond (voir SCENES en fin de fichier). */
   problemes: [
-    { scene: 'journee', etiquette: 'Registre papier : information difficile à trouver', sousTitre: ['Tout ce qui est prévu, *sur un écran*', 'séance, dose, fauteuil : sans chercher'], prevu: 12 },
-    { scene: 'archives', etiquette: 'Historique éparpillé dans les archives', sousTitre: ['Toutes les cures précédentes, *en un clic*', 'dates, doses, poids, tolérance'], prevu: 14 },
-    { scene: 'critiques', etiquette: 'Informations critiques invisibles', sousTitre: ["L'information critique ne peut plus être *manquée*", 'réaction de la dernière cure, prémédication : visibles partout'], prevu: 16 },
-    { scene: 'dose', etiquette: 'Dose recalculée à la main', sousTitre: ['La dose se calcule *au poids du jour*', "140 mg au lieu de 125 mg : l'écart est signalé"], prevu: 13 },
-    { scene: 'prelevements', etiquette: 'Contrôles et prélèvements oubliés', sousTitre: ["Les contrôles se rappellent *d'eux-mêmes*", 'à prélever avant la perfusion, retards signalés'], prevu: 23 },
-    { scene: 'temps', etiquette: "Temps perdu pour le patient et l'équipe", sousTitre: null /* écrit au rendu d'après le chronomètre : voir sousTitreTemps */, prevu: 9 },
-    { scene: 'constantes', etiquette: 'Données de surveillance perdues', sousTitre: ['Les constantes sont *enregistrées*', 'dans la séance, au nom de la personne qui les a prises'], prevu: 25 },
-    { scene: 'partage', etiquette: 'Aucun partage entre soignants', sousTitre: ["Toute l'équipe voit *le même dossier*", "l'évolution du patient, d'une cure à l'autre"], prevu: 24 },
-    { scene: 'planning', etiquette: 'Planning tenu à la main', sousTitre: ['Un fauteuil, *un enfant*', 'créneaux sans double réservation, prochaine cure déjà planifiée'], prevu: 26 },
-    { scene: 'famille', etiquette: 'Aucun document pour la famille', sousTitre: ['La famille repart *avec son carnet*', 'prochaine cure, examens, quoi surveiller : en français et en arabe'], prevu: 24 }
+    { scene: 'planning', etiquette: 'Planning tenu à la main', sousTitre: ['Un fauteuil, *un enfant*', 'la double réservation est refusée'] },
+    { scene: 'journee', etiquette: 'Registre papier : information difficile à trouver', sousTitre: ['Tout ce qui est prévu, *sur un écran*', 'séance, dose, fauteuil : sans chercher'] },
+    { scene: 'dose', etiquette: 'Dose recalculée à la main', sousTitre: ['La dose se calcule *au poids du jour*', "140 mg au lieu de 125 mg : l'écart est signalé"] },
+    { scene: 'decision', etiquette: 'Aucun partage entre soignants', sousTitre: ['La décision du médecin est *écrite et signée*', "visible par toute l'équipe, à chaque cure"] },
+    { scene: 'archives', etiquette: 'Historique éparpillé dans les archives', sousTitre: ['Toutes les cures précédentes, *en un clic*', 'dates, doses, poids, tolérance'] },
+    { scene: 'temps', etiquette: "Temps perdu pour le patient et l'équipe", sousTitre: null /* écrit au rendu d'après le chronomètre : voir sousTitreTemps */ },
+    { scene: 'critiques', etiquette: 'Informations critiques invisibles', sousTitre: ["L'information critique ne peut plus être *manquée*", "la réaction de la cure n° 5 s'affiche avant la perfusion"] },
+    { scene: 'controles', etiquette: 'Contrôles et prélèvements oubliés', sousTitre: ["Les contrôles se rappellent *d'eux-mêmes*", 'à prélever avant la perfusion'],
+      sousTitre2: ["Pour tous les enfants, *toute l'année*", 'un retard se voit tout de suite'],                                          /* version complète : second temps (l'échelle) */
+      sousTitreCourt: ["Les contrôles se rappellent *d'eux-mêmes*", 'à prélever avant la perfusion ; un retard se voit tout de suite'] }, /* version courte : un seul sous-titre */
+    { scene: 'constantes', etiquette: 'Données de surveillance perdues', sousTitre: ['Les constantes sont *enregistrées*', 'dans la séance, au nom de la personne qui les a prises'] },
+    { scene: 'famille', etiquette: 'Aucun document pour la famille', sousTitre: ['La famille repart *avec son carnet*', 'prochaine cure, examens, quoi surveiller : en français et en arabe'] }
   ],
 
+  /* le rappel en tête de chaque chapitre : image figée de la vidéo des problèmes (1920 × 1080, la scène seule, déjà grise) */
+  rappel: {
+    dossier: path.join(SCRATCHPAD, 'video/matinee-v3/arrets'),   /* dossier où arrivent les images (ou : node video/matinee.js --arrets dossier) */
+    fichier: n => `arret-${String(n).padStart(2, '0')}.png`,     /* arret-01.png … arret-10.png ; image absente = carton provisoire */
+    filtre: '',                                                  /* filtre CSS posé sur les images livrées (aucun : elles sont déjà grises) */
+    filtreEssai: 'grayscale(0.88) brightness(0.72) contrast(1.06)', /* pour un essai avec des images en couleur (--arrets-gris) */
+    derive: 0.03,                                                /* avancée très lente de la caméra pendant la tenue (3 %) */
+    voile: 0.16,                                                 /* voile noir sur l'image, pour la lecture de l'étiquette */
+    etiquette: { y: 540, echelle: 1.5 },                         /* étiquette rouge au centre, en grand */
+    provisoire: { centre: '#33383a', milieu: '#1a1d1e', bord: '#090a0b' } /* carton sombre provisoire (gris, sans halo chaud) */
+  },
+
   compteur: 'Problèmes résolus : ',       /* suivi de « N / total » */
+  /* jauge de risque, dans la pastille du compteur : pleine et rouge au début, un cran de moins par problème résolu.
+     Dessin réglable : il sera aligné sur celui de la vidéo des problèmes. */
+  jauge: {
+    affichee: true,
+    mot: 'Risque', tailleMot: 23, couleurMot: '#ffffff',
+    crans: 10,                            /* nombre de crans (un par problème) */
+    largeur: 15, hauteur: 20, ecart: 5, rayon: 4,
+    de: '#f2a444', a: '#df3632',          /* du premier cran (ambre) au dernier (rouge) */
+    vide: '#ffffff', opaciteVide: 0.15,
+    position: 'cote',                     /* 'cote' : à gauche du compteur, sur une ligne ; 'dessous' : sous le compteur */
+    opacitePastille: 0.9
+  },
   chrono: {
     mention: 'temps réel',
     fin: 'La perfusion peut commencer',
     arretApres: 'temps'                   /* scène dont la réponse arrête le chronomètre */
   },
   /* sous-titre du problème « temps perdu », écrit d'après la valeur mesurée (secondes) */
-  sousTitreTemps: s => [s < 120 ? 'Prêt en moins de *deux minutes*' : `Prêt en *${enClair(s)}*`, 'temps réel du film, sans accélération'],
+  sousTitreTemps: s => [s < 60 ? "Prêt en moins d'*une minute*" : s < 120 ? 'Prêt en moins de *deux minutes*' : `Prêt en *${enClair(s)}*`, 'temps réel du film, sans accélération'],
 
   saisie: { poids: '28', lot: 'RMS26L047', ta: '105/65', fc: '92', temp: '37,4', spo2: '98' },
+  /* chapitre 4 : la décision du médecin, écrite dans l'onglet Notes et épinglée (texte fictif, à valider par le médecin) */
+  decision: { titre: 'Dose du jour : 140 mg', texte: '5 mg/kg × 28 kg. Validé.' },
+  /* chapitre 1 : séance d'un autre enfant (vendredi, 10:00) que l'on tente d'avancer au mardi : refusée */
+  refus: { enfant: 'HAJJI Malak', jourCalendrier: '13', saisieJour: '10' },
 
-  ouverture: { l1: 'La même matinée.', l2: 'Avec HDJ.', date: 'Mardi, 8 h 30', prevu: 8 },
+  ouverture: { l1: 'La même matinée.', l2: 'Avec HDJ.', date: 'Mardi, 8 h 30' },
   fin: {
     titreListe: "Avec HDJ, à l'hôpital de jour :",
-    /* pastille verte sous la liste, en miroir de la pastille orange de la vidéo d'ouverture (morceaux séparés par « · ») */
+    /* pastille verte sous la liste, en miroir de la pastille orange de la vidéo des problèmes (morceaux séparés par « · ») */
     pastille: ['Temps gagné', "Risque d'erreur réduit", 'Évolution du patient suivie'],
     papier: 'Sur papier', papierValeur: "1 heure d'attente",
-    hdj: 'Avec HDJ', hdjSous: 'temps réel du film, du tableau de bord à la perfusion',
-    phrase: ['Tout au même endroit.', 'En un clic.', "Pour toute l'équipe."],
-    prevu: 23
+    hdj: 'Avec HDJ', hdjSous: "temps réel du film, du premier écran à la perfusion",
+    miroir: ['La même équipe.', 'Un autre système.'],            /* réponse à « Le problème, ce n'est pas l'équipe. C'est le système. » */
+    phrase: ['Tout au même endroit.', 'En un clic.', "Pour toute l'équipe."]
   },
 
-  /* couleurs (vidéo d'ouverture, CHARTE.md) ; vert : bascule « problème résolu » */
+  /* les deux versions : mêmes scènes, autres durées (node video/matinee.js --courte).
+     prevu : durées visées par segment, contrôlées par controle.js (± 10 %) */
+  versions: {
+    complete: { nom: 'complete', court: false, fichier: 'HDJ-matinee-v3', duree: [165, 180],
+      rappel: { entree: 0.4, tenue: 1.75, sortie: 0.367 }, sousTitreMin: 3.05, ouverture: 6.0,
+      prevu: { ouverture: 6.0, rappel: 2.53, reponse: [12.6, 7.2, 8.6, 12.4, 14.4, 7.6, 12.4, 17.6, 14.6, 12.6], fin: 20.6 } },
+    courte: { nom: 'courte', court: true, fichier: 'HDJ-matinee-v3-courte', duree: [90, 105],
+      rappel: { entree: 0.2, tenue: 0.6, sortie: 0.2 }, sousTitreMin: 2.5, ouverture: 3.4,
+      prevu: { ouverture: 3.4, rappel: 1.02, reponse: [10.4, 5.6, 6.6, 9.6, 6.4, 6.4, 5.6, 8.2, 10.6, 6.6], fin: 9.4 } }
+  },
+
+  /* couleurs (vidéo de l'utilisateur, CHARTE.md) ; vert : bascule « problème résolu » */
   couleurs: { orange: '#fd9737', rouge: '#df3632', rougeBord: '#dc3732', rougeFond: '#1e0b09', rougeChiffre: '#e33839', vert: '#2fb37a', vertFond: '#0a1d14', pilule: '#030a0c' }
 };
 const HORLOGE = CONFIG.horloge, CODE = CONFIG.code;
@@ -99,6 +145,8 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const mmss = s => { s = Math.max(0, Math.floor(s + 1e-6)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const enClair = s => { s = Math.max(0, Math.floor(s + 1e-6)); const m = Math.floor(s / 60), r = s % 60; return m ? `${m} min ${String(r).padStart(2, '0')} s` : `${r} s`; };
 const glisse = (t, t0, amp) => { const p = borne((t - t0) / 0.5); return { o: borne((t - t0) / 0.27), dx: -amp * (1 - back(p, 3.2)) }; };
+/* durée selon la version : D(st, complète, courte) */
+const D = (st, a, b) => (st.court && b != null ? b : a);
 
 /* largeurs de texte (Inter Bold), mesurées dans la page puis gardées en cache */
 const LARGEURS = new Map();
@@ -118,8 +166,9 @@ const COCHE = (cx, cy, r, couleur, k = 1) => { const p = `M${r1(cx - r * 0.42)} 
 const melange = (a, b, k) => { const h = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); const A = h(a), B = h(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * borne(k)).toString(16).padStart(2, '0')).join(''); };
 
 /* étiquette : rouge « ✕ » ; v ∈ [0,1] : bascule au vert « ✓ » (couleurs, croix → coche) ; s : échelle (saut) */
+const largeurEtiquette = txt => 14 + 40 + 13 + largeur(txt, 32.2) + 40;
 function etiquetteSVG(txt, y, v, o = {}) {
-  const w = largeur(txt, 32.2), bw = 14 + 40 + 13 + w + 40;
+  const bw = largeurEtiquette(txt);
   const bord = melange(C.rougeBord, C.vert, v), fond = melange(C.rougeFond, C.vertFond, v);
   const cx = 74, cy = y + 32;
   const signe = v < 0.5 ? CROIX(cx, cy, 20, melange(C.rouge, C.vert, v * 2)).replace(/stroke="#fff"/, `stroke="#fff" opacity="${(1 - v * 2).toFixed(3)}"`) : COCHE(cx, cy, 20, C.vert, (v - 0.5) * 2);
@@ -129,33 +178,53 @@ function etiquetteSVG(txt, y, v, o = {}) {
     ${signe}
     <text x="107" y="${y + 42.5}" font-size="32.2" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
 }
-function compteurSVG(n, s) {
-  const base = CONFIG.compteur, val = `${n} / ${NB}`;
-  const w = largeur(base + val, 29), bw = w + 46, x0 = 1880 - bw;
-  return `<g transform="translate(${r1(x0 + bw / 2)} 82) scale(${s.toFixed(4)}) translate(${r1(-x0 - bw / 2)} -82)">
-    <rect x="${r1(x0)}" y="50" width="${r1(bw)}" height="64" rx="32" fill="${C.pilule}" fill-opacity="0.82"/>
-    <text x="${r1(x0 + 21)}" y="92.5" font-size="29" font-weight="700" fill="#fff" style="white-space:pre">${esc(base)}<tspan fill="${C.vert}">${n}</tspan> / ${NB}</text></g>`;
+/* pastille du compteur « Problèmes résolus : N / 10 », avec la jauge de risque (CONFIG.jauge) */
+function geoCompteur(n) {
+  const J = CONFIG.jauge, wc = largeur(CONFIG.compteur + `${n} / ${NB}`, 29);
+  const wm = J.affichee ? largeur(J.mot, J.tailleMot) : 0, wj = J.affichee ? wm + 14 + J.crans * J.largeur + (J.crans - 1) * J.ecart : 0;
+  if (!J.affichee) return { bw: wc + 46, h: 64, x0: 1880 - wc - 46, xc: 1880 - wc - 25, wj: 0, wm: 0 };
+  if (J.position === 'dessous') { const bw = Math.max(wc, wj) + 46; return { bw, h: 104, x0: 1880 - bw, xc: 1880 - bw + 21, xj: 1880 - bw + 21, yj: 133, wj, wm }; }
+  const bw = 24 + wj + 30 + wc + 25; return { bw, h: 64, x0: 1880 - bw, xj: 1880 - bw + 24, yj: 82, xc: 1880 - 25 - wc, wj, wm, sep: 1880 - 25 - wc - 15 };
 }
-/* pastille d'heure de la vidéo d'ouverture (x 1709 → 1880, y 160 → 215), ici chronomètre « temps réel » */
+function jaugeSVG(g, restants, kAnim) {
+  const J = CONFIG.jauge; let s = `<text x="${r1(g.xj)}" y="${r1(g.yj + J.tailleMot * 0.36)}" font-size="${J.tailleMot}" font-weight="700" fill="${J.couleurMot}" fill-opacity="0.82">${esc(J.mot)}</text>`;
+  for (let i = 0; i < J.crans; i++) {
+    const x = g.xj + g.wm + 14 + i * (J.largeur + J.ecart), y = g.yj - J.hauteur / 2;
+    const plein = i < restants ? 1 : (i === restants && kAnim != null ? 1 - kAnim : 0);   /* le cran retiré s'éteint */
+    s += `<rect x="${r1(x)}" y="${r1(y)}" width="${J.largeur}" height="${J.hauteur}" rx="${J.rayon}" fill="${J.vide}" fill-opacity="${J.opaciteVide}"/>`;
+    if (plein > 0.004) s += `<rect x="${r1(x)}" y="${r1(y)}" width="${J.largeur}" height="${J.hauteur}" rx="${J.rayon}" fill="${melange(J.de, J.a, J.crans > 1 ? i / (J.crans - 1) : 1)}" fill-opacity="${plein.toFixed(3)}"/>`;
+  }
+  return s;
+}
+function compteurSVG(n, s, jauge) {
+  const J = CONFIG.jauge, g = geoCompteur(n), cy = 50 + g.h / 2;
+  return `<g transform="translate(${r1(g.x0 + g.bw / 2)} ${cy}) scale(${s.toFixed(4)}) translate(${r1(-g.x0 - g.bw / 2)} ${-cy})">
+    <rect x="${r1(g.x0)}" y="50" width="${r1(g.bw)}" height="${g.h}" rx="32" fill="${C.pilule}" fill-opacity="${J.opacitePastille}"/>
+    ${J.affichee ? jaugeSVG(g, jauge.restants, jauge.k) : ''}${g.sep ? `<rect x="${r1(g.sep)}" y="66" width="2" height="32" fill="#fff" fill-opacity="0.16"/>` : ''}
+    <text x="${r1(g.xc)}" y="92.5" font-size="29" font-weight="700" fill="#fff" style="white-space:pre">${esc(CONFIG.compteur)}<tspan fill="${C.vert}">${n}</tspan> / ${NB}</text></g>`;
+}
+/* pastille d'heure de la vidéo de l'utilisateur (sous le compteur), ici chronomètre « temps réel » */
+function geoChrono() { const wm = largeur(CONFIG.chrono.mention, 21), wt = largeur('0:00', 32), bw = 55 + wt + 14 + wm + 22, y = 50 + geoCompteur(NB).h + 46; return { bw, x0: 1880 - bw, y, wm, wt }; }
 function chronoSVG(txt, fige) {
-  const wm = largeur(CONFIG.chrono.mention, 21), wt = largeur('0:00', 32), bw = 55 + wt + 14 + wm + 22, x0 = 1880 - bw;
-  return `<g><rect x="${r1(x0)}" y="160" width="${r1(bw)}" height="55" rx="27.5" fill="${C.pilule}" fill-opacity="0.82"/>
-    <circle cx="${r1(x0 + 29)}" cy="187.5" r="12.5" fill="none" stroke="#fff" stroke-width="3"/><path d="M${r1(x0 + 29)} 180 L${r1(x0 + 29)} 188 L${r1(x0 + 35)} 192" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="${r1(x0 + 55)}" y="199" font-size="32" font-weight="700" fill="${fige ? C.vert : '#fff'}" style="font-variant-numeric:tabular-nums">${esc(txt)}</text>
-    <text x="${r1(x0 + 55 + wt + 14)}" y="196" font-size="21" font-weight="700" fill="#aab4b6">${esc(CONFIG.chrono.mention)}</text></g>`;
+  const g = geoChrono(), x0 = g.x0, y = g.y;
+  return `<g><rect x="${r1(x0)}" y="${y}" width="${r1(g.bw)}" height="55" rx="27.5" fill="${C.pilule}" fill-opacity="${CONFIG.jauge.opacitePastille}"/>
+    <circle cx="${r1(x0 + 29)}" cy="${y + 27.5}" r="12.5" fill="none" stroke="#fff" stroke-width="3"/><path d="M${r1(x0 + 29)} ${y + 20} L${r1(x0 + 29)} ${y + 28} L${r1(x0 + 35)} ${y + 32}" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="${r1(x0 + 55)}" y="${y + 39}" font-size="32" font-weight="700" fill="${fige ? C.vert : '#fff'}" style="font-variant-numeric:tabular-nums">${esc(txt)}</text>
+    <text x="${r1(x0 + 55 + g.wt + 14)}" y="${y + 36}" font-size="21" font-weight="700" fill="#aab4b6">${esc(CONFIG.chrono.mention)}</text></g>`;
 }
+function geoMessage(txt) { const w = largeur(txt, 26), bw = w + 40 + 36; return { bw, x0: 1880 - bw, y: geoChrono().y + 70 }; }
 function messageSVG(txt, op, dy) {
-  const w = largeur(txt, 26), bw = w + 40 + 36, x0 = 1880 - bw, y = 230 + dy;
-  return `<g opacity="${op.toFixed(3)}"><rect x="${r1(x0)}" y="${r1(y)}" width="${r1(bw)}" height="52" rx="26" fill="${C.vertFond}" fill-opacity="0.93" stroke="${C.vert}" stroke-width="3"/>
+  const g = geoMessage(txt), x0 = g.x0, y = g.y + dy;
+  return `<g opacity="${op.toFixed(3)}"><rect x="${r1(x0)}" y="${r1(y)}" width="${r1(g.bw)}" height="52" rx="26" fill="${C.vertFond}" fill-opacity="0.93" stroke="${C.vert}" stroke-width="3"/>
     ${COCHE(x0 + 30, y + 26, 14, C.vert, 1)}<text x="${r1(x0 + 54)}" y="${r1(y + 35)}" font-size="26" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
 }
 /* sous-titre : bandeau noir 87 % centré en bas, Inter Bold 46,3 px, mots-clés orange ; ligne 2 plus petite dessous */
+function geoSousTitre(l1, l2) { const w1 = largeur(sansEtoiles(l1), 46.3), w2 = l2 ? largeur(l2, 30) : 0, bw = Math.max(w1, w2) + 74, h = l2 ? 139 : 93; return { bw, h, x0: 960 - bw / 2, y0: 1009 - h }; }
 function sousTitreSVG(l1, l2, op, s) {
-  const m = morceaux(l1), w1 = largeur(sansEtoiles(l1), 46.3), w2 = l2 ? largeur(l2, 30) : 0;
-  const bw = Math.max(w1, w2) + 74, x0 = 960 - bw / 2, h = l2 ? 139 : 93, y0 = 1009 - h;
+  const m = morceaux(l1), g = geoSousTitre(l1, l2), x0 = g.x0, h = g.h, y0 = g.y0;
   const ts = m.map(x => `<tspan fill="${x.o ? C.orange : '#fff'}">${esc(x.t)}</tspan>`).join('');
   return `<g opacity="${op.toFixed(3)}" transform="translate(960 ${r1(y0 + h / 2)}) scale(${s.toFixed(4)}) translate(-960 ${r1(-(y0 + h / 2))})">
-    <rect x="${r1(x0)}" y="${y0}" width="${r1(bw)}" height="${h}" rx="22" fill="#010304" fill-opacity="0.87"/>
+    <rect x="${r1(x0)}" y="${y0}" width="${r1(g.bw)}" height="${h}" rx="22" fill="#010304" fill-opacity="0.87"/>
     <text x="960" y="${l2 ? y0 + 62 : 978}" font-size="46.3" font-weight="700" text-anchor="middle" style="white-space:pre">${ts}</text>
     ${l2 ? `<text x="960" y="${y0 + 111}" font-size="30" font-weight="700" fill="#fff" fill-opacity="0.78" text-anchor="middle">${esc(l2)}</text>` : ''}</g>`;
 }
@@ -167,36 +236,69 @@ function haloSVG(b, op) {
 let NUM = 0;
 const fondChaud = (cy = 540, centre = '#2f2212', r = 1100) => { const id = 'fc' + (NUM++); return `<defs><radialGradient id="${id}" cx="960" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${centre}"/><stop offset="0.5" stop-color="#1a140d"/><stop offset="0.85" stop-color="#090b0c"/><stop offset="1" stop-color="#060a0b"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#${id})"/>`; };
 const fondListe = () => { const id = 'fl' + (NUM++); return `<defs><radialGradient id="${id}" cx="960" cy="0" r="1060" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#10291c"/><stop offset="0.45" stop-color="#0e1a13"/><stop offset="0.9" stop-color="#0c0d0c"/><stop offset="1" stop-color="#0b0b0b"/></radialGradient></defs><rect width="${W}" height="${H}" fill="#090a0a"/><rect width="${W}" height="${H}" fill="url(#${id})"/>`; };
+const fondProvisoire = () => { const id = 'fp' + (NUM++), P = CONFIG.rappel.provisoire; return `<defs><radialGradient id="${id}" cx="960" cy="560" r="1100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${P.centre}"/><stop offset="0.5" stop-color="${P.milieu}"/><stop offset="1" stop-color="${P.bord}"/></radialGradient></defs><rect width="${W}" height="${H}" fill="url(#${id})"/>`; };
 
 /* ---------------------------------------------------------------- calque dans la page */
 function installerCalqueSVG() {
   const S = window.__studio; if (!S || S.vmInstalle) return; S.vmInstalle = true;
+  window.__vmArrets = window.__vmArrets || {};
   const injecter = () => {
     const r = document.getElementById('vs-racine'); if (!r) return null;
     let d = document.getElementById('vm');
-    if (!d || d.parentNode !== r) { if (d) d.remove(); d = document.createElement('div'); d.id = 'vm'; d.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:9'; d.innerHTML = '<svg id="vm-svg" xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" style="position:absolute;left:0;top:0;font-family:Inter,sans-serif;font-kerning:normal"></svg>'; r.appendChild(d); d.dataset.v = ''; }
+    if (!d || d.parentNode !== r) { if (d) d.remove(); d = document.createElement('div'); d.id = 'vm'; d.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:9;overflow:hidden';
+      d.innerHTML = '<img id="vm-img" alt="" style="position:absolute;left:0;top:0;width:1920px;height:1080px;display:none;transform-origin:50% 50%"><svg id="vm-svg" xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" style="position:absolute;left:0;top:0;font-family:Inter,sans-serif;font-kerning:normal"></svg>'; r.appendChild(d); d.dataset.v = ''; }
     return d;
   };
+  /* image d'arrêt : enregistrée une fois (clé → données), décodée avant usage */
+  S.vmCharger = (cle, src) => { window.__vmArrets[cle] = src; const i = new Image(); i.src = src; return i.decode().then(() => [i.naturalWidth, i.naturalHeight]); };
+  S.vmPreparer = cle => { const d = injecter(); if (!d) return null; const im = d.querySelector('#vm-img'); if (im.dataset.cle !== cle) { im.src = window.__vmArrets[cle] || ''; im.dataset.cle = cle; } return im.decode().then(() => true); };
   const a = S.appliquer;
-  S.appliquer = e => { const p = a(e); try { if (e && e.vm != null) { const d = injecter(); if (d && d.dataset.v !== e.vm) { d.firstChild.innerHTML = e.vm; d.dataset.v = e.vm; } } } catch (x) { /* calque facultatif */ } return p; };
+  S.appliquer = e => { const p = a(e); try { if (e && e.vm != null) { const d = injecter(); if (d) {
+    if (d.dataset.v !== e.vm) { d.querySelector('#vm-svg').innerHTML = e.vm; d.dataset.v = e.vm; }
+    const im = d.querySelector('#vm-img');
+    if (e.vmImg) { if (im.dataset.cle !== e.vmImg.cle) { im.src = window.__vmArrets[e.vmImg.cle] || ''; im.dataset.cle = e.vmImg.cle; } im.style.display = 'block'; im.style.transform = `scale(${e.vmImg.s})`; im.style.filter = e.vmImg.filtre || ''; }
+    else if (im.style.display !== 'none') im.style.display = 'none';
+  } } } catch (x) { /* calque facultatif */ } return p; };
 }
 
 /* ---------------------------------------------------------------- état du calque (Node), une image = un pas */
-async function installer(st) {
-  st.vm = { etq: null, cpt: { n: 0, f0: null, fPop: -1e9, cache: null }, chrono: { f0: null, fFin: null, fCache: null }, msg: null, st: null, halo: null, carte: null, noir: [], resolus: {}, bascules: {} };
+async function installer(st, o = {}) {
+  st.version = CONFIG.versions[o.version || 'complete'];
+  if (!st.version) throw new Error('Version inconnue : ' + o.version);
+  st.court = !!st.version.court;
+  st.vm = { etq: null, cpt: { n: 0, f0: null, fPop: -1e9, cache: null, fJauge: null }, chrono: { f0: null, fFin: null, fCache: null }, msg: null, st: null, halo: null, carte: null, img: null, noir: [], resolus: {}, bascules: {}, rappels: {}, cadres: [], temps: {} };
   const etat0 = st.etat.bind(st);
-  st.etat = () => { const e = etat0(); e.vm = svgImage(st); return e; };
+  st.etat = () => { const e = etat0(); e.vm = svgImage(st); e.vmImg = imageArret(st); return e; };
   await st.contexte.addInitScript(installerCalqueSVG);
   await st.page.evaluate(installerCalqueSVG);
   /* messages de l'application (toasts) masqués : leur durée à l'image dépendrait de la vitesse de rendu (minuteries en temps réel) */
   await st.page.addStyleTag({ content: '#toast-root{display:none !important}' });
   /* largeurs nécessaires au dessin */
   const L = [];
-  PROBLEMES.forEach(r => { L.push([r.etiquette, 32.2]); if (r.sousTitre) { L.push([sansEtoiles(r.sousTitre[0]), 46.3]); L.push([r.sousTitre[1], 30]); } });
+  PROBLEMES.forEach(r => { L.push([r.etiquette, 32.2]); [r.sousTitre, r.sousTitre2, r.sousTitreCourt].forEach(x => { if (x) { L.push([sansEtoiles(x[0]), 46.3]); L.push([x[1], 30]); } }); });
+  [30, 90, 150].forEach(s => { const x = CONFIG.sousTitreTemps(s); L.push([sansEtoiles(x[0]), 46.3], [x[1], 30]); });
   for (let n = 0; n <= NB; n++) L.push([CONFIG.compteur + `${n} / ${NB}`, 29]);
-  L.push([CONFIG.chrono.mention, 21], ['0:00', 32], [CONFIG.chrono.fin, 26]);
+  L.push([CONFIG.chrono.mention, 21], ['0:00', 32], [CONFIG.chrono.fin, 26], [CONFIG.jauge.mot, CONFIG.jauge.tailleMot]);
   await mesurer(st, L);
+  /* images d'arrêt de la vidéo des problèmes : celles qui sont là sont chargées, les autres sont remplacées par le carton provisoire */
+  const R = CONFIG.rappel, dossier = o.arrets || R.dossier;
+  st.arrets = {}; st.arretsDossier = dossier; st.arretsFiltre = o.arretsGris ? R.filtreEssai : R.filtre;
+  for (const r of PROBLEMES) {
+    const f = path.join(dossier, R.fichier(r.n)); if (!fs.existsSync(f)) continue;
+    const ext = path.extname(f).slice(1).toLowerCase(), src = `data:image/${ext === 'jpg' ? 'jpeg' : ext};base64,` + fs.readFileSync(f).toString('base64');
+    const dim = await st.page.evaluate(([c, s]) => window.__studio.vmCharger(c, s), ['a' + r.n, src]);
+    if (dim[0] !== W || dim[1] !== H) console.log(`  attention : ${path.basename(f)} mesure ${dim[0]} × ${dim[1]} (attendu ${W} × ${H}) : l'image sera étirée`);
+    st.arrets[r.n] = { cle: 'a' + r.n, fichier: path.basename(f) };
+  }
+  const nA = Object.keys(st.arrets).length;
+  if (!st.o.silencieux) console.log(nA === NB ? `  images d'arrêt : ${NB} sur ${NB} (${dossier})` : `  images d'arrêt : ${nA} sur ${NB} dans ${dossier} — carton provisoire pour ${PROBLEMES.filter(r => !st.arrets[r.n]).map(r => r.n).join(', ')}`);
   await st.appliquer(false);
+}
+
+function imageArret(st) {
+  const I = st.vm.img, f = st.f; if (!I || f < I.f0) return null;
+  const k = borne((f - I.f0) / Math.max(1, I.n));
+  return { cle: I.cle, s: +(1 + CONFIG.rappel.derive * k).toFixed(5), filtre: st.arretsFiltre || '' };
 }
 
 function svgImage(st) {
@@ -216,11 +318,13 @@ function svgImage(st) {
     let op = g.o; if (E.f1 != null && f >= E.f1) op *= 1 - lisse(k(E.f1, 0.27));
     if (op > 0.001) s += etiquetteSVG(E.txt, 50, v, { dx: g.dx, s: saut, op });
   }
-  /* compteur */
+  /* compteur et jauge de risque */
   const K = V.cpt;
   if (K.f0 != null && f >= K.f0 && !(K.cache != null && f >= K.cache)) {
-    const sc = f >= K.fPop ? 1 + 0.13 * (1 - easeOut(k(K.fPop, 0.5))) : 1;
-    s += `<g opacity="${easeOut(k(K.f0, 0.3)).toFixed(3)}">${compteurSVG(K.n, sc)}</g>`;
+    const sc = f >= K.fPop ? 1 + 0.13 * (1 - easeOut(k(K.fPop, 0.5))) : 1, J = CONFIG.jauge;
+    let restants = Math.round(J.crans * (1 - K.n / NB)), kj = f >= K.fPop && K.n > 0 ? easeOut(k(K.fPop, 0.5)) : null;
+    if (K.fJauge != null && K.n === 0) restants = Math.min(restants, Math.floor(borne((f - K.fJauge) / (0.9 * ips)) * J.crans + 1e-6));   /* à l'ouverture : la jauge se remplit */
+    s += `<g opacity="${easeOut(k(K.f0, 0.3)).toFixed(3)}">${compteurSVG(K.n, sc, { restants, k: kj })}</g>`;
   }
   /* chronomètre */
   const Ch = V.chrono;
@@ -239,8 +343,8 @@ function svgImage(st) {
 }
 
 /* ---------------------------------------------------------------- outils de mise en scène */
-/* sous-titre (au moins 3 s à l'écran ; jamais deux à la fois) */
-async function tenir(st, min = 3.05) { const S = st.vm.st; if (!S || S.f1 != null) return; const vu = (st.f - S.f0) / st.ips; if (vu < min) await st.attendre(min - vu); }
+/* sous-titre (au moins sousTitreMin s à l'écran ; jamais deux à la fois) */
+async function tenir(st, min) { const S = st.vm.st; if (!S || S.f1 != null) return; if (min == null) min = st.version.sousTitreMin; const vu = (st.f - S.f0) / st.ips; if (vu < min) await st.attendre(min - vu); }
 async function sousTitre(st, l1, l2) {
   await mesurer(st, [[sansEtoiles(l1), 46.3]].concat(l2 ? [[l2, 30]] : []));
   const S = st.vm.st; let f0 = st.f;
@@ -257,34 +361,28 @@ async function boiteDe(st, cible, o = {}) {
   if (!b) throw new Error('Boîte introuvable : ' + cible);
   return b;
 }
-async function unionBoites(st, cibles) {
-  const B = []; for (const c of cibles) B.push(await st.boite(c));
+const estBoite = c => c && typeof c === 'object' && 'width' in c;
+async function unionBoites(st, cibles, o = {}) {
+  const B = []; for (const c of cibles) B.push(estBoite(c) ? c : await boiteDe(st, c, o));
   const x = Math.min(...B.map(b => b.x)), y = Math.min(...B.map(b => b.y)), x2 = Math.max(...B.map(b => b.x + b.width)), y2 = Math.max(...B.map(b => b.y + b.height));
   return { x, y, width: x2 - x, height: y2 - y };
 }
+/* boîte du CONTENU (coordonnées à 1×, quel que soit le cadre en cours) : { x, y, w, h } */
+async function boiteC(st, cible, o = {}) { const b = Array.isArray(cible) ? await unionBoites(st, cible, o) : estBoite(cible) ? cible : await boiteDe(st, cible, o); const p = st.versContenu(b.x, b.y), s = st.rect().s; return { x: p.x, y: p.y, w: b.width / s, h: b.height / s }; }
+const enflerC = (b, mx, my = mx) => ({ x: b.x - mx, y: b.y - my, w: b.w + 2 * mx, h: b.h + 2 * my });
 /* halo orange autour d'une boîte d'écran (ou d'un élément), `duree` s ; la caméra ne bouge pas pendant ce temps */
+const boiteHalo = (b0, p) => { const b = { x: borne(b0.x - p, 8, W - 20), y: borne(b0.y - p, 8, H - 20) }; b.width = Math.min(W - 8, b0.x + b0.width + p) - b.x; b.height = Math.min(H - 8, b0.y + b0.height + p) - b.y; return b; };
 async function halo(st, cible, duree = 1.6, o = {}) {
-  const b0 = cible && typeof cible === 'object' && 'width' in cible ? cible : await boiteDe(st, cible, o);
-  const p = o.marge != null ? o.marge : 10;
-  const b = { x: borne(b0.x - p, 8, W - 20), y: borne(b0.y - p, 8, H - 20) }; b.width = Math.min(W - 8, b0.x + b0.width + p) - b.x; b.height = Math.min(H - 8, b0.y + b0.height + p) - b.y;
-  st.vm.halo = { b, f0: st.f, f1: null };
+  const b0 = estBoite(cible) ? cible : await boiteDe(st, cible, o);
+  st.vm.halo = { b: boiteHalo(b0, o.marge != null ? o.marge : 10), f0: st.f, f1: null };
   await st.attendre(Math.max(0.3, duree - 0.3));
   st.vm.halo.f1 = st.f; await st.attendre(0.3);
   st.vm.halo = null;
 }
 /* halo qui reste pendant la bascule au vert : renvoie la fonction qui l'éteint */
 function haloDebut(st, b0, marge = 10) {
-  const b = { x: borne(b0.x - marge, 8, W - 20), y: borne(b0.y - marge, 8, H - 20) }; b.width = Math.min(W - 8, b0.x + b0.width + marge) - b.x; b.height = Math.min(H - 8, b0.y + b0.height + marge) - b.y;
-  st.vm.halo = { b, f0: st.f, f1: null };
+  st.vm.halo = { b: boiteHalo(b0, marge), f0: st.f, f1: null };
   return async () => { if (!st.vm.halo) return; st.vm.halo.f1 = st.f; await st.attendre(0.3); st.vm.halo = null; };
-}
-/* zoom sur une boîte du contenu (coordonnées à 1×), centrée dans la zone utile ; o.ancre = { x, ecran } : le point x du contenu est placé à l'abscisse `ecran` ;
-   o.haut : ordonnée du contenu placée en haut de l'image (au lieu du centrage vertical) */
-async function zoomBoite(st, b, echelle, duree = 1.0, o = {}) {
-  const yZ = (ZONE.haut + ZONE.bas) / 2 + (o.dy || 0), uc = { x: b.x + b.width / 2 + (o.dx || 0), y: b.y + b.height / 2 };
-  const cy = o.haut != null ? o.haut + H / (2 * echelle) : uc.y + H / (2 * echelle) - yZ / echelle;
-  const cx = o.ancre ? o.ancre.x - o.ancre.ecran / echelle + W / (2 * echelle) : uc.x;
-  await st.zoom({ x: cx, y: cy }, echelle, duree);
 }
 /* caméra sur un cadre du contenu k = { s, rx, ry } (coin haut gauche à l'échelle s) ; duree 0 : posé d'un coup (en coulisse, derrière un noir) */
 async function cadreCoin(st, k, duree) {
@@ -293,34 +391,134 @@ async function cadreCoin(st, k, duree) {
   else st.cam = { s: k.s, cx: k.rx + W / (2 * k.s), cy: k.ry + H / (2 * k.s) };
   st.journal.zooms.push({ cible: `cadre ${Math.round(k.rx)},${Math.round(k.ry)}`, echelle: +k.s.toFixed(2), debut: t0, atteint: +st.t.toFixed(3), fin: null });
 }
-/* passage à durée imposée : l'action est complétée par une attente jusqu'à `duree` s.
-   Les durées sont celles de la première version du film : bascules et chronomètre restent aux mêmes instants
-   (les déplacements du curseur durent selon la distance à l'écran, qui change avec le cadre) */
-async function dans(st, duree, action) {
-  const f0 = st.f, N = st.n(duree);
-  await action();
-  const reste = N - (st.f - f0);
-  if (reste < 0) throw new Error(`passage trop long : ${st.f - f0} images pour ${N} prévues (${duree} s)`);
-  await st.images(reste);
-}
-const cadre = (st, cible, echelle, o = {}) => cadrer(st, cible, echelle, Object.assign({ haut: ZONE.haut, bas: ZONE.bas }, o));
 /* curseur posé juste sous un élément (jamais sur le texte commenté) */
 async function curseurSous(st, cible, duree = 0.6, o = {}) {
-  const b = cible && typeof cible === 'object' && 'width' in cible ? cible : await st.boite(cible);
-  await st.deplacer(b.x + Math.min(b.width * (o.fx != null ? o.fx : 0.45), 360), b.y + b.height + (o.dy != null ? o.dy : 20), duree);
+  const b = estBoite(cible) ? cible : await st.boite(cible);
+  await st.deplacer(b.x + Math.min(b.width * (o.fx != null ? o.fx : 0.45), 520), b.y + b.height + (o.dy != null ? o.dy : 20), duree);
 }
+/* clic au point du curseur, puis clic sur une cible : comme studio.clic, mais le cadre ne bouge jamais (le studio dézoome
+   de lui-même avant un clic de navigation ; ici chaque cadre est choisi par la scène) */
+async function clicIci(st, o = {}) {
+  st.ring = { f0: st.f, x: st.cur.x, y: st.cur.y };
+  await st.images(st.n(0.1));
+  await st.page.mouse.click(st.cur.x, st.cur.y);
+  await st.page.waitForLoadState('domcontentloaded').catch(() => {});
+  await st.stable().catch(() => {});
+  await st.appliquer(false);
+  await st.images(st.n(o.apres != null ? o.apres : 0.15));
+}
+async function cliquer(st, cible, o = {}) { await st.vers(cible, o.duree); await clicIci(st, o); }
 async function nettoyer(st) { await st.coulisse(p => p.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); document.querySelectorAll('details.menu[open]').forEach(d => d.removeAttribute('open')); })); }
-const rampePermise = st => st.vm.chrono.f0 == null || st.vm.chrono.fFin != null;
+const rampePermise = st => st.vm.chrono.f0 == null || st.vm.chrono.fFin != null;   /* aucune accélération tant que le chronomètre tourne */
+const hautDePage = p => p.evaluate(() => { (document.scrollingElement || document.documentElement).scrollTop = 0; });
 
-/* fondus au noir de la vidéo d'ouverture : 0,367 s d'assombrissement, une image noire, 0,4 s d'éclaircissement */
+/* =====================================================================
+   CADRAGE : jamais d'étiquette ni de pastille posée à moitié sur un texte.
+   Les textes visibles de l'application sont relevés (à 1×), puis le cadre
+   demandé est déplacé de quelques dizaines de pixels jusqu'à ce que les
+   incrustations (étiquette, compteur et jauge, chronomètre, message) ne
+   coupent plus aucun texte : dessous en entier, ou à côté. Le dessin des
+   incrustations peut donc changer (CONFIG.jauge) sans reprendre les scènes.
+   ===================================================================== */
+function releverTextes() {
+  const out = [], LW = innerWidth, LH = innerHeight;
+  const voir = (el, b, txt, racine) => {
+    if (b.width < 2 || b.height < 2 || b.right <= 0 || b.bottom <= 0 || b.left >= LW || b.top >= LH) return;
+    const cx = Math.min(LW - 1, Math.max(0, b.left + b.width / 2)), cy = Math.min(LH - 1, Math.max(0, b.top + b.height / 2));
+    const top = document.elementFromPoint(cx, cy); if (!top) return;
+    let p = 1;
+    if (!(top === el || el.contains(top) || top.contains(el))) { if (racine === 'app' && top.closest('#modal-root')) p = top.closest('.modal') ? 0 : 0.25; else p = 0; }   /* derrière la fenêtre : caché ; derrière son voile : atténué */
+    else if (racine === 'app' && top.closest('#modal-root')) p = 0;
+    if (p) out.push({ x: b.left, y: b.top, w: b.width, h: b.height, p, t: txt.slice(0, 36) });
+  };
+  for (const id of ['app', 'modal-root']) {
+    const racine = document.getElementById(id); if (!racine) continue;
+    const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) {
+      const txt = n.nodeValue.trim(); if (!txt) continue;
+      const el = n.parentElement; if (!el) continue;
+      const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
+      const r = document.createRange(); r.selectNodeContents(n);
+      for (const b of r.getClientRects()) voir(el, b, txt, id);
+    }
+    racine.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea').forEach(el => { const v = el.value || el.placeholder || ''; if (v) voir(el, el.getBoundingClientRect(), '[champ] ' + v, id); });
+  }
+  return out;
+}
+async function textes(st) {
+  let T = [];
+  await st.coulisse(async p => { const cam = st.cam; st.cam = { s: 1, cx: W / 2, cy: H / 2 }; await st.appliquer(false); T = await p.evaluate(releverTextes); st.cam = cam; });
+  return T;
+}
+/* rectangles d'écran des incrustations du problème r ; o : { chrono, message, sousTitre: [l1, l2] | null } */
+function zones(st, r, o = {}) {
+  const Z = [], m = 5, V = st.vm;
+  Z.push({ nom: 'étiquette', x: 40 - m, y: 50 - m, w: largeurEtiquette(r.etiquette) + 2 * m, h: 64 + 2 * m, p: 1 });
+  const c = geoCompteur(NB); Z.push({ nom: 'compteur', x: c.x0 - m, y: 50 - m, w: c.bw + 2 * m, h: c.h + 2 * m, p: 1 });
+  if (o.chrono != null ? o.chrono : true) { const g = geoChrono(); Z.push({ nom: 'chronomètre', x: g.x0 - m, y: g.y - m, w: g.bw + 2 * m, h: 55 + 2 * m, p: 1 }); }
+  if (o.message || (o.message == null && V.msg && V.msg.f1 == null)) { const g = geoMessage(CONFIG.chrono.fin); Z.push({ nom: 'message', x: g.x0 - m, y: g.y - m, w: g.bw + 2 * m, h: 52 + 2 * m, p: 1 }); }
+  const s = o.sousTitre !== undefined ? o.sousTitre : (V.st && V.st.f1 == null ? [V.st.l1, V.st.l2] : (st.court && r.sousTitreCourt) || r.sousTitre);
+  if (s) { const g = geoSousTitre(s[0], s[1]); Z.push({ nom: 'sous-titre', x: g.x0 - m, y: g.y0 - m, w: g.bw + 2 * m, h: g.h + 2 * m, p: 0.1 }); }
+  return Z;
+}
+/* coût d'un cadre : surface de texte coupée par une incrustation (un texte entièrement dessous ne compte pas) */
+function coutCadre(k, T, Z) {
+  let cout = 0, dur = 0; const P = [];
+  for (const t of T) {
+    let x = (t.x - k.rx) * k.s, y = (t.y - k.ry) * k.s, x2 = x + t.w * k.s, y2 = y + t.h * k.s;
+    x = Math.max(0, x); y = Math.max(0, y); x2 = Math.min(W, x2); y2 = Math.min(H, y2);
+    if (x2 - x < 2 || y2 - y < 2) continue;
+    const aire = (x2 - x) * (y2 - y);
+    for (const z of Z) {
+      const ix = Math.min(x2, z.x + z.w) - Math.max(x, z.x), iy = Math.min(y2, z.y + z.h) - Math.max(y, z.y);
+      if (ix <= 0.5 || iy <= 0.5) continue;
+      const inter = ix * iy, reste = aire - inter; if (reste < 0.05 * aire) continue;
+      const c = Math.min(inter, reste) * t.p * z.p; cout += c; if (z.p >= 1) { dur += c; if (c >= 30) P.push({ texte: t.t, zone: z.nom, aire: Math.round(c) }); }
+    }
+  }
+  return { cout, dur, P };   /* dur : sous l'étiquette, le compteur, le chronomètre ou le message (le sous-titre, en bas, compte dix fois moins) */
+}
+/* cherche le cadre : o.boite (contenu) placée au centre de la zone utile (ou o.ecran { x, y }), échelle o.s, puis déplacée
+   (o.jeu { x, y } px d'écran) jusqu'au cadre le plus calme ; o.garder : boîtes du contenu qui doivent rester entièrement
+   visibles, hors de toute incrustation ; o.textes2 : textes d'un second état de la page vu au même cadre */
+async function chercherCadre(st, r, o) {
+  const T = (o.textes || await textes(st)).concat(o.textes2 || []), Z = zones(st, r, o.zones || {});
+  const s = o.s, vw = W / s, vh = H / s, B = o.boite;
+  const G = (o.garder || [B]).map(b => enflerC(b, o.marge != null ? o.marge : 14 / s));
+  const e = o.ecran || {}, ex = e.x != null ? e.x : W / 2, ey = e.y != null ? e.y : (ZONE.haut + ZONE.bas) / 2;
+  const rx0 = B.x + B.w / 2 - ex / s, ry0 = B.y + B.h / 2 - ey / s;
+  const jx = o.jeu && o.jeu.x != null ? o.jeu.x : 240, jy = o.jeu && o.jeu.y != null ? o.jeu.y : 200;
+  let best = null;
+  for (let dy = -jy; dy <= jy; dy += 3) for (let dx = -jx; dx <= jx; dx += 8) {
+    const k = { s, rx: borne(rx0 + dx / s, 0, W - vw), ry: borne(ry0 + dy / s, 0, H - vh) };
+    let ok = true;
+    for (const g of G) { const x = (g.x - k.rx) * s, y = (g.y - k.ry) * s, w = g.w * s, h = g.h * s; if (x < 4 || y < 4 || x + w > W - 4 || y + h > H - 4) { ok = false; break; } for (const z of Z) if (x < z.x + z.w && x + w > z.x && y < z.y + z.h && y + h > z.y) { ok = false; break; } if (!ok) break; }
+    if (!ok) continue;
+    const c = coutCadre(k, T, Z).cout + 0.004 * (dx * dx + dy * dy);   /* à calme égal : le plus près du cadre demandé */
+    if (!best || c < best.c) best = { k, c };
+  }
+  if (!best) { const k = { s, rx: borne(rx0, 0, W - vw), ry: borne(ry0, 0, H - vh) }; console.log(`  attention (cadre ${o.nom || ''}, problème ${r.n}) : sujet impossible à garder hors des incrustations à ${s}× ; cadre demandé gardé`); return k; }
+  const d = coutCadre(best.k, T, Z); st.vm.cadres.push({ probleme: r.n, cadre: o.nom || '', echelle: s, rx: Math.round(best.k.rx), ry: Math.round(best.k.ry), coupe: Math.round(d.dur), textes: d.P.slice(0, 6) });
+  if (d.dur > 200 && !st.o.silencieux) console.log(`  cadre « ${o.nom || ''} » (problème ${r.n}) : texte encore coupé (${Math.round(d.dur)}) : ${d.P.sort((a, b) => b.aire - a.aire).slice(0, 4).map(x => `« ${x.texte} » sous ${x.zone}`).join(' ; ')}`);
+  return best.k;
+}
+/* contrôle du cadre en cours, au moment de la bascule : noté dans le minutage (cadres), signalé s'il coupe un texte */
+async function controlerCadre(st, r, nom) {
+  const T = await textes(st), k = st.rect(), Z = zones(st, r, {}), d = coutCadre(k, T, Z);
+  st.vm.cadres.push({ probleme: r.n, cadre: nom, echelle: +k.s.toFixed(2), rx: Math.round(k.rx), ry: Math.round(k.ry), coupe: Math.round(d.dur), textes: d.P.slice(0, 6), temps: +st.t.toFixed(2) });
+  if (d.dur > 200 && !st.o.silencieux) console.log(`  attention, ${nom} du problème ${r.n} (${st.t.toFixed(1)} s) : texte coupé par une incrustation (${Math.round(d.dur)}) : ${d.P.sort((a, b) => b.aire - a.aire).slice(0, 4).map(x => `« ${x.texte} » sous ${x.zone}`).join(' ; ')}`);
+}
+
+/* fondus au noir de la vidéo de l'utilisateur : 0,367 s d'assombrissement, une image noire, 0,4 s d'éclaircissement */
 /* chaque fondu est noté (st.vm.fondus, en images) : controle.js les reconnaît comme noirs voulus */
 const noterFondu = (st, f0, f1) => { const F = st.vm.fondus = st.vm.fondus || []; const d = F[F.length - 1]; if (d && f0 <= d[1] + 1) d[1] = Math.max(d[1], f1); else F.push([f0, f1]); };
 async function versNoir(st, d = 0.367) { const N = Math.max(1, st.n(d)), f0 = st.f; st.vm.noir.push({ f0, f1: f0 + N, fn: x => x }); await st.images(N); st.vm.noir.push({ f0: st.f, f1: 1e12, fn: () => 1 }); await st.images(1); noterFondu(st, f0, st.f); }
 async function depuisNoir(st, d = 0.4) { const N = Math.max(1, st.n(d)), f0 = st.f; st.vm.noir = [{ f0, f1: f0 + N, fn: x => 1 - x }]; await st.images(N); st.vm.noir = []; noterFondu(st, f0, st.f); }
 
-/* bascule au vert de l'étiquette en cours + saut du compteur ; arrêt du chronomètre si c'est la scène prévue */
+/* bascule au vert de l'étiquette en cours + saut du compteur + un cran de moins à la jauge ; arrêt du chronomètre si c'est la scène prévue */
 async function resoudre(st, r, apres = 0.6) {
   const V = st.vm;
+  await controlerCadre(st, r, 'bascule');
   V.etq.fVert = st.f; V.cpt.n = Object.keys(V.resolus).length + 1; V.cpt.fPop = st.f; V.resolus[r.n] = true; V.bascules[r.n] = st.f;
   if (r.scene === CONFIG.chrono.arretApres && V.chrono.f0 != null && V.chrono.fFin == null) {
     V.chrono.fFin = st.f;
@@ -329,37 +527,49 @@ async function resoudre(st, r, apres = 0.6) {
   await st.attendre(apres);
 }
 
-/* carton d'un problème : fond chaud, étiquette rouge centrée (agrandie), fondus au noir ; `pendant` s'exécute dans le noir.
-   Puis l'application revient ; l'étiquette entre en haut à gauche (même glissement), le sous-titre 0,43 s après le noir. */
-async function carton(st, r, pendant, o = {}) {
-  await effacerSousTitre(st);
-  if (st.vm.etq && st.vm.etq.f1 == null) st.vm.etq.f1 = st.f;
-  await versNoir(st);
-  st.cacherCurseur();
-  st.vm.halo = null; st.vm.msg = st.vm.msg && st.vm.msg.f1 == null ? Object.assign(st.vm.msg, { f1: st.f }) : st.vm.msg;
-  const ech = 1.5, txt = r.etiquette, w = largeur(txt, 32.2), bw = 14 + 40 + 13 + w + 40;
-  st.vm.carte = { f0: st.f, dessin: (t) => {
-    const g = glisse(t, 0.3, 26 * ech);
-    const cx = 41.5 + (bw - 3) / 2;
-    return fondChaud() + `<g transform="translate(${r1(960 - cx * ech + g.dx)} ${r1(540 - 82 * ech)}) scale(${ech})">${etiquetteSVG(txt, 50, 0, { op: g.o })}</g>`;
+/* ---------------------------------------------------------------- rappel et réponse (un segment chacun) */
+/* RAPPEL : l'image figée du problème (ou le carton provisoire), plein écran, l'étiquette rouge au centre ; finit sur l'image noire */
+async function rappel(st, r) {
+  const V = st.vm, v = st.version.rappel, R = CONFIG.rappel, A = st.arrets[r.n];
+  st.cacherCurseur(); V.halo = null; V.etq = null; if (V.msg && V.msg.f1 == null) V.msg.f1 = st.f - 1000;
+  if (A) await st.coulisse(p => p.evaluate(c => window.__studio.vmPreparer(c), A.cle));
+  const total = st.n(v.entree) + st.n(v.tenue) + st.n(v.sortie) + 1, ech = R.etiquette.echelle, txt = r.etiquette, bw = largeurEtiquette(txt), cx = 41.5 + (bw - 3) / 2, tE = Math.min(0.3, v.entree + 0.05);
+  V.carte = { f0: st.f, dessin: t => {
+    const g = glisse(t, tE, 26 * ech);
+    return (A ? (R.voile > 0 ? `<rect width="${W}" height="${H}" fill="#000" opacity="${R.voile}"/>` : '') : fondProvisoire()) +
+      `<g transform="translate(${r1(960 - cx * ech + g.dx)} ${r1(R.etiquette.y - 82 * ech)}) scale(${ech})">${etiquetteSVG(txt, 50, 0, { op: g.o })}</g>`;
   } };
-  await depuisNoir(st);
-  await st.attendre(o.duree != null ? o.duree : 1.5);
-  await versNoir(st);
-  st.vm.carte = null;
-  await st.coulisse(async (p, s) => { s.cam = { s: 1, cx: W / 2, cy: H / 2 }; if (pendant) await pendant(p, s); await p.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && !a.closest('#modal-root')) a.blur(); document.querySelectorAll('details.menu[open]').forEach(d => d.removeAttribute('open')); }); await s.stable(); });
-  if (st.vm.chrono.f0 == null && o.demarrer) st.vm.chrono.f0 = st.f;   /* le chronomètre part avec le tableau de bord */
+  V.img = A ? { cle: A.cle, f0: st.f, n: total } : null;
+  V.rappels[r.n] = { debut: st.f, image: A ? A.fichier : null };
+  await depuisNoir(st, v.entree);
+  await st.attendre(v.tenue);
+  await versNoir(st, v.sortie);
+  V.rappels[r.n].noir = st.f - 1;   /* l'image noire entre le rappel et la réponse */
+  V.carte = null; V.img = null;
+}
+/* RÉPONSE : l'application ; la scène se met dans le bon état pendant le noir (preparer), puis joue ; finit sur l'image noire */
+async function reponse(st, r) {
+  const V = st.vm, sc = SCENES[r.scene]; if (!sc) throw new Error(`Scène inconnue « ${r.scene} » (problème ${r.n}) : ${Object.keys(SCENES).join(', ')}`);
+  V.carte = null; V.img = null; V.halo = null;
+  await st.coulisse(async (p, s) => { s.cam = { s: 1, cx: W / 2, cy: H / 2 }; await s.appliquer(false); if (sc.preparer) await sc.preparer(st, r, p); await p.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && !a.closest('#modal-root')) a.blur(); document.querySelectorAll('details.menu[open]').forEach(d => d.removeAttribute('open')); }); await s.stable(); });
+  if (V.chrono.f0 == null && r.n === 1) V.chrono.f0 = st.f;   /* le chronomètre part avec le premier écran de l'application */
   st.montrerCurseur();
-  const f0 = st.f;
-  st.vm.etq = { txt, f0: f0 + st.n(0.43), fVert: null, f1: null };
+  V.rappels[r.n] = Object.assign(V.rappels[r.n] || {}, { reponse: st.f });
+  V.etq = { txt: r.etiquette, f0: st.f + st.n(0.43), fVert: null, f1: null };
   await depuisNoir(st);
-  const ligne = r.sousTitre || [];
+  const ligne = (st.court && r.sousTitreCourt) || r.sousTitre || [];
   if (ligne.length) { await st.attendre(Math.max(0, 0.43 - 0.4)); await sousTitre(st, ligne[0], ligne[1]); }
+  await sc.jouer(st, r);
+  if (V.bascules[r.n] == null) throw new Error(`La scène « ${r.scene} » n'a pas résolu le problème ${r.n}`);
+  await effacerSousTitre(st);
+  await versNoir(st);
+  V.rappels[r.n].fin = st.f; V.etq = null; V.halo = null; if (V.msg && V.msg.f1 == null) V.msg.f1 = st.f - 1000;
+  st.cacherCurseur();
 }
 
 /* ---------------------------------------------------------------- préparation, ouverture */
-async function preparer(st) {
-  await installer(st);
+async function preparer(st, o) {
+  await installer(st, o);
   await st.coulisse(async p => {
     await p.waitForSelector('#login-code, .shell');
     await p.fill('#login-code', CODE); await p.click('form[data-form="loginCode"] button[type=submit]'); await p.waitForSelector('.shell');
@@ -369,424 +579,521 @@ async function preparer(st) {
   if (!st.adam) throw new Error('Adam BOUKILI absent de la base');
 }
 
+/* carton d'ouverture ; le compteur à 0 / 10 arrive, la jauge de risque se remplit ; finit sur l'image noire */
 async function ouverture(st) {
   st.cacherCurseur();
-  const O = CONFIG.ouverture;
+  const O = CONFIG.ouverture, c = st.court, V = st.vm, q = c ? 0.6 : 1;
   await mesurer(st, [[O.l1, 80], [O.l2, 80]]);
-  st.vm.noir = [{ f0: 0, f1: st.n(0.4), fn: x => 1 - x }]; noterFondu(st, 0, st.n(0.4));
-  st.vm.carte = { f0: st.f, dessin: (t) => {
-    const a1 = borne((t - 0.3) / 0.5), a2 = borne((t - 1.3) / 0.5), a3 = borne((t - 2.2) / 0.6);
+  V.noir = [{ f0: 0, f1: st.n(0.4), fn: x => 1 - x }]; noterFondu(st, 0, st.n(0.4));
+  V.carte = { f0: st.f, dessin: (t) => {
+    const a1 = borne((t - 0.3 * q) / 0.5), a2 = borne((t - 1.2 * q) / 0.5), a3 = borne((t - 2.0 * q) / 0.6);
     return fondChaud() +
       `<text x="960" y="430" font-size="80" font-weight="700" fill="#fff" text-anchor="middle" opacity="${a1.toFixed(3)}">${esc(O.l1)}</text>` +
       `<text x="960" y="530" font-size="80" font-weight="700" fill="#fff" text-anchor="middle" opacity="${a2.toFixed(3)}">${esc(O.l2)}</text>` +
       `<rect x="${r1(960 - 180 * a3)}" y="583" width="${r1(360 * a3)}" height="3" fill="#f69c3c"/>` +
       `<text x="960" y="663" font-size="46" font-weight="500" fill="${C.orange}" text-anchor="middle" opacity="${a3.toFixed(3)}">${esc(O.date)}</text>`;
   } };
-  st.vm.cpt = { n: 0, f0: st.f + st.n(2.6), fPop: -1e9, cache: null };
-  await st.attendre(O.prevu);   /* le carton reste affiché jusqu'au noir du premier problème */
+  V.cpt = { n: 0, f0: st.f + st.n(2.3 * q), fPop: -1e9, cache: null, fJauge: st.f + st.n(2.6 * q) };
+  await st.attendre(st.version.ouverture - 0.367 - 1 / st.ips);
+  await versNoir(st);
+  V.carte = null;
 }
 
 /* =====================================================================
-   SCÈNES (une par problème) — chacune reçoit r = { n, etiquette, sousTitre, ... }
+   SCÈNES (une par problème) : { preparer(st, r, page) en coulisse pendant le noir, jouer(st, r) }
    ===================================================================== */
 const JOURNEE = 'section.card:has(h2:has-text("Ma journée"))';
+const JOUR = 'section.day-panel';
 const ligneAdam = st => marquer(st, 'adam-ligne', () => [...document.querySelectorAll('.jour-row')].find(r => r.querySelector('.type-seance') && /BOUKILI Adam/.test(r.innerText)));
-const ligneCtrl = st => marquer(st, 'adam-ctrl', () => [...document.querySelectorAll('.jour-row')].find(r => r.querySelector('.type-ctrl') && /BOUKILI Adam/.test(r.innerText)));
-
-/* 1 · registre → « Ma journée » */
-async function sceneJournee(st, r) {
-  await carton(st, r, async () => { await st.page.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard'); }, { demarrer: true });
-  st.cur.x = 1180; st.cur.y = 700;
-  await st.attendre(1.6);
-  const ligne = await ligneAdam(st), texte = `${ligne} > div >> nth=0`;
-  const b = await boiteDe(st, texte, { texte: true });
-  await st.deplacer(b.x + 160, b.y + b.height + 30, 0.9);
-  /* badges « Aujourd'hui » et boutons hors champ à droite ; en haut, l'étiquette tombe dans le blanc entre les cartes
-     de chiffres (hors champ) et le titre « Ma journée », la pastille du chronomètre sur l'en-tête vide de la carte */
-  const h2 = await st.boite(`${JOURNEE} h2`);
-  await zoomBoite(st, { x: 150, y: b.y - 90, width: b.x + b.width - 150, height: b.height + 90 }, 1.6, 1.2, { ancre: { x: 1290, ecran: W }, haut: h2.y - 78 });
-  await curseurSous(st, texte, 0.6, { fx: 0.5, dy: 26 });
-  await st.attendre(0.6);
-  const fin = haloDebut(st, await boiteDe(st, texte, { texte: true }), 14);
-  await st.attendre(1.2);
-  await resoudre(st, r, 1.6);
-  await fin();
-  await st.attendre(0.4);
+async function versDossier(st, p, tab = 'plan') { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('patient', { id: st.adam, tab }); await hautDePage(p); }
+const ouvrirSeance = async (st, p) => { st.cam = { s: 1, cx: W / 2, cy: H / 2 }; await st.appliquer(false); await p.click('.page-actions [data-action="cureEnregistrer"]'); await st.stable(); };
+/* poids du jour retapé hors champ quand la fenêtre de séance est rouverte entre deux chapitres (ellipse : même saisie, même résultat à l'écran) */
+const poidsDuJour = async (st, p) => { await p.fill(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids); await p.evaluate(() => { const a = document.activeElement; if (a && a !== document.body) a.blur(); }); await st.stable(); };
+/* cadre de la fenêtre de séance pour le problème r : bandeau, encadré de réaction, poids, dose calculée (fenêtre ouverte) */
+async function cadreFenetre(st, r, o = {}) {
+  const enc = await boiteC(st, `${MODAL} .reac-encadre`), encT = await boiteC(st, `${MODAL} .reac-encadre`, { texte: true }), calc = await boiteC(st, `${MODAL} #calc-dose`), poids = await boiteC(st, `${MODAL} input[name="poids"]`);
+  const sujet = { x: enc.x, y: enc.y, w: enc.w, h: calc.y + calc.h - enc.y };
+  return chercherCadre(st, r, Object.assign({ nom: 'fenêtre de séance', boite: sujet, s: 1.55, ecran: { x: 812, y: 322 }, garder: [encT, calc, poids], jeu: { x: 120, y: 160 } }, o));
 }
 
-/* 2 · archives → un clic sur le nom : la liste des cures */
-async function sceneArchives(st, r) {
-  await carton(st, r, null);
-  /* durée fixe : le trajet du curseur dépend du cadre de fin du problème 1 */
-  await dans(st, 2.25, async () => {
-    await st.attendre(0.5);
-    await st.naviguer('[data-vs="adam-ligne"] button:has-text("BOUKILI Adam")', { attente: 1.0 });
-  });
-  st.cur.x = Math.min(st.cur.x, 1200);
-  /* deux cures voisines (S2, S6) : au-dessus d'elles, rien que des lignes de texte ; la barre de boutons et les « ⋯ » restent hors champ */
-  const r0 = 'tbody tr:has-text("28/04/2026 08:30")', r1_ = 'tbody tr:has-text("26/05/2026 08:30")';
-  await st.defiler(r0, { duree: 0.8, rampe: false, position: 0.45 });
-  const cellules = [`${r0} >> td >> nth=0`, `${r0} >> td >> nth=3`, `${r1_} >> td >> nth=0`, `${r1_} >> td >> nth=3`];
-  await zoomBoite(st, await unionBoites(st, cellules), 1.5, 1.1);
-  const u2 = await unionBoites(st, cellules);
-  await curseurSous(st, u2, 0.6, { fx: 0.5, dy: 24 });
-  const fin = haloDebut(st, u2, 6);
-  await st.attendre(1.2);
-  await resoudre(st, r, 1.0);
-  await fin();
-  await st.dezoom(0.7);
-  /* défilement court et lent (vitesse réelle) jusqu'à la cure n° 5 */
-  await st.defiler('tbody tr:has-text("15/09/2026 08:30")', { duree: 3.0, rampe: false, position: 0.4 });
-  await st.attendre(1.0);
-}
+const SCENES = {
+  /* 1 · planning tenu à la main → un fauteuil par enfant ; une séance de plus sur un créneau plein est refusée */
+  planning: {
+    async preparer(st, r, p) {
+      await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('planning'); await hautDePage(p);
+      const g = await boiteC(st, '.grid.c13'), l0 = await boiteC(st, `${JOUR} .card-body > .agenda-row:nth-child(1)`), l3 = await boiteC(st, `${JOUR} .card-body > .agenda-row:nth-child(4)`);
+      /* le calendrier et la journée côte à côte ; la fenêtre « Déplacer la séance » s'ouvrira dans le même cadre */
+      st.cadrePlanning = await chercherCadre(st, r, { nom: 'planning du jour', boite: { x: g.x, y: l0.y - 10, w: g.w, h: l3.y + l3.h - l0.y + 20 }, s: Math.min(1.44, (W - 56) / g.w), ecran: { y: 470 }, jeu: { x: 40, y: 220 } });
+      await cadreCoin(st, st.cadrePlanning, 0);
+    },
+    async jouer(st, r) {
+      const c = st.court, X = CONFIG.refus;
+      st.cur.x = 1330; st.cur.y = 640;
+      await st.attendre(D(st, 0.6, 0.3));
+      /* un fauteuil par enfant : les deux séances de 08:30 */
+      const l0 = `${JOUR} .card-body > .agenda-row:nth-child(1)`, l1 = `${JOUR} .card-body > .agenda-row:nth-child(2)`;
+      const b = await unionBoites(st, [`${l0} > .h`, await boiteDe(st, `${l0} > div:nth-of-type(1)`, { texte: true }), await boiteDe(st, `${l1} > div:nth-of-type(1)`, { texte: true })]);
+      await st.deplacer(b.x + b.width + 46, b.y + b.height / 2 + 8, 0.6);
+      await halo(st, b, D(st, 2.0, 1.4), { marge: 12 });
+      /* un autre enfant sur un créneau déjà pris : la séance de vendredi 10:00, que l'on tente d'avancer à mardi */
+      const j = await marquer(st, 'cal-jour', n => [...document.querySelectorAll('.cal [data-action="calJour"]')].find(x => (x.innerText || '').trim().split(/\s+/)[0] === n), X.jourCalendrier);
+      await cliquer(st, j, { apres: 0.25 });
+      await cliquer(st, `${JOUR} .agenda-row:has-text("${X.enfant}") [data-action="cureReporter"]`, { apres: 0.35 });
+      const s = st.rect().s, bd = await st.boite(`${MODAL} input[name="date"]`);
+      await st.deplacer(bd.x + 22 * s, bd.y + bd.height / 2, 0.5); await clicIci(st, { apres: 0.1 });
+      await st.taper(null, X.saisieJour, { rampe: false, caracteresParSeconde: 6, apres: 0.15 });
+      await st.coulisse(p => p.evaluate(() => { const m = document.getElementById('modal-root'); m.querySelector('[name=date]').dispatchEvent(new Event('change', { bubbles: true })); }));
+      await nettoyer(st);
+      await st.attendre(0.25);
+      /* le refus : les fauteuils sont pris ; le prochain créneau libre est proposé */
+      const hint = `${MODAL} #creneau-hint`;
+      const zone = await boiteC(st, [`${MODAL} input[name="date"]`, `${MODAL} input[name="heure"]`, hint]), bhC = await boiteC(st, [`${hint} > * >> nth=0`, `${hint} > * >> nth=1`]);
+      const k = await chercherCadre(st, r, { nom: 'refus du créneau', boite: { x: zone.x, y: zone.y - 30, w: zone.w, h: zone.h + 30 }, s: 1.8, garder: [bhC, await boiteC(st, `${MODAL} input[name="date"]`)], jeu: { x: 260, y: 200 } });
+      await cadreCoin(st, k, 0.8);
+      const bh = await unionBoites(st, [`${hint} > * >> nth=0`, `${hint} > * >> nth=1`]);
+      await curseurSous(st, bh, 0.5, { fx: 0.35, dy: 26 });
+      const fin = haloDebut(st, bh, 10);
+      await st.attendre(D(st, 1.2, 0.8));
+      await resoudre(st, r, D(st, 1.8, 1.3));
+      await fin();
+    }
+  },
 
-/* 3 · informations critiques → pastille de l'en-tête, puis encadré de la fenêtre de séance */
-/* cadre de la fenêtre de séance (problèmes 3, 4, 6, 7), mesuré une fois en coulisse depuis le dossier d'Adam : à 1,55×,
-   le titre de la fenêtre est hors de l'image, le texte du bandeau passe au-dessus de l'étiquette et du compteur,
-   l'encadré de réaction dessous, et le bord droit de l'encadré reste à gauche de la pastille du chronomètre */
-async function mesurerCadreFenetre(st) {
-  const cam = st.cam;
-  await st.coulisse(async p => { st.cam = { s: 1, cx: W / 2, cy: H / 2 }; await st.appliquer(false); await p.click('.page-actions [data-action="cureEnregistrer"]'); await st.stable(); });
-  const s = 1.55, bandeau = await boiteDe(st, `${MODAL} .callout`, { texte: true }), reac = await boiteDe(st, `${MODAL} .reac-encadre`, { texte: true }), enc = await st.boite(`${MODAL} .reac-encadre`);
-  const ryMin = bandeau.y + bandeau.height - 49 / s, ryMax = reac.y - 118 / s;
-  if (ryMin > ryMax) console.log(`  attention : cadre de la fenêtre de séance serré (${ryMin.toFixed(1)} > ${ryMax.toFixed(1)})`);
-  st.cadreFenetre = { s, rx: enc.x + enc.width - 1590 / s, ry: (ryMin + ryMax) / 2 };
-  /* cadre du bouton Enregistrer (problème 7), à 1,7× : bouton visible, titre hors de l'image ; l'étiquette et le compteur
-     tombent entre la ligne de calcul de la dose et les champs « N° de lot »… (seuls les intitulés de gauche passent dessous) */
-  const calc = await st.boite(`${MODAL} #calc-dose`), lot = await boiteDe(st, `${MODAL} .field:has(> input[name="lot"]) > label`, { texte: true });
-  st.cadreEnregistrer = { s: 1.7, rx: lot.x - 31, ry: calc.y + calc.height - 36 };
-  await st.coulisse(async p => { await p.evaluate(() => window.RYZE.closeModal()); await st.stable(); st.cam = cam; await st.appliquer(false); });
-}
+  /* 2 · registre papier → « Ma journée » : la ligne d'Adam */
+  journee: {
+    async preparer(st, r, p) {
+      await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard'); await hautDePage(p);
+      const ligne = await ligneAdam(st), b = await boiteC(st, `${ligne} > div >> nth=0`, { texte: true }), h2 = await boiteC(st, `${JOURNEE} h2`);
+      const carte = await boiteC(st, JOURNEE);
+      /* la carte « Ma journée » sur toute sa largeur : rien n'est coupé sur les côtés */
+      st.cadreJournee = await chercherCadre(st, r, { nom: 'Ma journée', boite: { x: carte.x, y: h2.y - 20, w: carte.w, h: 400 }, s: Math.min(1.47, (W - 8) / carte.w), ecran: { y: 450 }, garder: [b, h2], jeu: { x: 6, y: 220 } });
+      await cadreCoin(st, st.cadreJournee, 0);
+    },
+    async jouer(st, r) {
+      st.cur.x = 1250; st.cur.y = 730;
+      await st.attendre(D(st, 0.9, 0.4));
+      const texte = '[data-vs="adam-ligne"] > div >> nth=0', b = await boiteDe(st, texte, { texte: true });
+      await curseurSous(st, b, 0.7, { fx: 0.5, dy: 26 });
+      const fin = haloDebut(st, b, 14);
+      await st.attendre(D(st, 1.3, 0.9));
+      await resoudre(st, r, D(st, 1.9, 1.5));
+      await fin();
+    }
+  },
 
-async function sceneCritiques(st, r) {
-  await carton(st, r, async p => { await p.evaluate(() => { (document.scrollingElement || document.documentElement).scrollTop = 0; }); });
-  st.cur.x = 1100; st.cur.y = 450;
-  await st.attendre(0.8);
-  const pas = 'section.card .reac-ant';
-  const bp = await st.boite(pas);
-  await zoomBoite(st, { x: bp.x, y: bp.y - 60, width: bp.width, height: bp.height + 120 }, 1.45, 1.1, { ancre: { x: 1572, ecran: 1800 } });
-  await curseurSous(st, pas, 0.6, { fx: 0.4, dy: 18 });
-  await halo(st, pas, 2.2, { marge: 8 });
-  if (!st.cadreFenetre) await mesurerCadreFenetre(st);
-  /* la fenêtre de séance s'ouvre déjà cadrée : son titre reste hors de l'image */
-  let fin;
-  await dans(st, 5.4, async () => {
-    await cadreCoin(st, st.cadreFenetre, 0.7);
-    await st.cliquer('.page-actions [data-action="cureEnregistrer"]', { apres: 0 });
-    await nettoyer(st);   /* focus retiré du champ date : pas d'éclair de sélection */
-    await st.attendre(0.8);
-    await curseurSous(st, `${MODAL} .reac-encadre`, 0.6, { fx: 0.5, dy: 24 });
-    fin = haloDebut(st, await st.boite(`${MODAL} .reac-encadre`), 8);
-    await st.attendre(1.6);
-  });
-  await resoudre(st, r, 2.0);
-  await fin();
-  await st.attendre(0.6);   /* le cadre reste : le titre ne revient pas sous l'étiquette */
-}
+  /* 3 · dose recalculée à la main → poids du jour, 140 mg, écart signalé */
+  dose: {
+    async preparer(st, r, p) { await versDossier(st, p); await ouvrirSeance(st, p); st.kFenetre = await cadreFenetre(st, r); await cadreCoin(st, st.kFenetre, 0); },
+    async jouer(st, r) {
+      st.cur.x = 1180; st.cur.y = 600;
+      await st.attendre(D(st, 0.9, 0.4));
+      await st.taper(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids, { effacer: true, rampe: false, caracteresParSeconde: 4, apres: D(st, 0.8, 0.5) });
+      await curseurSous(st, `${MODAL} #calc-dose`, 0.6, { fx: 0.3, dy: 22 });
+      const fin = haloDebut(st, await st.boite(`${MODAL} #calc-dose`), 8);
+      await st.attendre(D(st, 1.3, 0.9));
+      await resoudre(st, r, D(st, 2.0, 1.5));
+      await fin();
+    }
+  },
 
-/* 4 · dose → poids du jour, 140 mg, écart signalé */
-async function sceneDose(st, r) {
-  await carton(st, r, async (p, s) => { if (!(await p.evaluate(() => !!document.querySelector('#modal-root form [name="poids"]')))) { await versDossier(st, p); await p.click('.page-actions [data-action="cureEnregistrer"]'); await s.stable(); } await cadreCoin(st, st.cadreFenetre, 0); });
-  await nettoyer(st);
-  let fin;
-  await dans(st, 6.283, async () => {
-    await st.attendre(1.2);
-    await st.taper(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids, { effacer: true, rampe: false, caracteresParSeconde: 4, apres: 1.0 });
-    await curseurSous(st, `${MODAL} #calc-dose`, 0.6, { fx: 0.3, dy: 22 });
-    fin = haloDebut(st, await st.boite(`${MODAL} #calc-dose`), 8);
-    await st.attendre(1.4);
-  });
-  await resoudre(st, r, 2.2);
-  await fin();
-  await st.attendre(0.6);
-}
-async function versDossier(st, p, tab = 'plan') { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('patient', { id: st.adam, tab }); await p.evaluate(() => { (document.scrollingElement || document.documentElement).scrollTop = 0; }); }
+  /* 4 · aucun partage entre soignants → la décision du médecin, écrite une fois, signée, datée, épinglée au dossier */
+  decision: {
+    async preparer(st, r, p) {
+      await versDossier(st, p, 'notes');
+      const liste = await boiteC(st, 'section.card:has(h2:has-text("Notes de suivi"))'), form = await boiteC(st, 'form[data-form="noteAdd"]');
+      st.cadreNotes = await chercherCadre(st, r, { nom: 'notes du dossier', boite: { x: liste.x, y: liste.y, w: form.x + form.w - liste.x, h: form.h + 60 }, s: Math.min(1.42, (W - 56) / (form.x + form.w - liste.x)), ecran: { y: 470 }, garder: [form], jeu: { x: 30, y: 220 } });
+      await cadreCoin(st, st.cadreNotes, 0);
+    },
+    async jouer(st, r) {
+      const X = CONFIG.decision, F = 'form[data-form="noteAdd"]', v = { rampe: false, caracteresParSeconde: D(st, 11, 13), apres: 0.15 };
+      st.cur.x = 1500; st.cur.y = 800;
+      await st.attendre(D(st, 0.5, 0.3));
+      await st.taper(`${F} [name="titre"]`, X.titre, v);
+      await st.taper(`${F} [name="txt"]`, X.texte, v);
+      await cliquer(st, `${F} input[name="epingle"]`, { apres: 0.2 });
+      await cliquer(st, `${F} button[type=submit]`, { apres: 0.35 });
+      /* la note est en tête du dossier : date, heure, nom du médecin, « Épinglée » */
+      const note = '.timeline > li >> nth=0';
+      const n0 = await boiteC(st, note), n2 = await boiteC(st, '.timeline > li >> nth=2');
+      const k = await chercherCadre(st, r, { nom: 'note signée', boite: { x: n0.x - 30, y: n0.y - 14, w: n0.w + 60, h: n2.y + n2.h - n0.y + 24 }, s: 1.7, garder: [n0], ecran: { x: 930, y: 450 }, jeu: { x: 200, y: 220 } });
+      await cadreCoin(st, k, 0.8);
+      const b = await st.boite(note);
+      await st.deplacer(b.x + b.width * 0.55, b.y + b.height + 34, 0.5);
+      const fin = haloDebut(st, b, 6);
+      await st.attendre(D(st, 1.3, 0.9));
+      await resoudre(st, r, D(st, 2.0, 1.5));
+      await fin();
+    }
+  },
 
-/* 5 · contrôles et prélèvements → dosage du jour, « À traiter », feuille du jour */
-async function scenePrelevements(st, r) {
-  await carton(st, r, async p => { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard'); });
-  st.cur.x = 1180; st.cur.y = 700;
-  await st.attendre(0.6);
-  const ctrl = await ligneCtrl(st), texte = `${ctrl} > div >> nth=0`;
-  const bc = await boiteDe(st, texte, { texte: true });
-  await zoomBoite(st, { x: 150, y: bc.y - 40, width: 700, height: bc.height + 40 }, 1.5, 1.0, { ancre: { x: 1290, ecran: W } });
-  await curseurSous(st, texte, 0.6, { fx: 0.5, dy: 24 });
-  await halo(st, texte, 2.0, { texte: true, marge: 12 });
-  await st.dezoom(0.6);
-  /* les retards remontent seuls */
-  const aTraiter = 'section.card:has(h2:has-text("À traiter"))';
-  await cadre(st, aTraiter, 1.35, { duree: 1.0, curseur: false, dx: -60 });
-  const al = `${aTraiter} .alert-row:has-text("Contrôle en retard")`;
-  await curseurSous(st, `${al} >> nth=1`, 0.6, { fx: 0.5, dy: 14 });
-  await halo(st, await unionBoites(st, [`${al} >> nth=0`, `${al} >> nth=1`]), 2.0, { marge: 8 });
-  await st.dezoom(0.6);
-  /* la feuille du jour : à prélever AVANT la perfusion */
-  await st.naviguer(`${JOURNEE} button:has-text("Voir le planning")`, { attente: 0.4 });
-  await st.naviguer('button:has-text("Imprimer la feuille")', { attente: 0.6 });
-  const cell = await marquer(st, 'adam-al', () => { const tr = [...document.querySelectorAll('tr')].find(t => /BOUKILI Adam/.test(t.innerText) && t.querySelector('.fp-al')); return tr && tr.querySelector('.fp-al'); });
-  /* le tableau sur toute sa largeur, centré ; l'étiquette dans la marge blanche du haut de la feuille, au-dessus de l'en-tête */
-  const table = await st.boite(await marquer(st, 'feuille-table', sel => document.querySelector(sel).closest('table'), cell));
-  const ech = Math.min(1.8, (W - 120) / table.width);
-  await zoomBoite(st, table, ech, 1.1, { haut: table.y - 219 });
-  await st.deplacer((await st.boite(cell)).x + (await st.boite(cell)).width + 40, (await st.boite(cell)).y + 40, 0.6);
-  const fin = haloDebut(st, await st.boite(`${cell} .fp-avant`), 8);
-  await st.attendre(1.4);
-  await resoudre(st, r, 2.0);
-  await fin();
-  await st.dezoom(0.6);
-}
+  /* 5 · historique éparpillé → un clic : la liste des cinq cures ; puis une courbe (version complète) */
+  archives: {
+    async preparer(st, r, p) {
+      await versDossier(st, p, 'plan');
+      const btn = await boiteC(st, '[data-go="impression"]:has-text("Imprimer la planification")'), tete = await boiteC(st, '.card h1, .card .row.small.ink2 >> nth=0');
+      /* le dossier d'Adam, cadré sur son en-tête et la barre de boutons */
+      st.cadreDossier = await chercherCadre(st, r, { nom: 'dossier, planification', boite: { x: 264, y: tete.y - 20, w: 1304, h: btn.y + btn.h - tete.y + 140 }, s: Math.min(1.42, (W - 56) / 1304), ecran: { y: 440 }, garder: [btn], jeu: { x: 30, y: 240 } });
+      await cadreCoin(st, st.cadreDossier, 0);
+    },
+    async jouer(st, r) {
+      st.cur.x = 1180; st.cur.y = 760;
+      await st.attendre(D(st, 0.5, 0.3));
+      await cliquer(st, '[data-go="impression"]:has-text("Imprimer la planification")', { apres: 0.3 });
+      await st.coulisse(async p => { await p.waitForSelector('table.impr-seances'); await st.stable(); });
+      /* le tableau des séances : dates, doses, poids, lots, tolérance, soignant */
+      const T = 'table.impr-seances';
+      await st.defiler(T, { duree: 0.8, rampe: false, position: 0.3 });
+      const tb = await boiteC(st, T), der = await boiteC(st, `${T} tr.impr-fait >> nth=4`), sujet = { x: tb.x, y: tb.y, w: tb.w, h: der.y + der.h - tb.y };
+      const k = await chercherCadre(st, r, { nom: 'tableau des séances', boite: sujet, s: Math.min(1.8, (W - 120) / tb.w), garder: [sujet], ecran: { y: 480 }, jeu: { x: 60, y: 200 } });
+      await cadreCoin(st, k, 0.8);
+      const lignes = await unionBoites(st, [`${T} tr.impr-fait >> nth=0`, `${T} tr.impr-fait >> nth=4`]);
+      await st.deplacer(lignes.x + lignes.width * 0.62, lignes.y + lignes.height + 30, 0.5);
+      const fin = haloDebut(st, lignes, 6);
+      await st.attendre(D(st, 1.3, 0.9));
+      await resoudre(st, r, D(st, 2.0, 1.5));
+      await fin();
+      if (st.court) return;
+      /* l'évolution : retour au dossier, résultats biologiques, courbe de la CRP */
+      await st.dezoom(0.5);
+      await cliquer(st, 'button:has-text("Retour au dossier")', { apres: 0.25 });
+      await cliquer(st, 'button.tab:has-text("Bilans")', { apres: 0.25 });
+      await cliquer(st, '[data-action="bioCourbes"]', { apres: 0.3 });
+      const crp = `${MODAL} .courbe-card:has-text("CRP")`, cb = await boiteC(st, crp);
+      const kc = await chercherCadre(st, r, { nom: 'courbe de la CRP', boite: cb, s: 1.8, garder: [cb], ecran: { x: 960, y: 470 }, jeu: { x: 300, y: 220 } });
+      await cadreCoin(st, kc, 0.8);
+      await curseurSous(st, crp, 0.5, { fx: 0.5, dy: 16 });
+      await halo(st, crp, 1.9, { marge: 4 });
+      await st.attendre(0.3);
+    }
+  },
 
-/* 6 · temps perdu → la fenêtre de séance est prête : la perfusion peut commencer, le chronomètre s'arrête */
-async function sceneTemps(st, r) {
-  /* le dossier apparaît déjà au cadre de la fenêtre de séance : le titre de la fenêtre reste hors de l'image */
-  await carton(st, r, async p => { await versDossier(st, p); await cadreCoin(st, st.cadreFenetre, 0); });
-  st.cur.x = 1100; st.cur.y = 450;
-  await dans(st, 2.183, async () => {
-    await st.attendre(0.3);
-    await st.cliquer('.page-actions [data-action="cureEnregistrer"]', { apres: 0 });
-    await nettoyer(st);   /* focus retiré du champ date : pas d'éclair de sélection */
-  });
-  await resoudre(st, r, 0.4);
-  /* sous-titre écrit d'après la valeur mesurée */
-  const s = (st.vm.chrono.fFin - st.vm.chrono.f0) / st.ips;
-  const [l1, l2] = CONFIG.sousTitreTemps(s);
-  await sousTitre(st, l1, l2);
-  await st.attendre(3.4);
-}
+  /* 6 · temps perdu → la fenêtre de séance est prête : le chronomètre s'arrête */
+  temps: {
+    async preparer(st, r, p) {
+      await versDossier(st, p);
+      const T2 = await textes(st);   /* le dossier, vu au même cadre avant l'ouverture de la fenêtre */
+      await ouvrirSeance(st, p); await poidsDuJour(st, p);
+      st.kFenetre6 = await cadreFenetre(st, r, { textes2: T2.map(t => Object.assign({}, t, { p: 0.5 })), zones: { message: true, sousTitre: CONFIG.sousTitreTemps(90) } });
+      await p.evaluate(() => window.RYZE.closeModal()); await st.stable();
+      await cadreCoin(st, st.kFenetre6, 0);
+    },
+    async jouer(st, r) {
+      st.cur.x = 1120; st.cur.y = 520;
+      await st.attendre(0.3);
+      await cliquer(st, '.page-actions [data-action="cureEnregistrer"]', { apres: 0 });
+      await nettoyer(st);   /* focus retiré du champ date : pas d'éclair de sélection */
+      await st.attendre(0.3);
+      await st.taper(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids, { effacer: true, rampe: false, caracteresParSeconde: 4, apres: 0.5 });
+      await nettoyer(st);
+      await resoudre(st, r, 0.4);
+      /* sous-titre écrit d'après la valeur mesurée */
+      const s = (st.vm.chrono.fFin - st.vm.chrono.f0) / st.ips;
+      const [l1, l2] = CONFIG.sousTitreTemps(s);
+      await sousTitre(st, l1, l2);
+      await st.attendre(D(st, 3.3, 2.7));
+    }
+  },
 
-/* 7 · données de surveillance → constantes saisies, séance enregistrée, détail signé */
-async function sceneConstantes(st, r) {
-  await carton(st, r, async (p, s) => { if (!(await p.evaluate(() => !!document.querySelector('#modal-root form [name="poids"]')))) { await versDossier(st, p); await p.click('.page-actions [data-action="cureEnregistrer"]'); await s.stable(); } await cadreCoin(st, st.cadreFenetre, 0); });
-  await nettoyer(st);
-  const S = CONFIG.saisie;
-  await dans(st, 12.7, async () => {
-    await st.attendre(0.2);
-    const vite = { rampe: rampePermise(st), caracteresParSeconde: 9, vitesseMax: 2.5, apres: 0.1 };
-    await st.taper(`${MODAL} input[name="poids"]`, S.poids, { effacer: true, rampe: false, caracteresParSeconde: 5, apres: 0.2 });
-    await st.taper(`${MODAL} input[name="lot"]`, S.lot, vite);
-    await st.taper(`${MODAL} input[name="ta"]`, S.ta, vite);
-    await st.taper(`${MODAL} input[name="fc"]`, S.fc, vite);
-    await st.taper(`${MODAL} input[name="temp"]`, S.temp, vite);
-    await st.taper(`${MODAL} input[name="spo2"]`, S.spo2, vite);
-    await st.vers(`${MODAL} select[name="tolerance"]`, 0.5);
-    const champs = await unionBoites(st, [`${MODAL} input[name="ta"]`, `${MODAL} input[name="fc"]`, `${MODAL} select[name="tolerance"]`]);
-    await halo(st, { x: champs.x, y: champs.y - 32, width: champs.width, height: champs.height + 32 }, 1.4, { marge: 10 });
-    /* cadre descendu jusqu'au bouton Enregistrer : le titre de la fenêtre reste hors de l'image */
-    await cadreCoin(st, st.cadreEnregistrer, 0.45);
-    await st.cliquer(`${MODAL} button[type=submit]`, { apres: 0.3 });
-    await st.stable();
-    await st.dezoom(0.4);   /* fenêtre fermée : retour à 1× */
-  });
-  const ligne = 'tbody tr:has-text("10/11/2026 08:30")';
-  await st.defiler(ligne, { duree: 1.4, position: 0.4 });
-  await st.attendre(0.2);
-  await st.cliquer(`${ligne} details.menu summary`, { apres: 0.2 });
-  await st.cliquer(`${ligne} [data-action="cureDetail"]`, { apres: 0.1 });
-  await nettoyer(st);
-  await st.attendre(0.4);
-  const lignes = await unionBoites(st, [`${MODAL} .modal-head`, `${MODAL} dd:has-text("Dr Y. MOUSSADDEK")`]);
-  await zoomBoite(st, lignes, 1.35, 1.0);
-  const ta = `${MODAL} dd:has-text("TA ${S.ta}")`;
-  const k0 = await st.boite(ta);
-  await st.deplacer(k0.x + 700, k0.y + k0.height / 2, 0.6);
-  const k = await unionBoites(st, [`${MODAL} dt:has-text("Constantes")`, ta]);
-  const a = await unionBoites(st, [`${MODAL} dt:has-text("Administré par")`, `${MODAL} dd:has-text("Dr Y. MOUSSADDEK")`]);
-  const kt = await boiteDe(st, ta, { texte: true });
-  const fin = haloDebut(st, { x: k.x, y: k.y, width: Math.max(kt.x + kt.width, a.x + a.width) - k.x, height: a.y + a.height - k.y }, 10);
-  await st.attendre(1.4);
-  await resoudre(st, r, 2.0);
-  await fin();
-  await st.dezoom(0.6);
-}
+  /* 7 · informations critiques → pastille dès « Ma journée », en tête du dossier, puis l'encadré de la fenêtre de séance */
+  critiques: {
+    async preparer(st, r, p) {
+      if (st.court) { await versDossier(st, p); await ouvrirSeance(st, p); await poidsDuJour(st, p); st.kFenetre7 = await cadreFenetre(st, r); await cadreCoin(st, st.kFenetre7, 0); return; }
+      await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard'); await hautDePage(p);
+      const ligne = await ligneAdam(st), b = await boiteC(st, `${ligne} > div >> nth=0`, { texte: true }), h2 = await boiteC(st, `${JOURNEE} h2`);
+      const carte = await boiteC(st, JOURNEE);
+      const k = await chercherCadre(st, r, { nom: 'Ma journée, pastille', boite: { x: carte.x, y: h2.y - 20, w: carte.w, h: 400 }, s: Math.min(1.47, (W - 8) / carte.w), ecran: { y: 450 }, garder: [b, h2], jeu: { x: 6, y: 220 } });
+      await cadreCoin(st, k, 0);
+    },
+    async jouer(st, r) {
+      const enc = `${MODAL} .reac-encadre`;
+      if (!st.court) {
+        st.cur.x = 1250; st.cur.y = 730;
+        await st.attendre(0.6);
+        const pj = '[data-vs="adam-ligne"] .reac-ant';
+        await curseurSous(st, pj, 0.6, { fx: 0.5, dy: 46 });
+        await halo(st, pj, 1.7, { marge: 8 });
+        /* en tête du dossier */
+        await st.fonduEnchaine(0.35, async p => {
+          await versDossier(st, p);
+          const pe = await boiteC(st, 'section.card .reac-ant'), nom = await boiteC(st, '.card h1'), act = await boiteC(st, '.page-actions');
+          const k = await chercherCadre(st, r, { nom: 'en-tête du dossier', boite: { x: 264, y: nom.y - 24, w: 1304, h: act.y + act.h - nom.y + 48 }, s: 1.42, ecran: { y: 400 }, garder: [pe, nom], jeu: { x: 30, y: 220 } });
+          await cadreCoin(st, k, 0);
+        });
+        const pe = 'section.card .reac-ant';
+        st.cur.x = 1500; st.cur.y = 560;
+        await curseurSous(st, pe, 0.6, { fx: 0.5, dy: 22 });
+        await halo(st, pe, 1.7, { marge: 8 });
+        /* la fenêtre de séance : la réaction et la prémédication retenue, avant tout geste */
+        await st.fonduEnchaine(0.35, async p => { await ouvrirSeance(st, p); await poidsDuJour(st, p); st.kFenetre7 = await cadreFenetre(st, r); await cadreCoin(st, st.kFenetre7, 0); });
+        st.cur.x = 1200; st.cur.y = 640;
+      } else { st.cur.x = 1200; st.cur.y = 640; await st.attendre(0.5); }
+      await curseurSous(st, enc, 0.6, { fx: 0.5, dy: 24 });
+      const fin = haloDebut(st, await st.boite(enc), 8);
+      await st.attendre(D(st, 1.5, 1.1));
+      await resoudre(st, r, D(st, 2.2, 1.6));
+      await fin();
+    }
+  },
 
-/* 8 · partage → le même dossier : courbes (CRP, calprotectine, poids) */
-async function scenePartage(st, r) {
-  await carton(st, r, async p => { await versDossier(st, p, 'bilans'); });
-  st.cur.x = 1100; st.cur.y = 600;
-  await st.attendre(0.4);
-  await st.cliquer('[data-action="bioCourbes"]', { apres: 0.3 });
-  await st.cliquer(`${MODAL} [data-action="courbesPeriode"][data-mois="0"]`, { apres: 0.3 });
-  const crp = `${MODAL} .courbe-card:has-text("CRP")`;
-  await cadre(st, crp, 1.6, { fixe: true, duree: 1.0, curseur: false });
-  await curseurSous(st, crp, 0.6, { fx: 0.5, dy: 18 });
-  await halo(st, crp, 2.0, { marge: 4 });
-  await st.dezoom(0.6);
-  const calpro = `${MODAL} .courbe-card:has-text("Calprotectine")`;
-  await st.deplacer(760, 620, 0.5);
-  await st.defiler(calpro, { duree: 1.1, position: 0.2 });
-  await cadre(st, calpro, 1.6, { fixe: true, duree: 1.0, curseur: false });
-  await curseurSous(st, calpro, 0.6, { fx: 0.5, dy: 18 });
-  await halo(st, calpro, 2.0, { marge: 4 });
-  await st.dezoom(0.6);
-  await st.cliquer(`${MODAL} .modal-head [data-action="closeModal"]`, { apres: 0.2 });
-  await st.cliquer('[data-action="cliniqueCourbes"]', { apres: 0.3 });
-  const poids = `${MODAL} .courbe-card:has-text("Poids") >> nth=0`;
-  await cadre(st, poids, 1.6, { fixe: true, duree: 1.0, curseur: false });
-  await curseurSous(st, poids, 0.6, { fx: 0.5, dy: 18 });
-  const fin = haloDebut(st, await st.boite(poids), 4);
-  await st.attendre(1.2);
-  await resoudre(st, r, 1.8);
-  await fin();
-  await st.dezoom(0.6);
-}
+  /* 8 · contrôles et prélèvements oubliés → « à prélever AVANT la perfusion » ; puis l'année d'Adam et les retards du service */
+  controles: {
+    async preparer(st, r, p) {
+      await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('feuillePlanning', { vue: 'jour', date: CONFIG.horloge.slice(0, 10) }); await hautDePage(p);
+      const cell = await marquer(st, 'adam-al', () => { const tr = [...document.querySelectorAll('tr')].find(t => /BOUKILI Adam/.test(t.innerText) && t.querySelector('.fp-al')); return tr && tr.querySelector('.fp-al'); });
+      const table = await marquer(st, 'feuille-table', sel => document.querySelector(sel).closest('table'), cell);
+      const tb = await boiteC(st, table), av = await boiteC(st, `${cell} .fp-avant`), l1 = await boiteC(st, `${table} tbody tr >> nth=1`);
+      const sujet = { x: tb.x, y: tb.y, w: tb.w, h: l1.y + l1.h - tb.y };
+      const k = await chercherCadre(st, r, { nom: 'feuille du jour', boite: sujet, s: Math.min(1.8, (W - 120) / tb.w), ecran: { y: 560 }, garder: [av, { x: tb.x, y: tb.y, w: tb.w, h: 40 }], jeu: { x: 40, y: 260 } });
+      await cadreCoin(st, k, 0);
+    },
+    async jouer(st, r) {
+      const c = st.court;
+      st.cur.x = 1500; st.cur.y = 700;
+      await st.attendre(D(st, 0.6, 0.4));
+      const av = '[data-vs="adam-al"] .fp-avant', b = await st.boite(av);
+      await st.deplacer(b.x + b.width + 44, b.y + b.height * 0.55, 0.6);
+      await halo(st, b, D(st, 2.4, 1.9), { marge: 8 });
+      if (!c) {
+        /* l'échelle : toute l'année d'Adam, déjà planifiée */
+        await sousTitre(st, r.sousTitre2[0], r.sousTitre2[1]);
+        let delta = 0;
+        await st.fonduEnchaine(0.35, async p => {
+          await versDossier(st, p);
+          const sep = await marquer(st, 'plan-auj', () => [...document.querySelectorAll('#app tbody tr.sep')].find(t => /AUJOURD/i.test(t.innerText)) || document.querySelector('#app tbody tr.today'));
+          const y = await p.evaluate(sel => document.querySelector(sel).getBoundingClientRect().top, sep);
+          await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, y - 300); await st.stable();
+          const sb = await boiteC(st, sep), carte = await boiteC(st, 'section.card:has(h2:has-text("Planification unifiée"))');
+          const k = await chercherCadre(st, r, { nom: "l'année d'Adam", boite: { x: carte.x, y: sb.y, w: carte.w, h: 560 }, s: Math.min(1.42, (W - 56) / carte.w), ecran: { y: 520 }, garder: [{ x: carte.x + 20, y: sb.y + 30, w: 900, h: 100 }], jeu: { x: 30, y: 240 }, zones: { sousTitre: r.sousTitre2 } });
+          await cadreCoin(st, k, 0);
+          /* arrivée du défilement : la position la plus calme autour de 820 px plus bas (cadre inchangé) */
+          const Z = zones(st, r, { sousTitre: r.sousTitre2 }), top0 = await p.evaluate(() => (document.scrollingElement || document.documentElement).scrollTop), max = await p.evaluate(() => { const e = document.scrollingElement || document.documentElement; return e.scrollHeight - e.clientHeight; });
+          let best = null;
+          for (let d = 700; d <= 900; d += 8) { if (top0 + d > max) break; await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, top0 + d); const T = await textes(st), co = coutCadre(k, T, Z).cout; if (!best || co < best.co) best = { d, co }; }
+          await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, top0); await st.stable();
+          delta = best ? best.d : Math.max(0, Math.min(820, max - top0));
+        });
+        st.cur.x = 1560; st.cur.y = 760;
+        await st.attendre(0.7);
+        await st.defiler(delta, { duree: 3.2, rampe: false });
+        await st.attendre(0.5);
+      }
+      /* tout le service : les retards remontent seuls */
+      const aT = 'section.card:has(h2:has-text("À traiter"))', al = `${aT} .alert-row:has-text("Contrôle en retard")`;
+      await st.fonduEnchaine(0.35, async p => {
+        await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard');
+        const y = await p.evaluate(sel => { const e = [...document.querySelectorAll('section.card')].find(x => /À traiter/.test((x.querySelector('h2') || {}).innerText || '')); return e.getBoundingClientRect().top; }, aT);
+        await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, y - 380); await st.stable();
+        const cb = await boiteC(st, aT), a2 = await boiteC(st, [`${al} >> nth=0`, `${al} >> nth=1`]);
+        const k = await chercherCadre(st, r, { nom: 'À traiter', boite: cb, s: 1.7, ecran: { x: 1060, y: 470 }, garder: [a2, await boiteC(st, `${aT} h2`)], jeu: { x: 360, y: 220 }, zones: { sousTitre: c ? r.sousTitreCourt : r.sousTitre2 } });
+        await cadreCoin(st, k, 0);
+      });
+      const a2 = await unionBoites(st, [`${al} >> nth=0`, `${al} >> nth=1`]);
+      st.cur.x = a2.x - 120; st.cur.y = a2.y + a2.height + 120;
+      await st.deplacer(a2.x - 44, a2.y + a2.height * 0.6, 0.6);
+      const fin = haloDebut(st, a2, 8);
+      await st.attendre(D(st, 1.4, 1.0));
+      await resoudre(st, r, D(st, 2.1, 1.5));
+      await fin();
+    }
+  },
 
-/* 9 · planning → la semaine des fauteuils ; un créneau plein est refusé, le suivant est proposé ; prochaine cure déjà planifiée */
-async function scenePlanning(st, r) {
-  await carton(st, r, async p => { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('planning'); });
-  st.cur.x = 1100; st.cur.y = 600;
-  await st.attendre(0.6);
-  await cadre(st, '.week', 1.3, { hautEnHaut: true, duree: 1.0, curseur: false });
-  await curseurSous(st, '.week', 0.6, { fx: 0.4, dy: -120 });
-  await st.attendre(1.4);
-  await st.dezoom(0.6);
-  /* la prochaine cure d'Adam, déjà planifiée, puis un essai sur un créneau plein (rien n'est enregistré) */
-  await st.fonduEnchaine(0.4, async p => { await versDossier(st, p); });
-  const prochaine = 'tbody tr:has-text("05/01/2027 08:30")';
-  await st.defiler(prochaine, { duree: 1.2, position: 0.4 });
-  const u = await unionBoites(st, [`${prochaine} >> td >> nth=0`, `${prochaine} >> td >> nth=2`]);
-  await zoomBoite(st, u, 1.5, 0.9);
-  await curseurSous(st, await unionBoites(st, [`${prochaine} >> td >> nth=0`, `${prochaine} >> td >> nth=2`]), 0.6, { fx: 0.5, dy: 18 });
-  await halo(st, await unionBoites(st, [`${prochaine} >> td >> nth=0`, `${prochaine} >> td >> nth=2`]), 1.8, { marge: 6 });
-  await st.dezoom(0.6);
-  await st.cliquer(`${prochaine} button:has-text("Reporter")`, { apres: 0.3 });
-  await nettoyer(st);
-  await st.attendre(0.4);
-  /* date d'aujourd'hui et 11:00 : les quatre fauteuils sont occupés */
-  /* champs date et heure natifs : clic sur le premier segment (jour, heures), puis frappe */
-  for (const [nom, txt] of [['date', '10112026'], ['heure', '1100']]) {
-    const b = await st.boite(`${MODAL} input[name="${nom}"]`);
-    await st.deplacer(b.x + 22, b.y + b.height / 2, 0.5); await st.clic({ apres: 0.1 });
-    await st.taper(null, txt, { rampe: false, caracteresParSeconde: 7, apres: 0.3 });
+  /* 9 · données de surveillance perdues → constantes saisies, séance enregistrée, détail signé */
+  constantes: {
+    async preparer(st, r, p) {
+      await versDossier(st, p); await ouvrirSeance(st, p); await poidsDuJour(st, p);
+      const lot = await boiteC(st, `${MODAL} .field:has(> input[name="lot"])`), tol = await boiteC(st, `${MODAL} .field:has(> select[name="tolerance"])`), fc = await boiteC(st, `${MODAL} .field:has(> input[name="fc"])`), bouton = await boiteC(st, `${MODAL} button[type=submit]`);
+      const champs = { x: lot.x, y: lot.y, w: tol.x + tol.w - lot.x, h: fc.y + fc.h - lot.y };
+      st.cadreConstantes = await chercherCadre(st, r, { nom: 'constantes', boite: champs, s: 1.55, ecran: { x: 880, y: 470 }, garder: [champs], jeu: { x: 140, y: 220 } });
+      st.cadreEnregistrer = await chercherCadre(st, r, { nom: 'bouton Enregistrer', boite: { x: champs.x, y: fc.y - 10, w: champs.w, h: bouton.y + bouton.h - fc.y + 10 }, s: 1.6, ecran: { x: 900, y: 620 }, garder: [bouton], jeu: { x: 200, y: 300 } });
+      await cadreCoin(st, st.cadreConstantes, 0);
+    },
+    async jouer(st, r) {
+      const S = CONFIG.saisie, c = st.court;
+      st.cur.x = 1300; st.cur.y = 760;
+      await st.attendre(D(st, 0.5, 0.3));
+      const vite = { rampe: rampePermise(st), caracteresParSeconde: 9, vitesseMax: 2.5, apres: 0.1 };
+      await st.taper(`${MODAL} input[name="lot"]`, S.lot, vite);
+      await st.taper(`${MODAL} input[name="ta"]`, S.ta, vite);
+      await st.taper(`${MODAL} input[name="fc"]`, S.fc, vite);
+      await st.taper(`${MODAL} input[name="temp"]`, S.temp, vite);
+      await st.taper(`${MODAL} input[name="spo2"]`, S.spo2, vite);
+      await nettoyer(st);
+      const champs = await unionBoites(st, [`${MODAL} input[name="ta"]`, `${MODAL} input[name="fc"]`, `${MODAL} input[name="spo2"]`]);
+      await st.deplacer(champs.x + champs.width + 60, champs.y + champs.height + 40, 0.5);
+      await halo(st, { x: champs.x, y: champs.y - 34, width: champs.width, height: champs.height + 34 }, D(st, 1.5, 1.1), { marge: 10 });
+      /* le cadre descend jusqu'au bouton Enregistrer */
+      await cadreCoin(st, st.cadreEnregistrer, 0.5);
+      await cliquer(st, `${MODAL} button[type=submit]`, { apres: 0.35 });
+      await st.stable();
+      /* la séance est dans le dossier : son détail, avec les constantes et le nom de la personne */
+      await st.fonduEnchaine(0.35, async p => {
+        await p.evaluate(() => window.RYZE.closeModal()); await hautDePage(p);
+        const n = await p.evaluate(([id, d]) => { const R = window.RYZE, q = R.patient(id), cu = q.cures.find(x => x.dateReelle === d && x.statut === 'realisee'); if (!cu) return null; R.actions.cureDetail({ dataset: { pid: id, n: String(cu.n) } }); return cu.n; }, [st.adam, CONFIG.horloge.slice(0, 10)]);
+        if (!n) throw new Error("La séance du jour n'a pas été enregistrée");
+        await st.stable();
+        const tete = await boiteC(st, `${MODAL} .modal-head`), k0 = await boiteC(st, [`${MODAL} dt:has-text("Constantes")`, `${MODAL} dd:has-text("TA ${S.ta}")`]), a0 = await boiteC(st, [`${MODAL} dt:has-text("Administré par")`, `${MODAL} dd:has-text("Dr Y. MOUSSADDEK")`]);
+        const sujet = { x: tete.x, y: tete.y, w: tete.w, h: a0.y + a0.h - tete.y + 16 };
+        const k = await chercherCadre(st, r, { nom: 'détail de la séance', boite: sujet, s: 1.5, ecran: { x: 960, y: 480 }, garder: [k0, a0, { x: tete.x + 20, y: tete.y + 14, w: 420, h: 36 }], jeu: { x: 200, y: 220 } });
+        await cadreCoin(st, k, 0);
+      });
+      const ta = `${MODAL} dd:has-text("TA ${S.ta}")`;
+      const kt = await boiteDe(st, ta, { texte: true }), kd = await unionBoites(st, [`${MODAL} dt:has-text("Constantes")`, kt]), ad = await unionBoites(st, [`${MODAL} dt:has-text("Administré par")`, await boiteDe(st, `${MODAL} dd:has-text("Dr Y. MOUSSADDEK")`, { texte: true })]);
+      st.cur.x = 1500; st.cur.y = 820;
+      await st.deplacer(Math.max(kt.x + kt.width, ad.x + ad.width) + 70, (kd.y + ad.y + ad.height) / 2, 0.6);
+      const fin = haloDebut(st, await unionBoites(st, [kd, ad]), 10);
+      await st.attendre(D(st, 1.4, 1.0));
+      await resoudre(st, r, D(st, 2.1, 1.5));
+      await fin();
+      void c;
+    }
+  },
+
+  /* 10 · aucun document pour la famille → le carnet bilingue : couverture, séances, consignes, carte */
+  famille: {
+    async preparer(st, r, p) {
+      await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('carnetPatient', { id: st.adam }); await hautDePage(p);
+      if (st.court) { await this.versCarte(st, r, p); return; }
+      const page = await boiteC(st, '.page.p1'), titre = await boiteC(st, '.page.p1 .couv-titre'), nom = await boiteC(st, '.page.p1 .nom-band');
+      const k = await chercherCadre(st, r, { nom: 'carnet, couverture', boite: { x: page.x, y: page.y, w: page.w, h: 560 }, s: 1.7, ecran: { x: 960, y: 520 }, garder: [titre, nom], jeu: { x: 120, y: 260 } });
+      await cadreCoin(st, k, 0);
+    },
+    /* la carte « Je suis sous biothérapie », dernière page du carnet */
+    async versCarte(st, r, p) {
+      const carte = '.carte-in:has-text("Je suis sous biothérapie")';
+      const y = await p.evaluate(() => { const e = [...document.querySelectorAll('.carte-in')].find(x => /Je suis sous biothérapie/.test(x.innerText)); return e.getBoundingClientRect().top + (document.scrollingElement || document.documentElement).scrollTop; });
+      await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, y - 420); await st.stable();
+      const cb = await boiteC(st, carte);
+      const k = await chercherCadre(st, r, { nom: 'carte de biothérapie', boite: cb, s: 1.8, ecran: { x: 960, y: 470 }, garder: [cb], jeu: { x: 360, y: 220 } });
+      await cadreCoin(st, k, 0);
+    },
+    async jouer(st, r) {
+      const carte = '.carte-in:has-text("Je suis sous biothérapie")';
+      if (!st.court) {
+        st.cur.x = 1560; st.cur.y = 700;
+        await st.attendre(0.5);
+        const titre = '.page.p1 .couv-titre', bt = await st.boite(titre);
+        await st.deplacer(bt.x + bt.width + 50, bt.y + bt.height + 30, 0.6);
+        await halo(st, bt, 1.7, { marge: 10 });
+        /* mes séances : les cures faites et la suivante */
+        await st.fonduEnchaine(0.35, async p => {
+          const y = await p.evaluate(() => document.querySelector('.page.p2').getBoundingClientRect().top + (document.scrollingElement || document.documentElement).scrollTop);
+          await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, y - 200); await st.stable();
+          const pg = await boiteC(st, '.page.p2 >> nth=0'), tab = await boiteC(st, '.page.p2 >> nth=0 >> table.lv-tab');
+          const k = await chercherCadre(st, r, { nom: 'carnet, mes séances', boite: { x: pg.x, y: pg.y, w: pg.w, h: 380 }, s: 1.8, ecran: { x: 960, y: 500 }, garder: [{ x: tab.x, y: tab.y, w: tab.w, h: 190 }], jeu: { x: 200, y: 260 } });
+          await cadreCoin(st, k, 0);
+        });
+        st.cur.x = 1620; st.cur.y = 760;
+        await st.attendre(2.0);
+        /* avant chaque séance : les consignes */
+        await st.fonduEnchaine(0.35, async p => {
+          const y = await p.evaluate(() => document.querySelector('.page.conseils-page').getBoundingClientRect().top + (document.scrollingElement || document.documentElement).scrollTop);
+          await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, y - 200); await st.stable();
+          const pg = await boiteC(st, '.page.conseils-page');
+          const k = await chercherCadre(st, r, { nom: 'carnet, consignes', boite: { x: pg.x, y: pg.y, w: pg.w, h: 380 }, s: 1.8, ecran: { x: 960, y: 500 }, garder: [{ x: pg.x + 20, y: pg.y + 40, w: pg.w - 40, h: 200 }], jeu: { x: 200, y: 260 } });
+          await cadreCoin(st, k, 0);
+        });
+        await st.attendre(2.0);
+        await st.fonduEnchaine(0.35, async p => { await this.versCarte(st, r, p); });
+      } else await st.attendre(0.4);
+      st.cur.x = 1500; st.cur.y = 800;
+      const b = await st.boite(carte);
+      await st.deplacer(b.x + b.width + 40, b.y + b.height * 0.7, 0.6);
+      const fin = haloDebut(st, b, 6);
+      await st.attendre(D(st, 1.3, 1.0));
+      await resoudre(st, r, D(st, 2.2, 1.6));
+      await fin();
+    }
   }
-  await st.coulisse(p => p.evaluate(() => { const m = document.getElementById('modal-root'); ['date', 'heure'].forEach(n => m.querySelector(`[name=${n}]`).dispatchEvent(new Event('change', { bubbles: true }))); }));
-  await nettoyer(st);
-  await st.attendre(0.4);
-  const hint = `${MODAL} #creneau-hint`;
-  const zone = await unionBoites(st, [`${MODAL} input[name="date"]`, `${MODAL} input[name="heure"]`, hint]);
-  /* titre de la fenêtre juste sous l'étiquette, entièrement lisible ; l'étiquette sur le haut vide de la fenêtre et la bande grise
-     du jour, dont la date passe entièrement dessous (cadre décalé de 210 px vers la gauche du contenu) */
-  const titre = await boiteDe(st, `${MODAL} .modal-head h2, ${MODAL} .modal-head h3`, { texte: true });
-  await zoomBoite(st, { x: zone.x, y: zone.y - 30, width: zone.width, height: zone.height + 30 }, 1.6, 1.0, { haut: titre.y - 126 / 1.6, ancre: { x: zone.x + zone.width / 2, ecran: W / 2 + 210 } });
-  await curseurSous(st, hint, 0.6, { fx: 0.3, dy: 26 });
-  const fin = haloDebut(st, await boiteDe(st, hint, { texte: true }), 10);
-  await st.attendre(1.6);
-  await resoudre(st, r, 1.6);
-  await fin();
-  await st.dezoom(0.6);
-  await st.cliquer(`${MODAL} .modal-head [data-action="closeModal"]`, { apres: 0.4 });
-}
-
-/* 10 · famille → le carnet bilingue */
-async function sceneFamille(st, r) {
-  await carton(st, r, async p => { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('carnetPatient', { id: st.adam }); });
-  st.cur.x = 1300; st.cur.y = 600;
-  await st.attendre(0.4);
-  await cadre(st, '.page.p1', 1.5, { duree: 1.0, hautEnHaut: true, curseur: false });
-  const titre = await st.page.evaluate(() => { const p = document.querySelector('.page.p1'); const el = [...p.querySelectorAll('*')].find(e => /Mon carnet de suivi/.test(e.innerText || '') && (e.innerText || '').length < 60); const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; });
-  await st.deplacer(titre.x + titre.width + 60, titre.y + titre.height / 2 + 6, 0.6);
-  await halo(st, titre, 1.8, { marge: 10 });
-  await st.dezoom(0.6);
-  await st.defiler('.page.p2 >> nth=0', { duree: 1.1, position: 0.04 });
-  const tab = '.page.p2 >> nth=0';
-  const bt = await st.boite(`${tab} >> table.lv-tab`);
-  await zoomBoite(st, { x: bt.x, y: bt.y, width: bt.width, height: 300 }, 1.6, 1.0, { dy: -20 });
-  await st.attendre(1.4);
-  await st.dezoom(0.5);
-  await st.defiler('.page.conseils-page', { duree: 1.4, position: 0.06 });
-  await cadre(st, '.page.conseils-page', 1.4, { duree: 0.9, hautEnHaut: true, curseur: false });
-  await st.attendre(1.4);
-  await st.dezoom(0.5);
-  const carte = '.carte-in:has-text("Je suis sous biothérapie")';
-  /* bord droit de la page à x ≈ 1450 : le compteur et le chronomètre tombent sur la marge grise, pas sur les numéros de téléphone */
-  const bc = await st.boite(carte), droite = await st.page.locator(carte).first().evaluate(e => e.closest('.page').getBoundingClientRect().right);
-  await st.defiler(carte, { duree: 1.0, position: 0.3 });
-  const bc2 = await st.boite(carte); void bc;
-  await zoomBoite(st, bc2, 1.35, 1.0, { ancre: { x: droite + 10, ecran: 1450 } });
-  await curseurSous(st, carte, 0.6, { fx: 0.5, dy: 18 });
-  const fin = haloDebut(st, await st.boite(carte), 6);
-  await st.attendre(1.2);
-  await resoudre(st, r, 2.0);
-  await fin();
-  await st.dezoom(0.6);
-}
+};
 
 /* ---------------------------------------------------------------- final */
 async function fin(st) {
-  const V = st.vm, F = CONFIG.fin, ips = st.ips;
-  await effacerSousTitre(st);
-  if (V.etq && V.etq.f1 == null) V.etq.f1 = st.f;
-  await st.attendre(0.4);
+  const V = st.vm, F = CONFIG.fin, ips = st.ips, c = st.court;
+  V.etq = null; V.halo = null; V.cpt.cache = st.f; V.chrono.fCache = st.f; if (V.msg) V.msg.f1 = st.f - 1000;
+  st.cacherCurseur();
   const mesure = V.chrono.fFin != null && V.chrono.f0 != null ? (V.chrono.fFin - V.chrono.f0) / ips : 0; /* valeur figée du chronomètre, lue au rendu */
   st.mesure = { secondes: +mesure.toFixed(3), affiche: mmss(mesure), enClair: enClair(mesure) };
-  await versNoir(st);
-  st.cacherCurseur(); V.halo = null; V.cpt.cache = st.f; V.chrono.fCache = st.f; if (V.msg) V.msg.f1 = st.f - 100;
-  /* 1) la liste : les dix étiquettes, vertes, sur deux colonnes (mise en page de la liste de la vidéo d'ouverture) */
-  const textes = PROBLEMES.map(r => r.etiquette), moitie = Math.ceil(NB / 2), cols = [textes.slice(0, moitie), textes.slice(moitie)];
-  const tailles = []; for (let s = 37; s >= 30; s -= 0.5) tailles.push(s);
-  await mesurer(st, [[F.titreListe, 62.5], ['·', 40]].concat(F.pastille.map(x => [x, 40]), ...tailles.map(s => textes.map(x => [x, s]))));
-  /* pastille (vidéo d'ouverture : y 850–940, hauteur 90, texte 40 px, 44 px de marge, « · » à 20 px des mots), après les dix lignes */
-  const pEsp = 20, pPt = largeur('·', 40), pW = F.pastille.reduce((a, x) => a + largeur(x, 40), 0) + (F.pastille.length - 1) * (2 * pEsp + pPt), pBw = pW + 88;
-  const pT0 = 1.0 + (NB - 1) * 0.45 + 0.8;
-  let taille = 37; const larg = col => Math.max(...col.map(x => largeur(x, taille)));
-  const total = () => 2 * (taille * 1.18 + taille * 0.6) + larg(cols[0]) + larg(cols[1]) + 70;
-  while (total() > 1780 && taille > 30) taille -= 0.5;
-  const ic = taille * 1.18, gap = taille * 0.6, xs0 = (W - total()) / 2, xs1 = xs0 + ic + gap + larg(cols[0]) + 70;
-  V.carte = { f0: st.f, dessin: (t) => {
-    let s = fondListe();
-    const ot = borne((t - 0.4) / 0.33);
-    if (ot > 0) s += `<text x="960" y="149" font-size="62.5" font-weight="700" fill="#fff" text-anchor="middle" opacity="${ot.toFixed(3)}">${esc(F.titreListe)}</text>`;
-    let k = 0;
-    cols.forEach((col, c) => col.forEach((txt, i) => {
-      const t0 = 1.0 + k * 0.45; k++;
-      if (t < t0) return;
-      const g = glisse(t, t0, 12), x = (c ? xs1 : xs0) + g.dx, y = 262 + i * 100;
-      s += `<g opacity="${g.o.toFixed(3)}">${COCHE(x + ic / 2, y, ic / 2, C.vert, borne((t - t0 - 0.1) / 0.35))}<text x="${r1(x + ic + gap)}" y="${r1(y + taille * 0.36)}" font-size="${taille}" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
-    }));
-    const op = borne((t - pT0) / 0.47);
-    if (op > 0) {
-      let x = 960 - pW / 2, txt = '';
-      F.pastille.forEach((m, i) => { if (i) { txt += `<text x="${r1(x + pEsp)}" y="909.5" font-size="40" font-weight="700" fill="${C.vert}">·</text>`; x += 2 * pEsp + pPt; } txt += `<text x="${r1(x)}" y="909.5" font-size="40" font-weight="700" fill="${C.vert}">${esc(m)}</text>`; x += largeur(m, 40); });
-      s += `<g opacity="${op.toFixed(3)}"><rect x="${r1(960 - pBw / 2)}" y="851.5" width="${r1(pBw)}" height="87" rx="43.5" fill="#0d2419" stroke="${C.vert}" stroke-width="3"/>${txt}</g>`;
-    }
-    return s;
-  } };
-  await depuisNoir(st, 0.47);
-  await st.attendre(1.0 + NB * 0.45 + 2.2);
-  await versNoir(st, 0.57);
-  /* 2) sur papier / avec HDJ */
+  const noter = nom => { V.temps[nom] = st.f; };
+  if (!c) {
+    /* 1) la liste : les dix étiquettes, vertes, sur deux colonnes, puis la pastille verte */
+    const textesL = PROBLEMES.map(r => r.etiquette), moitie = Math.ceil(NB / 2), cols = [textesL.slice(0, moitie), textesL.slice(moitie)];
+    const tailles = []; for (let s = 37; s >= 30; s -= 0.5) tailles.push(s);
+    await mesurer(st, [[F.titreListe, 62.5], ['·', 40]].concat(F.pastille.map(x => [x, 40]), ...tailles.map(s => textesL.map(x => [x, s]))));
+    const pas = 0.3, pEsp = 20, pPt = largeur('·', 40), pW = F.pastille.reduce((a, x) => a + largeur(x, 40), 0) + (F.pastille.length - 1) * (2 * pEsp + pPt), pBw = pW + 88;
+    const pT0 = 0.9 + (NB - 1) * pas + 0.6;
+    let taille = 37; const larg = col => Math.max(...col.map(x => largeur(x, taille)));
+    const total = () => 2 * (taille * 1.18 + taille * 0.6) + larg(cols[0]) + larg(cols[1]) + 70;
+    while (total() > 1780 && taille > 30) taille -= 0.5;
+    const ic = taille * 1.18, gap = taille * 0.6, xs0 = (W - total()) / 2, xs1 = xs0 + ic + gap + larg(cols[0]) + 70;
+    V.carte = { f0: st.f, dessin: (t) => {
+      let s = fondListe();
+      const ot = borne((t - 0.35) / 0.33);
+      if (ot > 0) s += `<text x="960" y="149" font-size="62.5" font-weight="700" fill="#fff" text-anchor="middle" opacity="${ot.toFixed(3)}">${esc(F.titreListe)}</text>`;
+      let k = 0;
+      cols.forEach((col, ci) => col.forEach((txt, i) => {
+        const t0 = 0.9 + k * pas; k++;
+        if (t < t0) return;
+        const g = glisse(t, t0, 12), x = (ci ? xs1 : xs0) + g.dx, y = 262 + i * 100;
+        s += `<g opacity="${g.o.toFixed(3)}">${COCHE(x + ic / 2, y, ic / 2, C.vert, borne((t - t0 - 0.1) / 0.35))}<text x="${r1(x + ic + gap)}" y="${r1(y + taille * 0.36)}" font-size="${taille}" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
+      }));
+      const op = borne((t - pT0) / 0.47);
+      if (op > 0) {
+        let x = 960 - pW / 2, txt = '';
+        F.pastille.forEach((m, i) => { if (i) { txt += `<text x="${r1(x + pEsp)}" y="909.5" font-size="40" font-weight="700" fill="${C.vert}">·</text>`; x += 2 * pEsp + pPt; } txt += `<text x="${r1(x)}" y="909.5" font-size="40" font-weight="700" fill="${C.vert}">${esc(m)}</text>`; x += largeur(m, 40); });
+        s += `<g opacity="${op.toFixed(3)}"><rect x="${r1(960 - pBw / 2)}" y="851.5" width="${r1(pBw)}" height="87" rx="43.5" fill="#0d2419" stroke="${C.vert}" stroke-width="3"/>${txt}</g>`;
+      }
+      return s;
+    } };
+    await depuisNoir(st, 0.47);
+    await st.attendre(pT0 + 0.47 + 1.7 - 0.47);
+    noter('liste');
+    await versNoir(st, 0.5);
+  }
+  /* 2) sur papier / avec HDJ : le temps du chronomètre */
   const valHdj = enClair(mesure);
   await mesurer(st, [[F.papier, 44], [F.hdj, 44], [F.papierValeur, 76], [valHdj, 76], [F.hdjSous, 26]]);
   V.carte = { f0: st.f, dessin: (t) => {
     let s = fondChaud(540, '#2a1d10');
-    const a = glisse(t, 0.4, 12), b = glisse(t, 1.3, 12), c = borne((t - 2.0) / 0.4);
+    const a = glisse(t, 0.35, 12), b = glisse(t, 1.05, 12), cc = borne((t - 1.6) / 0.4);
     const col = (cx, ok, lib, val, gg, sous) => `<g opacity="${gg.o.toFixed(3)}" transform="translate(${r1(gg.dx)} 0)">${ok ? COCHE(cx, 380, 34, C.vert, 1) : CROIX(cx, 380, 34, C.rouge)}
       <text x="${cx}" y="500" font-size="44" font-weight="700" fill="#fff" text-anchor="middle">${esc(lib)}</text>
       <text x="${cx}" y="610" font-size="76" font-weight="700" fill="${ok ? C.vert : C.rougeChiffre}" text-anchor="middle">${esc(val)}</text>${sous || ''}</g>`;
     s += col(560, false, F.papier, F.papierValeur, a);
-    s += col(1360, true, F.hdj, valHdj, b, `<text x="1360" y="672" font-size="26" font-weight="700" fill="#fff" fill-opacity="${(0.7 * c).toFixed(3)}" text-anchor="middle">${esc(F.hdjSous)}</text>`);
-    s += `<rect x="959" y="330" width="2" height="360" fill="#fff" opacity="${(0.18 * c).toFixed(3)}"/>`;
+    s += col(1360, true, F.hdj, valHdj, b, `<text x="1360" y="672" font-size="26" font-weight="700" fill="#fff" fill-opacity="${(0.7 * cc).toFixed(3)}" text-anchor="middle">${esc(F.hdjSous)}</text>`);
+    s += `<rect x="959" y="330" width="2" height="360" fill="#fff" opacity="${(0.18 * cc).toFixed(3)}"/>`;
     return s;
   } };
   await depuisNoir(st);
-  await st.attendre(5.6);
+  await st.attendre(D(st, 4.0, 3.3));
+  noter('comparaison');
   await versNoir(st);
-  /* 3) la phrase, avec le halo chaud de la question finale de la vidéo d'ouverture */
+  if (!c) {
+    /* 3) la phrase miroir de la vidéo des problèmes */
+    await mesurer(st, F.miroir.map(x => [x, 80]));
+    V.carte = { f0: st.f, dessin: (t) => {
+      let s = fondChaud(540, '#2f2212');
+      F.miroir.forEach((l, i) => { const o = borne((t - 0.4 - i * 0.9) / 0.5); s += `<text x="960" y="${505 + i * 104}" font-size="80" font-weight="700" fill="${i === F.miroir.length - 1 ? C.orange : '#fff'}" text-anchor="middle" opacity="${o.toFixed(3)}">${esc(l)}</text>`; });
+      return s;
+    } };
+    await depuisNoir(st);
+    await st.attendre(3.1);
+    noter('miroir');
+    await versNoir(st);
+  }
+  /* 4) la phrase finale, avec le halo chaud de la question finale de la vidéo des problèmes */
   await mesurer(st, F.phrase.map(x => [x, 72]));
   V.carte = { f0: st.f, dessin: (t) => {
     let s = fondChaud(420, '#4a3018', 1000);
-    F.phrase.forEach((l, i) => { const o = borne((t - 0.5 - i * 0.8) / 0.5); s += `<text x="960" y="${450 + i * 100}" font-size="72" font-weight="700" fill="${i === F.phrase.length - 1 ? C.orange : '#fff'}" text-anchor="middle" opacity="${o.toFixed(3)}">${esc(l)}</text>`; });
+    F.phrase.forEach((l, i) => { const o = borne((t - 0.4 - i * 0.7) / 0.5); s += `<text x="960" y="${450 + i * 100}" font-size="72" font-weight="700" fill="${i === F.phrase.length - 1 ? C.orange : '#fff'}" text-anchor="middle" opacity="${o.toFixed(3)}">${esc(l)}</text>`; });
     return s;
   } };
   await depuisNoir(st);
-  await st.attendre(5.4);
+  await st.attendre(D(st, 4.2, 3.4));
+  noter('phrase');
   /* fin sur le noir */
   await versNoir(st, 0.6);
   await st.attendre(0.4);
   noterFondu(st, st.f - st.n(0.4), st.f);   /* le film finit sur le noir */
 }
 
-/* scènes disponibles pour CONFIG.problemes[].scene */
-const SCENES = { journee: sceneJournee, archives: sceneArchives, critiques: sceneCritiques, dose: sceneDose, prelevements: scenePrelevements, temps: sceneTemps, constantes: sceneConstantes, partage: scenePartage, planning: scenePlanning, famille: sceneFamille };
-async function jouerProbleme(st, r) { const f = SCENES[r.scene]; if (!f) throw new Error(`Scène inconnue « ${r.scene} » (problème ${r.n}) : ${Object.keys(SCENES).join(', ')}`); await f(st, r); }
-
-module.exports = { CONFIG, PROBLEMES, SCENES, HORLOGE, CODE, preparer, ouverture, jouerProbleme, fin, mmss, enClair };
+module.exports = { CONFIG, PROBLEMES, SCENES, HORLOGE, CODE, SCRATCHPAD, preparer, ouverture, rappel, reponse, fin, mmss, enClair };

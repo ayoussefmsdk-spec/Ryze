@@ -1,114 +1,51 @@
-# Programme du segment de présentation (journée des maladies digestives)
+# Déroulé de la présentation (journée des maladies digestives)
 
-> Version 2, à valider avec la Pr Bensabahia.
-> **Titre proposé :** *Du papier au numérique : conception d'un système informatisé pour améliorer l'observance, la planification et la sécurité des biothérapies chez l'enfant atteint de MICI*
-> Orateur : Youssef Moussaddek. Support : quelques diapositives, puis la vidéo commentée.
+> Version 3 (18/12/2026), alignée sur le déroulé en cinq parties voulu par l'orateur et sur les deux nouvelles vidéos. À valider avec la Pr Bensabahia.
+> **Titre :** *Conception d'un système informatisé pour améliorer la planification, le suivi et la sécurité des biothérapies chez l'enfant*
+> Orateur : Youssef Moussaddek, seul. Auteurs : Youssef Moussaddek et Ahmed Traifi ; encadrement : Pr Bensabahia. Durée accordée : 15 minutes.
+> État à dire tel quel : l'outil est **installé dans l'unité, pas encore utilisé en routine** ; aucun résultat chiffré d'efficacité.
 
-## Minutage (15 min au total)
+## Minutage
+| Début | Partie | Support | Durée |
+|---|---|---|---|
+| 0:00 | Présentation par la Pr Bensabahia | — | 0:45 |
+| 0:45 | 1. L'hôpital de jour, les MICI, les biothérapies, leurs risques | Diapositives | 3:00 |
+| 3:45 | 2. Les problèmes : une matinée sur papier | Vidéo « Arrêt sur image » | 2:25 |
+| 6:10 | 3. La solution | Diapositives | 1:30 |
+| 7:40 | 4. La même matinée, avec HDJ | Vidéo de démonstration | 3:00 |
+| 10:40 | 5. Avantages, limites, conclusion | Diapositives | 2:15 |
+| 12:55 | Marge et questions | — | 2:05 |
 
-| Début | Partie | Durée |
-|---|---|---|
-| 0:00 | Présentation par la Pr Bensabahia | 1:00 |
-| 1:00 | 1. Accroche et contexte | 1:30 |
-| 2:30 | 2. Le problème | 2:00 |
-| 4:30 | 3. L'objectif et les choix | 0:45 |
-| 5:15 | 4. Comment nous l'avons construit | 0:45 |
-| 6:00 | 5. Démonstration vidéo | 5:00 |
-| 11:00 | 6. L'hébergement : problème et solution | 1:15 |
-| 12:15 | 7. Conclusion | 0:45 |
-| 13:00 | Questions | 2:00 |
+Si le temps est réduit : remplacer la démonstration par sa version courte (1 min 30 à 1 min 45) et ramener la partie 1 à 2 minutes ; l'ensemble tient alors en 10 minutes.
 
----
+## 1. Le contexte (3 min, 5 diapositives)
+1. **Titre**, auteurs, service.
+2. **L'hôpital de jour et les MICI de l'enfant** : maladie de Crohn et rectocolite hémorragique ; des enfants suivis pendant des années.
+3. **Un traitement complexe** : quatre molécules (infliximab, adalimumab, védolizumab, ustékinumab), en perfusion ou en injection, chacune avec son rythme ; une dose recalculée au poids ; une séance toutes les 8 semaines environ.
+4. **Un traitement à risque** : réactions à la perfusion, infections, perte de réponse. Il faut donc tout savoir de l'enfant à chaque séance.
+5. **Les contrôles, le grand point** : bilans, calprotectine, dosages et anticorps, imagerie, endoscopie, à 3, 6 et 12 mois. Montrer la frise d'une année d'un enfant. *Formule :* « Une erreur d'action fait du bruit. Un oubli est silencieux. »
 
-## 1. Accroche et contexte (1 min 30)
-**Accroche** (en choisir une) :
-- *Fil rouge* : « Yassine, 13 ans, maladie de Crohn, infliximab toutes les 8 semaines. » C'est un patient fictif, celui qu'on retrouve dans la vidéo.
-- *Question à la salle* : « Pour vos patients sous biothérapie, savez-vous aujourd'hui, sans ouvrir un dossier, lesquels ont un dosage en retard ? »
+*Transition :* « Voici une matinée ordinaire, telle qu'elle se passe aujourd'hui sur papier. »
 
-**Contexte** :
-- Quatre molécules (infliximab, adalimumab, védolizumab, ustékinumab), en IV ou en SC, toujours administrées à l'hôpital de jour.
-- Le rythme : une séance environ toutes les 8 semaines, des contrôles à 3, 6 et 12 mois. Chaque enfant a donc 6 à 7 séances par an plus ses contrôles, pendant des années. Pour [N] enfants, cela fait environ [N × 6,5] séances à planifier chaque année.
-- Ce qui est propre à l'enfant :
-  - la dose est recalculée au poids à chaque séance ;
-  - il faut suivre la croissance et la puberté ;
-  - les cibles de dosage sont pédiatriques (plus hautes en cas d'atteinte périnéale) ;
-  - la famille doit être informée dans sa langue.
+## 2. La vidéo des problèmes (2 min 25)
+Script : `docs/VIDEO-PROBLEMES.md`. Dix arrêts sur image, la séquence des contrôles au milieu, la jauge de risque qui monte. Sans voix off : ne pas commenter pendant les arrêts, les laisser agir ; dire une phrase à la séquence des contrôles.
 
-*Transition :* « Tout cela représente énormément d'informations, et jusqu'ici elles étaient sur papier. »
+*Transition après la vidéo :* reprendre sa dernière phrase. « Le problème, ce n'est pas l'équipe. C'est le système. Nous avons donc changé le système. »
 
-## 2. Le problème : l'information dispersée et en désordre (2 min)
-**Au quotidien, quatre risques :**
-1. **La dose** : calcul manuel au poids, flacons à compter.
-2. **Les contrôles** : un dosage ou un bilan oublié, découvert le jour de la perfusion.
-3. **Les effets indésirables** : réaction, allergie et prémédication ne suivent pas l'enfant d'une séance à l'autre.
-4. **La planification** : fauteuils, créneaux, reports (infection, rupture de stock) gérés à la main.
+## 3. La solution (1 min 30, 3 diapositives)
+1. **Trois causes, trois réponses** : l'information n'est pas au même endroit → un seul dossier ; rien ne rappelle rien → des rappels et des alertes ; personne ne voit l'ensemble → un tableau de bord.
+2. **Nos choix** : une application locale, sur un PC déjà en place, sans Internet. La raison : le coût d'un hébergement et l'absence de service informatique. Aucune donnée ne sort de l'hôpital.
+3. **Comment** : conçue par l'équipe, chaque règle clinique décidée dans le service ; réalisée avec un assistant de programmation par intelligence artificielle (une phrase) ; vérifiée sur une base entièrement fictive.
 
-**À long terme, le désordre freine l'amélioration des traitements :**
-- On ne voit pas la réponse au traitement dans le temps : calprotectine, CRP, croissance, taux résiduels.
-- On décide d'une optimisation ou d'un changement de molécule sans vue d'ensemble, et les motifs d'échec ne sont pas documentés.
-- On n'a pas de chiffres (activité, consommation par molécule, échecs) pour justifier auprès de l'administration et de la pharmacie l'introduction de nouvelles molécules ou de nouveaux moyens.
-- On n'a pas de données exploitables pour la recherche.
+*Transition :* « La même matinée, le même enfant. Regardez le chronomètre. »
 
-*Formule :* « Ce qui n'est pas noté ne peut pas être amélioré. »
-*Transition :* « Il fallait passer du papier au numérique. »
+## 4. La démonstration (3 min)
+Script : `docs/VIDEO-REPONSE.md`. Les dix problèmes reviennent dans le même ordre, chacun avec son image figée ; l'application répond ; l'étiquette passe au vert ; la jauge de risque redescend. Sans voix off : dire pour chaque chapitre *pourquoi* c'est utile, pas ce qu'on voit.
 
-## 3. L'objectif et les choix (45 s)
-- **Objectif général** : réunir et structurer toute l'information de l'hôpital de jour dans un seul système.
-- **Quatre objectifs**, qui répondent aux problèmes :
-  - *observance* : séances et contrôles planifiés et rappelés ;
-  - *sécurité* : dose au poids, alertes, effets indésirables tracés ;
-  - *organisation* : planning des fauteuils, feuille du jour ;
-  - *données* : historique des traitements et rapport d'activité, pour améliorer les traitements.
-- **Choix** :
-  - un outil dédié à l'hôpital de jour ;
-  - simple, pour les médecins, les infirmier·ères et le secrétariat ;
-  - autonome : un PC, sans Internet ;
-  - bilingue pour les familles.
+## 5. Avantages, limites, conclusion (2 min 15, 3 diapositives)
+1. **Ce que cela change** : les dix problèmes face aux dix réponses ; une heure d'attente face au temps du chronomètre.
+2. **Les limites, dites franchement** : un seul poste ; pas de messagerie ni de rappel envoyé aux familles ; pas encore utilisé en routine. **La suite** : mesurer l'effet sur les contrôles réalisés et la sécurité après 6 à 12 mois d'usage ; plusieurs postes ; scores PCDAI et PUCAI ; transition vers l'adulte ; d'autres services.
+3. **Conclusion** : « La même équipe. Un autre système. » Remerciements, titre et noms à l'écran.
 
-*Transition :* « Comment l'avons-nous construit ? »
-
-## 4. Comment nous l'avons construit (45 s)
-- Conçu par l'équipe : chaque règle clinique, chaque seuil et chaque document ont été décidés dans le service.
-- Réalisé en trois mois environ, avec un assistant de programmation par intelligence artificielle (à dire en une phrase).
-- Vérifié par un audit complet du code et 193 contrôles automatiques, sur une base de démonstration entièrement fictive.
-
-*Formule :* « Le médecin décide, la machine calcule et n'oublie pas. »
-*Transition :* « Le plus simple est de vous le montrer : une journée à l'hôpital de jour en quatre minutes. »
-
-## 5. Démonstration vidéo (5 min)
-La vidéo est commentée en direct. Ne pas lire les sous-titres : dire *pourquoi* c'est utile, et rappeler le risque correspondant (« souvenez-vous, le risque n° 1, la dose… »).
-1. **Connexion** : un code par soignant, deux niveaux d'accès.
-2. **Tableau de bord** : la journée, les retards et les alertes en un coup d'œil (observance).
-3. **Dossier patient** :
-   - dose au poids du jour, avec une alerte si l'écart dépasse 10 % (sécurité) ;
-   - une séance saisie en trente secondes ;
-   - dosages à cibles pédiatriques ;
-   - courbes de suivi ;
-   - allergie et réaction toujours visibles (effets indésirables).
-4. **Nouveau dossier** : trois étapes ; le protocole propose, le médecin décide.
-5. **Planning et feuille du jour** : fauteuils sans double réservation ; la feuille de l'infirmier·ère en un clic (organisation).
-6. **Documents** : carnet des soignants, carnet de la famille en français et en arabe, compte rendu prérempli.
-7. **Rapport d'activité** : activité, consommation par molécule, version anonymisée (données).
-8. **Sécurité** : sauvegarde, journal des actions.
-
-## 6. L'hébergement : problème et solution (1 min 15)
-- **Le problème** : pas de serveur, pas d'équipe informatique pour l'installer et l'entretenir, et le coût d'un hébergement.
-- **La solution** : une application locale, sur un PC déjà en place, avec une icône sur le bureau, qui fonctionne sans Internet.
-- **Ce que cela garantit** :
-  - aucune donnée ne sort de l'hôpital (loi 09-08) ;
-  - une sauvegarde automatique à chaque modification et une copie datée chaque jour ;
-  - des mises à jour qui ne touchent pas aux données ;
-  - une version anonymisée pour toute diffusion.
-
-*Formule :* « Un PC, un dossier, zéro serveur. »
-
-## 7. Conclusion (45 s)
-- Une diapositive de récapitulatif : **quatre problèmes → quatre réponses**.
-- La suite : mesurer l'effet sur l'observance et la sécurité après 6 à 12 mois d'utilisation.
-- Perspectives :
-  - plusieurs postes en réseau ;
-  - scores d'activité PCDAI et PUCAI ;
-  - courbes de croissance OMS ;
-  - transition vers l'adulte ;
-  - d'autres services.
-- Remerciements, puis le titre et les noms à l'écran.
+## Questions à prévoir
+Coût et hébergement ; confidentialité des données (loi 09-08) ; rôle de l'intelligence artificielle ; ce que l'outil ne fait pas ; comment l'installer dans un autre service ; chiffres du service (aucun pour l'instant : le dire).

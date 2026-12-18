@@ -10,9 +10,12 @@
    - mardi 07/04/2026 : dossier créé par l'assistant (24 kg), J0 le mardi 14/04 à 08:30 ;
    - cinq cures réalisées par les IDE, des mardis : 14/04 (S0), 28/04 (S2),
      26/05 (S6), 21/07 (S14) et 15/09/2026 (S22 = cure n° 5) (poids, taille,
-     lot, TA, FC, T°, SpO₂, tolérance, examen clinique) ;
-   - 26/05 : « Modifier la posologie » (5 mg/kg recalculés au poids de
-     25 kg) : les cures à venir passent à 125 mg ;
+     lot, TA, FC, T°, SpO₂, tolérance, examen clinique) ; poids de 24 kg en
+     avril à 25 kg le 15/09 (dernier poids du dossier) ;
+   - 15/09, après la cure n° 5 : « Modifier la posologie » (5 mg/kg recalculés
+     au poids de 25 kg) : les cures à venir passent à 125 mg. Dose prévue,
+     dernier poids et feuille du jour disent donc la même chose (125 mg pour
+     25 kg) jusqu'à la pesée du 10/11 (28 kg, soit 140 mg) ;
    - 14/04 : bilan biologique et calprotectine de J0 ajoutés (« Ajouter un
      contrôle ») ; contrôles du plan de surveillance « Marquer fait » à leur
      échéance (CRP et calprotectine en baisse nette d'avril à septembre) ;
@@ -76,13 +79,13 @@ const ADAM = {
   tt: 'Azathioprine 2,5 mg/kg/j (60 mg/j) ; fer per os 3 mois', allergies: 'Aucune allergie connue', consang: 'non', comorb: '—', atcd: { oui: false }
 };
 const POIDS_CREATION = 24.0, TAILLE_CREATION = 127.8;
-/* cures réalisées (des mardis) : poids croissants (24 kg en avril, 25 kg à S6, reprise de poids ensuite, 26,2 kg le 15/09), taille, lot fictif, constantes, IDE */
+/* cures réalisées (des mardis) : poids croissants (24 kg en avril, 25 kg le 15/09 : c'est le poids de la dose prévue du 10/11), taille, lot fictif, constantes, IDE */
 const SEANCES = [
   { d: '2026-04-14', poids: 24.0, taille: 128.0, lot: 'RMS26C045', ta: '98/58', fc: 96, temp: '36.8', spo2: 99, ide: 'OUAHBI', digestif: '4 selles/j, douleurs abdominales post-prandiales' },
-  { d: '2026-04-28', poids: 24.3, taille: 128.2, lot: 'RMS26C045', ta: '100/60', fc: 92, temp: '36.7', spo2: 99, ide: 'ZEMMOURI', digestif: '2 selles/j, molles, sans sang' },
-  { d: '2026-05-26', poids: 25.0, taille: 128.6, lot: 'RMS26D112', ta: '102/62', fc: 90, temp: '36.9', spo2: 98, ide: 'OUAHBI', digestif: '1 à 2 selles/j, moulées, sans sang' },
-  { d: '2026-07-21', poids: 25.6, taille: 129.5, lot: 'RMS26G218', ta: '100/58', fc: 88, temp: '36.6', spo2: 99, ide: 'ZEMMOURI', digestif: '1 selle/j, moulée, sans sang' },
-  { d: '2026-09-15', poids: 26.2, taille: 130.4, lot: 'RMS26G218', ta: '102/60', fc: 90, temp: '36.9', spo2: 98, ide: 'ZEMMOURI', digestif: '1 selle/j, moulée, sans sang',
+  { d: '2026-04-28', poids: 24.2, taille: 128.2, lot: 'RMS26C045', ta: '100/60', fc: 92, temp: '36.7', spo2: 99, ide: 'ZEMMOURI', digestif: '2 selles/j, molles, sans sang' },
+  { d: '2026-05-26', poids: 24.5, taille: 128.6, lot: 'RMS26D112', ta: '102/62', fc: 90, temp: '36.9', spo2: 98, ide: 'OUAHBI', digestif: '1 à 2 selles/j, moulées, sans sang' },
+  { d: '2026-07-21', poids: 24.8, taille: 129.5, lot: 'RMS26G218', ta: '100/58', fc: 88, temp: '36.6', spo2: 99, ide: 'ZEMMOURI', digestif: '1 selle/j, moulée, sans sang' },
+  { d: '2026-09-15', poids: 25.0, taille: 130.4, lot: 'RMS26G218', ta: '102/60', fc: 90, temp: '36.9', spo2: 98, ide: 'ZEMMOURI', digestif: '1 selle/j, moulée, sans sang',
     tolerance: 'Réaction mineure (gérée, perfusion terminée)', commentaire: 'prurit et flush du visage à 40 min — débit ralenti, dexchlorphéniramine IV, reprise sans incident',
     premedication: 'Paracétamol + dexchlorphéniramine', premedDefaut: true, duree: '2 h' /* débit ralenti */ }
 ];
@@ -134,7 +137,7 @@ const EV = [
   /* bilan biologique et calprotectine de J0 (« Ajouter un contrôle », faits le matin de S0) : premier point des courbes en avril */
   { date: '2026-04-14', heure: '08:00', par: 'MOUSSADDEK', type: 'controle', vals: { id: 'biostd', date: '2026-04-14' } },
   { date: '2026-04-14', heure: '08:05', par: 'MOUSSADDEK', type: 'controle', vals: { id: 'calpro', date: '2026-04-14' } },
-  { date: '2026-05-26', heure: '14:00', par: 'MOUSSADDEK', type: 'posologie', vals: { type: 'mgkg', valeur: '5', intervalle: '56', intervalle_sem: '8', motif: 'dose recalculée au poids de 25 kg (S6), entretien toutes les 8 semaines' } },
+  { date: '2026-09-15', heure: '14:00', par: 'MOUSSADDEK', type: 'posologie', vals: { type: 'mgkg', valeur: '5', intervalle: '56', intervalle_sem: '8', motif: 'dose recalculée au poids de 25 kg (cure n° 5)' } },
   { date: '2026-09-15', heure: '14:30', par: 'MOUSSADDEK', type: 'note', titre: 'Réaction à la perfusion (cure n° 5)', txt: 'Prochaine cure : débit lent, prémédication systématique.' }
 ];
 
@@ -202,16 +205,19 @@ async function principal() {
   await page.evaluate(OUTILS);
 
   /* ---------- 2. création du dossier par l'assistant (Dr Y. MOUSSADDEK) ---------- */
+  const creerDossier = async (D, poids, taille, bilan) => {
+    const o = { d: { nom: D.nom, prenom: D.prenom, ddn: D.ddn, sexe: D.sexe, ipp: D.ipp, tel: D.tel, poids: String(poids), taille: String(taille), pathologie: D.patho, paris: D.paris, dateDiag: D.dateDiag, traitementsAssocies: D.tt, allergies: D.allergies, antecedentsBio: 'Aucune biothérapie antérieure', comorbidites: D.comorb, consanguinite: D.consang, atcdFam: D.atcd },
+      medecin: D.medecin, proto: D.proto, specialite: D.specialite, j0: D.j0, heure: D.heure, horizon: Math.max(365, diff(D.j0, AUJ) + 300) /* comme la vitrine : planification au-delà de la date des films */, cfg: { biostd: { periode: 56 }, calpro: { periode: 56 } }, bilan };
+    await E(o => { const R = window.RYZE, S = R.S, V = window.__V; V.connecte(o.medecin); R.closeModal(); R.ui.w = null; if (S.brouillons) delete S.brouillons[S.user];
+      R.go('nouveau'); const w = R.ui.w; if (!w) throw new Error('assistant absent');
+      Object.assign(w.d, o.d, { paris: Object.assign({}, o.d.paris), medecinId: V.uid(o.medecin) }); R.sevSync(w.d.paris, w.d.pathologie);
+      R.actions.wProto(V.el({ id: o.proto })); w.specialite = o.specialite; w.dateDebut = o.j0; w.heure = o.heure; w.horizon = o.horizon; w.carnetMixte = true;
+      Object.keys(o.cfg).forEach(k => { w.cfg.items[k] = Object.assign(w.cfg.items[k] || {}, o.cfg[k], { on: true }); });
+      o.bilan.forEach(b => { const x = w.bilan.find(y => y.id === b.id); if (x) Object.assign(x, b); else w.bilan.push(b); });
+      R.actions.wCreate(); const p = S.patients.find(x => x.ipp === o.d.ipp); if (!p) throw new Error(`dossier non créé : ${V.toasts()}`); V.calme(); }, o);
+  };
   await heure(ADAM.cree, '10:00');
-  const o = { d: { nom: ADAM.nom, prenom: ADAM.prenom, ddn: ADAM.ddn, sexe: ADAM.sexe, ipp: ADAM.ipp, tel: ADAM.tel, poids: String(POIDS_CREATION), taille: String(TAILLE_CREATION), pathologie: ADAM.patho, paris: ADAM.paris, dateDiag: ADAM.dateDiag, traitementsAssocies: ADAM.tt, allergies: ADAM.allergies, antecedentsBio: 'Aucune biothérapie antérieure', comorbidites: ADAM.comorb, consanguinite: ADAM.consang, atcdFam: ADAM.atcd },
-    medecin: ADAM.medecin, proto: ADAM.proto, specialite: ADAM.specialite, j0: ADAM.j0, heure: ADAM.heure, horizon: Math.max(365, diff(ADAM.j0, AUJ) + 300) /* comme la vitrine : planification au-delà de la date des films */, cfg: { biostd: { periode: 56 }, calpro: { periode: 56 } }, bilan: bilanPre(add(ADAM.cree, -5)) };
-  await E(o => { const R = window.RYZE, S = R.S, V = window.__V; V.connecte(o.medecin); R.closeModal(); R.ui.w = null; if (S.brouillons) delete S.brouillons[S.user];
-    R.go('nouveau'); const w = R.ui.w; if (!w) throw new Error('assistant absent');
-    Object.assign(w.d, o.d, { paris: Object.assign({}, o.d.paris), medecinId: V.uid(o.medecin) }); R.sevSync(w.d.paris, w.d.pathologie);
-    R.actions.wProto(V.el({ id: o.proto })); w.specialite = o.specialite; w.dateDebut = o.j0; w.heure = o.heure; w.horizon = o.horizon; w.carnetMixte = true;
-    Object.keys(o.cfg).forEach(k => { w.cfg.items[k] = Object.assign(w.cfg.items[k] || {}, o.cfg[k], { on: true }); });
-    o.bilan.forEach(b => { const x = w.bilan.find(y => y.id === b.id); if (x) Object.assign(x, b); else w.bilan.push(b); });
-    R.actions.wCreate(); const p = S.patients.find(x => x.ipp === o.d.ipp); if (!p) throw new Error(`dossier non créé : ${V.toasts()}`); V.calme(); }, o);
+  await creerDossier(ADAM, POIDS_CREATION, TAILLE_CREATION, bilanPre(add(ADAM.cree, -5)));
   const plan = await E(ipp => { const p = window.__V.pid(ipp); return { cures: p.cures.map(c => `${c.label} ${c.datePrevue} ${c.heure} f${c.fauteuil} ${c.doseTexte}`), surv: p.surveillance.filter(s => s.mode === 'echeance').map(s => `${s.id} ${s.echeance}${s.avantSeance ? ' (avant ' + s.avantSeance + ')' : ''}`) }; }, ADAM.ipp);
   log('  séances planifiées : ' + plan.cures.join(' | ')); log('  contrôles : ' + plan.surv.join(' | '));
 
@@ -282,7 +288,8 @@ async function principal() {
   const bilan = await E(([ipp, auj]) => { const R = window.RYZE, p = window.__V.pid(ipp); const c = p.cures.find(x => x.datePrevue === auj);
     const suiv = p.cures.filter(x => x.statut === 'prevue' && x.datePrevue > auj)[0];
     const autres = R.S.patients.filter(q => q !== p).flatMap(q => q.cures.filter(x => x.datePrevue === auj && x.statut === 'prevue').map(x => `${q.prenom} ${x.heure} f${x.fauteuil || '-'}`));
-    return { jour: c && `${c.label} ${c.statut} ${c.heure} fauteuil ${c.fauteuil} ${c.doseTexte} (${c.dose} mg)`, suivante: suiv && `${suiv.label} ${suiv.datePrevue}`, premed: p.premedication, poids: p.poids, autres, tdm: p.surveillance.filter(s => s.id === 'tdm').map(s => `${s.echeance} ${s.statut}${s.avantSeance ? ' avant ' + s.avantSeance : ''}`) }; }, [ADAM.ipp, AUJ]);
+    const plein = R.verifierCreneau(auj, '10:00', 180);   /* une séance de plus à 10:00 : refusée (chapitre 1 du film) */
+    return { jour: c && `${c.label} ${c.statut} ${c.heure} fauteuil ${c.fauteuil} ${c.doseTexte} (${c.dose} mg)`, suivante: suiv && `${suiv.label} ${suiv.datePrevue}`, premed: p.premedication, poids: p.poids, autres, uneDePlus: plein.ok ? `libre, fauteuil ${plein.fauteuil}` : plein.motif, tdm: p.surveillance.filter(s => s.id === 'tdm').map(s => `${s.echeance} ${s.statut}${s.avantSeance ? ' avant ' + s.avantSeance : ''}`) }; }, [ADAM.ipp, AUJ]);
   log('  10/11 : ' + JSON.stringify(bilan));
   const texte = await E(() => { const R = window.RYZE; R.closeModal(); R.S.route = { page: 'dashboard', params: {} }; return R.texteBase(); });
   log(`Construction terminée : ${nS} séances, ${nC} contrôles ; erreurs JS : ${erreurs.length}`); erreurs.slice(0, 10).forEach(x => log('  ! ' + x));
