@@ -133,6 +133,8 @@ La vérification passe 767 contrôles, sans échec ni erreur JavaScript :
 
 ## Base matinée (`matinee.json`)
 
+> **Mise à jour du 19/12/2026 (film version 3, `docs/VIDEO-REPONSE.md`)** : la base a été reconstruite. Les poids d'Adam vont de 24 kg en avril à **25 kg le 15/09/2026**, dernier poids du dossier ; « Modifier la posologie » est faite le **15/09**, après la cure n° 5 (5 mg/kg recalculés au poids de 25 kg). Avant la pesée du 10/11, tous les écrans affichent donc **125 mg** ; 140 mg n'apparaît qu'en saisissant 28 kg. Le médecin n'a pas encore écrit sa note du jour : c'est le film qui la saisit. Les lignes ci-dessous qui citent 26,2 kg, 131 mg ou une posologie modifiée le 26/05 décrivent l'ancienne base. Vérificateur : 89 contrôles.
+
 Base du film « La même matinée, avec HDJ » (`docs/VIDEO-REPONSE.md`, version 2, alignée sur la vidéo d'ouverture : « Mardi, 8 h 30 », Adam B., réaction à la cure n° 5, « 125 mg (25 kg) », 28 kg le jour même) : **la base vitrine** (31 dossiers, protocoles, réglages et rendez-vous identiques ; seule la date de dernière connexion du compte `AAA111` change) **dont la journée du lundi 9/11 est terminée**, **plus le dossier d'Adam BOUKILI**, entièrement fictif. « Aujourd'hui », c'est le **mardi 10 novembre 2026** : le film fige l'horloge à cette date (8 h 00 ou plus tard).
 
 | Fichier | Rôle |

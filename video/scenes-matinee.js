@@ -716,7 +716,7 @@ const SCENES = {
 
   /* 3 · dose recalculée à la main → poids du jour, 140 mg, écart signalé */
   dose: {
-    async preparer(st, r, p) { await versDossier(st, p); await ouvrirSeance(st, p); await cadreCoin(st, await cadreSeance(st, r), 0); },
+    async preparer(st, r, p) { await versDossier(st, p); await ouvrirSeance(st, p); await p.evaluate(() => { const a = document.activeElement; if (a && a !== document.body) a.blur(); }); /* pas de champ date sélectionné à l'ouverture */ await cadreCoin(st, await cadreSeance(st, r), 0); },
     async jouer(st, r) {
       st.cur.x = 1280; st.cur.y = 640;
       await st.attendre(D(st, 0.9, 0.4));
