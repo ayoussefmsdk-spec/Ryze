@@ -785,7 +785,7 @@ const SCENES = {
       await cliquer(st, '[data-action="bioCourbes"]', { apres: 0.3 });
       const crp = `${MODAL} .courbe-card:has-text("CRP")`;
       /* fenêtre calée à gauche à 1,5× : la carte de la CRP reste à gauche du chronomètre */
-      const kc = await cadreModale(st, r, 'courbes', `${MODAL} .courbe-card >> nth=0`, [crp, `${MODAL} .courbe-card >> nth=0`], { air: 10, s: 1.5, gauche: true });
+      const kc = await cadreModale(st, r, 'courbes', `${MODAL} .courbe-card >> nth=0`, [crp, `${MODAL} .courbe-card >> nth=0`], { air: 3, s: 1.5, gauche: true });
       await cadreCoin(st, kc, 0.8);
       await curseurSous(st, crp, 0.5, { fx: 0.5, dy: 20 });
       await halo(st, crp, 1.9, { marge: 4 });
@@ -837,7 +837,7 @@ const SCENES = {
         await st.attendre(0.6);
         const pj = `${ADAM} .reac-ant`;
         await curseurSous(st, pj, 0.6, { fx: 0.5, dy: 52 });
-        await halo(st, pj, 1.8, { marge: 9 });
+        await halo(st, pj, 1.8, { marge: 5 });
         /* en tête du dossier */
         await st.fonduEnchaine(0.35, async p => {
           await versDossier(st, p);
@@ -969,14 +969,15 @@ const SCENES = {
     }
   },
 
-  /* 10 · aucun document pour la famille → le carnet bilingue : couverture, examens, consignes, carte */
+  /* 10 · aucun document pour la famille → le carnet bilingue : couverture, consignes, carte
+     (les pages « Mes séances » et « Mes examens » sont des doubles pages dont la moitié droite est une grille vide : non montrées) */
   famille: {
     CARTE: '.carte-in:has-text("Je suis sous biothérapie")',
     /* une page du carnet à 1,8×, son haut sous le bandeau ; `cote` : 'centre', 'gauche' (page calée à gauche de l'image)
        ou 'double' (la page et sa voisine de droite, entières) */
     async page(st, r, nom, sel, cote, garder) {
       await neutre(st); await defilerA(st, await yPage(st, sel) - 230);
-      const pg = await boiteC(st, sel), s = cote === 'double' ? Math.min(1.8, (W - 20) / (2 * pg.w)) : 1.8, G = []; for (const g of garder) G.push(await boiteC(st, g));
+      const pg = await boiteC(st, sel), s = cote === 'double' ? Math.min(1.8, (W - 20) / (2 * pg.w)) : cote === 'gauche' ? CONFIG.zoomMax : 1.8, G = []; for (const g of garder) G.push(await boiteC(st, g));
       const rx = cote === 'double' ? pg.x + pg.w - W / (2 * s) : cote === 'gauche' ? pg.x - 24 : pg.x + pg.w / 2 - W / (2 * s);
       await cadreCoin(st, await chercherCadre(st, r, { nom, s, rx: borne(rx, 0, W - W / s), sous: pg.y - 12, garder: G.length ? G : [{ x: pg.x + 20, y: pg.y + 20, w: pg.w - 40, h: 120 }] }), 0);
     },
@@ -997,12 +998,9 @@ const SCENES = {
         const bt = await st.boite('.page.p1 .couv-titre');
         await st.deplacer(bt.x + bt.width + 60, bt.y + bt.height + 40, 0.6);
         await halo(st, bt, 1.8, { marge: 10 });
-        /* mes examens : ceux qui sont prévus, ceux qui sont faits (double page) */
-        await st.fonduEnchaine(0.35, () => this.page(st, r, 'carnet, mes examens', '.page.p3 >> nth=0', 'double', []));
-        await st.attendre(1.9);
         /* avant chaque séance : les consignes (page de droite) */
         await st.fonduEnchaine(0.35, () => this.page(st, r, 'carnet, consignes', '.page.conseils-page', 'gauche', []));
-        await st.attendre(1.9);
+        await st.attendre(2.3);
         await st.fonduEnchaine(0.35, () => this.carte(st, r));
       } else await st.attendre(0.4);
       st.cur.x = 1560; st.cur.y = 820;
