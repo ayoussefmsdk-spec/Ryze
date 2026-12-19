@@ -75,6 +75,19 @@
         resume: 'L\'infirmière ouvre l\'agenda papier. Ligne « 8 h 30 · Fauteuil 2 » : « Sara M. » et « Adam B. ». La caméra découvre le fauteuil 2, déjà occupé par Sara, sa maman à côté.',
         declencheur: 'Le doigt de l\'infirmière s\'arrête sur la ligne double.',
         sousTitres: [{ de: 0.43, a: 3.9, texte: 'Sur l\'agenda papier, **deux enfants** pour le **même fauteuil**.' }],
+        agenda: {
+          jour: 'Mardi',
+          lignes: [
+            { heure: '8 h 00', lieu: 'Fauteuil 1', noms: ['Yanis T.'] },
+            { heure: '8 h 30', lieu: 'Fauteuil 2', noms: ['Sara M.', 'Adam B.'] },
+            { heure: '9 h 00', lieu: 'Fauteuil 1', noms: ['Lina K.'] },
+            { heure: '9 h 30', lieu: 'Fauteuil 3', noms: ['Rayan E.'] },
+            { heure: '10 h 00', lieu: 'Fauteuil 2', noms: ['Inès H.'] },
+            { heure: '10 h 30', lieu: 'Fauteuil 1', noms: ['Omar D.'] },
+          ],
+        },
+        ligne: 1,                    // rang de la ligne double dans l'agenda
+        plaque: 'Fauteuil 2',
       },
       s02: {
         titre: 'Le registre', duree: 6.7, heure: '8 h 40', probleme: 2, gel: 4.4,
@@ -84,6 +97,7 @@
           { de: 0.43, a: 4.4, texte: 'Que faut-il faire aujourd\'hui ? L\'infirmière cherche dans le **registre**…' },
           { de: 4.55, a: 6.7, texte: '…**ligne** par **ligne**, **page** par **page**.' },
         ],
+        page: 14,                    // page de gauche du registre à l'ouverture
       },
       s03: {
         titre: 'La dose', duree: 7.2, heure: '8 h 52', probleme: 3, gel: 3.8,
@@ -93,6 +107,9 @@
           { de: 0.43, a: 3.8, texte: 'Dose notée : **125 mg**, pour **25 kg**. Aujourd\'hui, Adam pèse **28 kg**.' },
           { de: 3.95, a: 7.2, texte: 'Il faut refaire le calcul, **à la main**.' },
         ],
+        balance: [{ de: 0, texte: '' }, { de: 1.05, texte: '0 kg' }, { de: 1.3, texte: '9 kg' }, { de: 1.5, texte: '17 kg' }, { de: 1.7, texte: '24 kg' }, { de: 1.9, texte: '27 kg' }, { de: 2.15, texte: '29 kg' }, { de: 2.4, texte: '27 kg' }, { de: 2.6, texte: '28 kg' }],
+        feuille: ['Adam B.', '125 mg (25 kg)'],      // la feuille de dose de la dernière cure
+        calcul: '5 mg/kg × 28 kg = ?',                 // écrit à la main après l'arrêt
       },
       s04: {
         titre: 'La validation', duree: 8.2, heure: '9 h 00', probleme: 4, gel: 5.6,
@@ -102,6 +119,9 @@
           { de: 0.43, a: 3.7, texte: 'Pour valider la dose, il faut **le médecin**. Il est en **consultation**.' },
           { de: 5.75, a: 8.2, texte: 'Sa réponse tient sur un **bout de papier**.' },
         ],
+        question: { de: 3.55, a: 4.15, texte: 'Adam, 28 kg ?' },
+        reponse: { de: 3.95, a: 4.85, texte: '140 mg' },
+        papier: '140 mg',                              // ce qu'elle note, lettre après lettre
       },
       s05: {
         titre: 'Les archives', duree: 5.7, heure: '9 h 10', probleme: 5, gel: 3.6,
@@ -114,6 +134,7 @@
         resume: 'Salle d\'attente. Adam et sa maman sur des chaises ; l\'horloge murale tourne jusqu\'à 9 h 30.',
         declencheur: 'Adam s\'affaisse sur sa chaise, sa maman regarde l\'horloge.',
         sousTitres: [{ de: 0.43, a: 3.9, texte: 'Pendant ce temps, Adam et sa maman **attendent**.' }],
+        panneau: 'Salle d\'attente',
       },
 
       /* Scène 7 : retour en arrière sur la cure n° 5, puis aujourd'hui 9 h 38. */
@@ -145,6 +166,9 @@
           { de: 0.43, a: 3.1, texte: 'Le **dosage** doit être prélevé **avant** la perfusion.' },
           { de: 3.2, a: 6.0, texte: 'Rien ne le rappelait. Elle y a **pensé**.' },
         ],
+        tube: 'Dosage : avant la perfusion',
+        poche: 'Biothérapie',
+        agenda: 's01',               // l'agenda du jour : celui de la scène 1
       },
       s08b: {
         titre: 'L\'échelle du problème', duree: 17.2, heure: '', probleme: 8, gel: 13.6,
@@ -157,6 +181,10 @@
           { de: 8.8, a: 13.6, texte: 'Tous tenus **de mémoire**, sur **papier**.' },
           { de: 13.8, a: 17.2, texte: 'Un contrôle oublié ne fait **aucun bruit**.' },
         ],
+        nom: 'Adam B.',
+        mois: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+        types: { perfusion: 'Perfusion', bilan: 'Bilan sanguin', dosage: 'Dosage', calpro: 'Calprotectine', echo: 'Échographie', irm: 'IRM', colo: 'Coloscopie' },
+        enfants: 30,                 // lignes du mur de points
       },
       s09: {
         titre: 'Les constantes', duree: 6.7, heure: '10 h 20', probleme: 9, gel: 4.5,
@@ -166,12 +194,22 @@
           { de: 0.43, a: 3.0, texte: 'Les constantes sont prises **avec soin**…' },
           { de: 3.1, a: 4.5, texte: '…et notées sur une **feuille volante**.' },
         ],
+        constantes: [
+          { de: 0.55, texte: 'T° 37,4 °C' }, { de: 0.95, texte: 'TA 105/65 mmHg' },
+          { de: 1.35, texte: 'FC 92/min' }, { de: 1.75, texte: 'SpO₂ 98 %' },
+        ],
+        poche: 'Biothérapie',
       },
       s10: {
         titre: 'Le départ', duree: 6.7, heure: '11 h 45', probleme: 10, gel: 4.6,
         resume: 'Adam et sa maman repartent. Trois questions flottent au-dessus de la maman : « Prochaine cure ? », « Quel examen ? », « Et s\'il a de la fièvre ? ».',
         declencheur: 'À la porte, la maman se retourne, les mains vides.',
         sousTitres: [{ de: 0.43, a: 4.6, texte: 'Adam et sa maman repartent **sans aucun document**.' }],
+        questions: [
+          { de: 1.15, texte: 'Prochaine cure ?' },
+          { de: 1.95, texte: 'Quel examen ?' },
+          { de: 2.75, texte: 'Et s\'il a de la fièvre ?' },
+        ],
       },
 
       /* Scène 11 : intertitre sur fond uni, le registre se rouvre. */
