@@ -22,7 +22,7 @@
       pGx: 24, pGy: 915, pDx: 56, pDy: 915,
     });
     const ada = M.personnage('adam-debout', {
-      x: 140, y: 765, tour: 1, face: 1, leve: -0.1, teteA: 0, boucheL: 13, boucheO: 5, boucheC: 1,
+      x: 140, y: 765, tour: 1, face: 1, leve: 0.1, teteA: 0, boucheL: 13, boucheO: 5, boucheC: 1,
       pGx: 129, pGy: 915, pDx: 151, pDy: 915,
     });
     mam.marcher(0, FIN, 1045, 13);                                  // 76 px par pas
@@ -31,11 +31,11 @@
     mam.tenir('G', -9, 99, t => { const e = ada.os(t).bD.E; return [e[0] - 4, e[1] + 10]; }, 0);
 
     // Adam : il regarde le panneau, puis découvre l'infirmière, sourit et lui fait signe
-    ada.regarder(0.7, 0.5, { leve: -0.45, teteA: -6 });
+    ada.regarder(0.7, 0.5, { leve: 0.45, teteA: -6 });
     ada.cligner(1.5);
-    ada.regarder(2.35, 0.45, { leve: 0.05, teteA: 3 });
+    ada.regarder(2.35, 0.45, { leve: 0.2, teteA: 3 });
     ada.bouger(2.6, 0.4, { boucheC: 2.4, boucheL: 15 });
-    ada.bouger(4.05, 0.45, { mainG: [1188, 612] }, { courbe: C.geste({ ant: 0.06, dep: 0.06, pa: 0.18, pm: 0.78 }) });
+    ada.bouger(3.95, 0.3, { mainG: [1214, 716] }, { courbe: C.doux }).bouger(4.25, 0.4, { mainG: [1188, 612] }, { courbe: C.geste({ dep: 0.06, pm: 0.78 }) });   // le coude se plie, puis la main monte
     ada.bouger(4.5, 0.16, { mainG: [1194, 604] }, dx).bouger(4.66, 0.16, { mainG: [1180, 614] }, dx).bouger(4.82, 0.16, { mainG: [1194, 604] }, dx);
     ada.bouger(5.1, 0.5, { eG: 4, cG: -6 }, { courbe: C.doux });
     ada.cligner(5.4);

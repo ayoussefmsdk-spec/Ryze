@@ -95,19 +95,19 @@
     /* -------------------------------------------- l'infirmière au bureau (agrandie) */
     const K = 1.45, A = [1040, -232];                                         // monde = A + K × (repère du personnage)
     const inf = M.personnage('infirmiere', {
-      x: 345, y: 694, penche: -9, tour: -0.75, face: -1, leve: 0.55, teteA: -7, boucheL: 13, boucheO: 6, sourcilO: 1,
+      x: 345, y: 694, penche: -9, tour: -0.75, face: -1, leve: -0.45, teteA: -7, boucheL: 13, boucheO: 6, sourcilO: 1,
       pGx: 308, pGy: 915, pDx: 378, pDy: 915, mainD: [238, 676], eG: 2, cG: -4,
     });
     inf.tenir('D', -9, 99, [238, 676], 0);            // la main posée sur le registre
     inf.cligner(0.9).cligner(2.5);
-    inf.bouger(0.3, 1.6, { teteA: -3, leve: 0.6 }, { courbe: C.lent });       // la tête suit les lignes
-    inf.bouger(1.95, 0.5, { teteA: -6, leve: 0.5, face: -1 }, dx);
-    inf.bouger(3.35, 0.7, { teteA: -2, leve: 0.6 }, { courbe: C.lent });
-    inf.bouger(GEL - 0.5, 0.42, { sourcil: 4, sourcilA: 5, oeil: 1.1, boucheO: 5, boucheL: 11, leve: 0.45 });   // rien sur cette page : sourcils levés
+    inf.bouger(0.3, 1.6, { teteA: -3, leve: -0.5 }, { courbe: C.lent });       // la tête suit les lignes
+    inf.bouger(1.95, 0.5, { teteA: -6, leve: -0.4, face: -1 }, dx);
+    inf.bouger(3.35, 0.7, { teteA: -2, leve: -0.5 }, { courbe: C.lent });
+    inf.bouger(GEL - 0.5, 0.42, { sourcil: 4, sourcilA: 5, oeil: 1.1, boucheO: 5, boucheL: 11, leve: -0.32 });   // rien sur cette page : sourcils levés
     // après l'arrêt : elle souffle, et continue
     inf.cligner(GEL + 0.5);
     inf.bouger(GEL + 0.45, 0.6, { sourcil: 1.5, sourcilA: 2, oeil: 1, boucheO: 6, boucheL: 13, penche: -10 }, dx);
-    inf.bouger(GEL + 1.3, 0.8, { teteA: -6, leve: 0.56 }, { courbe: C.lent });
+    inf.bouger(GEL + 1.3, 0.8, { teteA: -6, leve: -0.46 }, { courbe: C.lent });
     inf.cligner(GEL + 2.1);
     const sous = 'translate(' + A[0] + ' ' + A[1] + ') scale(' + K + ')';
 

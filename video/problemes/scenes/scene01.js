@@ -77,18 +77,18 @@
       pGx: 349, pGy: 915, pDx: 371, pDy: 915,
     });
     ada.cligner(1.2);
-    ada.regarder(2.7, 0.45, { face: 0.6, leve: -0.2, teteA: -4 });           // il regarde la salle, curieux
-    ada.regarder(3.3, 0.4, { face: 1, leve: -0.42, teteA: -6 }, { clin: false });   // puis sa maman
+    ada.regarder(2.7, 0.45, { face: 0.6, leve: 0.15, teteA: -4 });           // il regarde la salle, curieux
+    ada.regarder(3.3, 0.4, { face: 1, leve: 0.4, teteA: -6 }, { clin: false });   // puis sa maman
     ada.cligner(GEL + 0.9);
     ada.regarder(GEL + 1.2, 0.45, { leve: 0.05, teteA: 2 });
 
-    const ms = M.personnage('maman-sara', { x: 1640, y: 772, tour: 1, face: 1, leve: 0.25, teteA: -4, boucheL: 13, boucheO: 6, boucheC: 1, mainG: [1686, 748] });
+    const ms = M.personnage('maman-sara', { x: 1640, y: 772, tour: 1, face: 1, leve: -0.2, teteA: -4, boucheL: 13, boucheO: 6, boucheC: 1, mainG: [1686, 748] });
     ms.cligner(1.0);
     ms.regarder(3.1, 0.45, { leve: -0.08, teteA: 2, sourcilO: 1 });         // elle lève les yeux vers l'autre maman
     ms.bouger(3.2, 0.4, { sourcilA: 6, sourcil: 2, boucheC: 0.2 });
     ms.cligner(GEL + 1.0);
     ms.bouger(GEL + 1.3, 0.5, { sourcilA: 0, sourcil: 0, boucheC: 1.2 });
-    ms.regarder(GEL + 1.9, 0.5, { leve: 0.28, teteA: -4 });                  // revient vers Sara
+    ms.regarder(GEL + 1.9, 0.5, { leve: -0.2, teteA: -4 });                  // revient vers Sara
 
     const SARA_X = 1264, MAIN_SARA = [SARA_X + 50, 738];
     const sara = M.personnage('sara', { x: SARA_X, y: 752, penche: -9, tour: 1, face: 1, teteX: -6, leve: 0.3, teteA: -3, boucheL: 13, boucheO: 5, boucheC: 1.4, pliG: 1, mainG: MAIN_SARA, eD: -6, cD: -3 });
@@ -96,10 +96,10 @@
     sara.cligner(0.6).cligner(2.6);
     sara.regarder(3.0, 0.5, { face: -0.3, leve: 0.05, teteA: 2 }, { clin: false });   // elle regarde les nouveaux venus
     sara.cligner(GEL + 1.4);
-    sara.regarder(GEL + 1.8, 0.5, { face: 1, leve: 0.3, teteA: -3 });
+    sara.regarder(GEL + 1.8, 0.5, { face: 1, leve: 0.1, teteA: -3 });
 
     const inf = M.personnage('infirmiere', {
-      x: 680, y: 694, tour: -1, face: -1, leve: 0.42, teteA: -8, boucheL: 14, boucheO: 6, sourcilO: 1,
+      x: 680, y: 694, tour: -1, face: -1, leve: -0.4, teteA: -8, boucheL: 14, boucheO: 6, sourcilO: 1,
       pGx: 658, pGy: 915, pDx: 702, pDy: 915, mainD: [606, 612], eG: 3, cG: -10,
     });
     inf.tenir('D', -9, 99, [606, 612], 0);                                      // l'agenda dans la main
