@@ -19,6 +19,17 @@ require('./arrets/' + CONFIG.traitement + '.js');
 const FE = 48000;
 
 const BRUITS = {
+  /* Déclic d'appareil photo : deux petits chocs mats à 60 ms d'écart (bruit filtré, sans sifflante). */
+  declic(niveau) {
+    const n = Math.round(0.3 * FE), b = new Float32Array(n); let g = 20261, y = 0, y2 = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / FE; g = (g * 1103515245 + 12345) & 0x7fffffff;
+      const e = Math.exp(-t / 0.005) + 0.75 * (t > 0.06 ? Math.exp(-(t - 0.06) / 0.008) : 0);
+      y += 0.3 * ((g / 0x3fffffff - 1) * e - y); y2 += 0.04 * (y - y2);
+      b[i] = niveau * (1.1 * (y - y2) + 0.22 * e * Math.sin(2 * Math.PI * 210 * t));
+    }
+    return b;
+  },
   /* Coup grave, bref, discret : une sinusoïde qui descend de 82 à 44 Hz, deux harmoniques courts
      pour rester audible sur de petits haut-parleurs, extinction en un tiers de seconde. */
   grave(niveau) {

@@ -1,5 +1,5 @@
 /* =====================================================================
-   Vidéo des problèmes — « Arrêt sur image ». Pilote B.
+   Vidéo des problèmes — « Arrêt sur image ».
    CONFIG : tous les textes, chiffres et durées du film.
    Les scènes, les personnages et les traitements d'arrêt ne contiennent
    aucun texte ni aucune durée de montage : tout se règle ici.
@@ -10,7 +10,7 @@
   R.CONFIG = {
     image: { l: 1920, h: 1080, ips: 60 },
 
-    /* Traitement de l'arrêt : 'sobre' (plus tard 'cliche', 'gros-plans'). */
+    /* Traitement de l'arrêt : 'sobre', 'cliche' ou 'gros-plans' (un fichier par traitement dans arrets/). */
     traitement: 'sobre',
 
     /* Les dix problèmes, libellés exacts, dans l'ordre du film. */
@@ -60,24 +60,30 @@
        l'histoire, arrêt non compris (le film ajoute la durée de l'arrêt).
        ------------------------------------------------------------------ */
     scenes: {
+      /* Scène 7 : retour en arrière sur la cure n° 5, puis aujourd'hui 9 h 38. */
       s07: {
-        duree: 9.7,
+        duree: 13.0,
         heure: '9 h 38',
         problemesAvant: 6,
         probleme: 7,                 // rang dans `problemes` (1 à 10)
-        gel: 4.2,                    // instant du déclencheur
+        gel: 8.3,                    // le doigt de l'infirmière passe sur le bord de la feuille
+        mention: 'Il y a 8 semaines · cure n° 5',
+        retour: { insert: 2.85, aujourdhui: 5.5 },   // début du gros plan sur la feuille ; retour à aujourd'hui
         sousTitres: [
-          { de: 0.43, a: 4.2, texte: '9 h 38. La perfusion va **commencer**.' },
-          { de: 4.42, a: 6.92, texte: 'C\'était écrit. Sous une **pile de feuilles**.' },
-          { de: 7.02, a: 9.7, texte: 'Cette fois, c\'est **la maman** qui s\'en est souvenue.' },
+          { de: 0.43, a: 2.95, texte: 'Il y a 8 semaines, une réaction. L\'équipe l\'a vue et l\'a **traitée aussitôt**.' },
+          { de: 3.05, a: 5.5, texte: 'Tout a été noté. Sur une **feuille**.' },
+          { de: 8.42, a: 10.55, texte: 'Aujourd\'hui, cette information est **indispensable**.' },
+          { de: 10.65, a: 13.0, texte: 'Rien ne la rappelle : il faut penser à la **chercher**.' },
         ],
-        bulle: { de: 2.12, a: 4.2, lignes: ['La dernière fois,', 'il est devenu tout rouge…'] },   // s'efface dès que l'action reprend
-        feuille: ['Cure n° 5 :', 'prurit et flush', 'du visage', 'à 40 min'],
+        question: { de: 5.78, a: 7.15, texte: 'Fièvre ou infection ?' },
+        reponse: { de: 6.62, a: 7.5, texte: 'Non.' },
+        feuille: ['Cure n° 5 :', 'prurit et flush', 'du visage', 'à 40 min.', 'Prochaine cure :', 'prémédication,', 'débit lent.'],
+        mesures: [{ de: 10.75, texte: 'Prémédication' }, { de: 11.25, texte: 'Débit lent' }],
         poche: 'Biothérapie',
       },
     },
 
-    /* Film du pilote : une seule scène. Le film entier en listera treize. */
+    /* Scènes montées, dans l'ordre. Pour l'instant : la scène 7 seule ; le film entier en listera treize. */
     film: ['s07'],
   };
 })(typeof window !== 'undefined' ? window : globalThis);

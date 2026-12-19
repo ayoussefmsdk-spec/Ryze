@@ -2,13 +2,14 @@
    Rendu du film : index.html est photographiée image par image
    (Playwright, allerA(t) déterministe) et envoyée à ffmpeg.
 
-     node rendre.js --images 3.7,4.25,6        quelques images fixes (essais/)
-     node rendre.js --origine <video.mp4>      film complet, avec le son
-     options : --ips 60 | --sortie pilote.mp4 | --equipes 4 | --sans-son
-               --traitement nom   (autre traitement d'arrêt que celui de CONFIG)
+     node rendre.js --origine <vidéo du médecin.mp4> --sortie <dossier>/film.mp4
+     node rendre.js --images 3.7,9.8 --dossier <dossier>      images fixes (essais)
+     options : --traitement sobre|cliche|gros-plans   (défaut : CONFIG.traitement)
+               --ips 60 | --equipes 4 | --sans-son
 
-   --origine : la vidéo du médecin, dont on reprend la nappe musicale
-   (elle n'est jamais copiée ici ; seul le son du pilote en est tiré).
+   Rien n'est écrit dans le dépôt : sans --sortie ni --dossier, les fichiers
+   vont dans le dossier temporaire du système (hdj-problemes).
+   --origine : la vidéo du médecin, dont on reprend la nappe musicale.
    ===================================================================== */
 'use strict';
 const fs = require('fs');
@@ -25,18 +26,20 @@ function playwright() {
   return require(path.join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright'));
 }
 function options() {
-  const a = process.argv.slice(2), o = { ips: CONFIG.image.ips, sortie: path.join(ICI, 'pilote.mp4'), equipes: 4, son: true };
+  const a = process.argv.slice(2), o = { ips: CONFIG.image.ips, dossier: path.join(require('os').tmpdir(), 'hdj-problemes'), equipes: 4, son: true };
   for (let i = 0; i < a.length; i++) {
     const k = a[i], v = a[i + 1];
     if (k === '--images') { o.images = v.split(',').map(Number); i++; }
     else if (k === '--ips') { o.ips = Number(v); i++; }
     else if (k === '--sortie') { o.sortie = path.resolve(v); i++; }
+    else if (k === '--dossier') { o.dossier = path.resolve(v); i++; }
     else if (k === '--origine') { o.origine = path.resolve(v); i++; }
     else if (k === '--equipes') { o.equipes = Number(v); i++; }
     else if (k === '--sans-son') o.son = false;
     else if (k === '--traitement') { o.traitement = v; i++; }
     else throw new Error('Option inconnue : ' + k);
   }
+  o.sortie = o.sortie || path.join(o.dossier, 'film.mp4');
   return o;
 }
 const ff = argv => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...argv], { maxBuffer: 1 << 30 });
@@ -81,13 +84,14 @@ async function main() {
   const o = options();
   if (o.traitement) { CONFIG.traitement = o.traitement; ADRESSE = PAGE + '?traitement=' + encodeURIComponent(o.traitement); }
   if (o.images) {
-    const B = await ouvrir(), dos = path.join(ICI, 'essais'); fs.mkdirSync(dos, { recursive: true });
+    const B = await ouvrir(), dos = path.join(o.dossier, 'essais'); fs.mkdirSync(dos, { recursive: true });
     for (const t of o.images) fs.writeFileSync(path.join(dos, `t${t.toFixed(3)}.png`), await photo(B, t));
     await B.nav.close();
     if (B.erreurs.length) console.log('Erreurs de la page :', B.erreurs);
     console.log('Images dans', dos, '— durée du film :', B.infos.duree.toFixed(3), 's');
     return;
   }
+  fs.mkdirSync(path.dirname(o.sortie), { recursive: true });
   const B0 = await ouvrir(), infos = B0.infos; await B0.nav.close();
   const n = Math.round(infos.duree * o.ips), tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'pilote-b-'));
   console.log(`Film : ${infos.duree.toFixed(3)} s, ${n} images à ${o.ips} i/s, traitement « ${infos.traitement} »`);
@@ -114,7 +118,7 @@ async function main() {
     '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
     '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-profile:v', 'high', '-r', String(o.ips), ...sortieSon, '-movflags', '+faststart', o.sortie]);
   fs.rmSync(tmp, { recursive: true, force: true });
-  fs.writeFileSync(path.join(path.dirname(o.sortie), 'minutage.json'), JSON.stringify(infos, null, 2));
+  fs.writeFileSync(o.sortie.replace(/\.mp4$/, '') + '.json', JSON.stringify(infos, null, 2));
   console.log(`Fini : ${o.sortie} (${(fs.statSync(o.sortie).size / 1e6).toFixed(1)} Mo) en ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 main().catch(e => { console.error(e); process.exit(1); });

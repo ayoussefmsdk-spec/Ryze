@@ -21,6 +21,8 @@
     <linearGradient id="t-socle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a4a70"/><stop offset="1" stop-color="#223b5a"/></linearGradient>
     <linearGradient id="t-bulle" x1="0" y1="0" x2="1" y2=".6"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eceeef"/><stop offset="1" stop-color="#c4c8cb"/></linearGradient>
     <radialGradient id="t-ombre"><stop offset="0" stop-color="#07151a" stop-opacity="1"/><stop offset=".6" stop-color="#07151a" stop-opacity=".85"/><stop offset="1" stop-color="#07151a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="t-rougeur"><stop offset="0" stop-color="#ff4d40" stop-opacity=".95"/><stop offset=".55" stop-color="#ff4d40" stop-opacity=".5"/><stop offset="1" stop-color="#ff4d40" stop-opacity="0"/></radialGradient>
+    <radialGradient id="t-voile" cx=".5" cy=".5" r=".72"><stop offset=".35" stop-color="#efe6d2" stop-opacity=".1"/><stop offset="1" stop-color="#efe6d2" stop-opacity=".5"/></radialGradient>
     <radialGradient id="t-vignette" cx=".5" cy=".5" r=".75"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".46"/></radialGradient>`;
 
   /* Salle : mur, cimaise, fenêtre chaude à gauche, sol. */
@@ -60,13 +62,14 @@
 
   /* Potence, poche, chambre compte-gouttes, molette (fermée). `poche` : texte de l'étiquette. */
   D.MOLETTE = { x: 960, y: 598 };
-  D.potence = poche => {
+  D.potence = (poche, goutte) => {       // goutte : 0 → 1, chute d'une goutte dans la chambre (absente = perfusion arrêtée)
     const c = '#cfe3ee';
     let s = `<rect x="955" y="207" width="6" height="676" fill="#aeb7be"/><rect x="919" y="204" width="82" height="7" rx="2" fill="#b9c1c7"/><rect x="899" y="879" width="122" height="7" rx="2" fill="#b9c1c7"/>`;
     s += `<rect x="905" y="230" width="110" height="158" rx="20" fill="${c}" opacity=".93"/>`;
     s += `<rect x="913" y="290" width="94" height="92" rx="14" fill="#ecc07a"/>`;
     s += `<rect x="913" y="251" width="94" height="34" rx="5" fill="#fff"/><text x="960" y="273.5" text-anchor="middle" font-size="15" fill="#24316c">${poche}</text>`;
-    s += `<rect x="954" y="386" width="12" height="22" fill="${c}"/><rect x="948" y="405" width="24" height="50" rx="7" fill="${c}"/><circle cx="960" cy="438" r="4.5" fill="#f2a94e"/>`;
+    s += `<rect x="954" y="386" width="12" height="22" fill="${c}"/><rect x="948" y="405" width="24" height="50" rx="7" fill="${c}"/>`;
+    s += goutte === undefined ? `<circle cx="960" cy="444" r="4.5" fill="#f2a94e"/>` : `<circle cx="960" cy="${n(413 + 34 * goutte * goutte)}" r="${n(4.6 - 1.4 * goutte)}" fill="#f2a94e"/><rect x="951" y="445" width="18" height="7" rx="3" fill="#f2a94e"/>`;
     return s;
   };
   /* Tubulure de la chambre jusqu'à la main de l'enfant ; `ecart` la fait osciller un peu. */
@@ -74,11 +77,11 @@
     const e = ecart || 0;
     return `<path d="M960 455L960 640C${n(959 + e * 0.6)} ${n(722 + e * 0.3)} ${n(868 + e)} ${n(716)} ${n(main[0] + 6)} ${n(main[1] - 2)}" fill="none" stroke="#cfe3ee" stroke-width="4.2" stroke-linecap="round" opacity=".95"/>`;
   };
-  D.molette = () => {
-    const m = D.MOLETTE;
+  D.molette = roue => {                  // roue : position de la roulette, de −9 (ouverte) à 12 (fermée, par défaut)
+    const m = D.MOLETTE, yr = m.y + (roue === undefined ? 12 : roue);
     return `<rect x="${m.x - 13}" y="${m.y - 28}" width="26" height="56" rx="7" fill="#f2f5f7"/>` +
       `<path d="M${m.x - 4} ${m.y - 19}h8l-2 36h-4z" fill="#b9c6d0"/>` +
-      `<circle cx="${m.x}" cy="${m.y + 12}" r="10" fill="#4f79ad"/><circle cx="${m.x}" cy="${m.y + 12}" r="3.4" fill="#e6edf2"/>`;
+      `<circle cx="${m.x}" cy="${n(yr)}" r="10" fill="#4f79ad"/><circle cx="${m.x}" cy="${n(yr)}" r="3.4" fill="#e6edf2"/>`;
   };
 
   /* Table de soins avec son présentoir à documents, en deux temps : pieds et présentoir, puis plateau (devant la pile). */
@@ -108,14 +111,37 @@
     let s = `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(angle)})">`;
     s += `<rect x="${-l / 2 + 3}" y="${-h / 2 + 4}" width="${l}" height="${h}" fill="#000" opacity=".28"/>`;
     s += `<rect x="${-l / 2}" y="${-h / 2}" width="${l}" height="${h}" fill="${o.teinte || '#f1ead8'}"/>`;
+    // texte manuscrit ; o.ecrit (0 → 1) le fait apparaître lettre après lettre, comme écrit à la main
+    const corps = o.corps || 21.5, pas = o.interligne || 30, y0 = -h / 2 + (o.haut || 43), nl = o.lignes ? o.lignes.length : 0;
     if (o.lignes) o.lignes.forEach((t, i) => {
-      s += `<text x="${-l / 2 + 17}" y="${-h / 2 + 43 + i * 30}" font-size="21.5" font-style="italic" fill="#c0262b">${t}</text>`;
+      const k = o.ecrit === undefined ? 1 : Math.min(1, Math.max(0, o.ecrit * nl - i)); if (k <= 0) return;
+      const w = M.mesure(t, corps, true), id = 'c-ecrit-' + (o.graine || 0) + '-' + i;
+      if (k < 1) s += `<clipPath id="${id}"><rect x="${-l / 2}" y="${y0 + i * pas - corps}" width="${n(17 + w * k)}" height="${corps * 1.5}"/></clipPath>`;
+      s += `<text x="${-l / 2 + 17}" y="${y0 + i * pas}" font-size="${corps}" font-style="italic" fill="#c0262b"${k < 1 ? ` clip-path="url(#${id})"` : ''}>${t}</text>`;
+      if (i === 0 && k >= 1) s += `<path d="M${-l / 2 + 17} ${y0 + 7}h${n(w)}" stroke="#c0262b" stroke-width="2.2" stroke-linecap="round"/>`;
     });
-    if (o.lignes) s += `<path d="M${-l / 2 + 17} ${-h / 2 + 50}h112" stroke="#c0262b" stroke-width="2.2" stroke-linecap="round"/>`;
     if (o.gribouillis) for (let i = 0; i < o.gribouillis[1]; i++)
       s += `<path d="${gribouillis(-l / 2 + 20, -h / 2 + o.gribouillis[0] + i * 27, l - 44 - (i % 3) * 22, (o.graine || 1) + i)}" fill="none" stroke="#24316c" stroke-width="2.4" stroke-linecap="round" opacity="${o.encre || 0.85}"/>`;
     return s + '</g>';
   };
+  /* Point où en est l'écriture sur une feuille (repère de la feuille, avant rotation) : pour y poser le stylo. */
+  D.plume = (l, h, o) => {
+    const nl = o.lignes.length, e = Math.min(0.9999, Math.max(0, o.ecrit)) * nl, i = Math.floor(e), corps = o.corps || 21.5;
+    return [-l / 2 + 17 + M.mesure(o.lignes[i], corps, true) * (e - i), -h / 2 + (o.haut || 43) + i * (o.interligne || 30) - corps * 0.3];
+  };
+
+  /* Pastille claire (constante, consigne) : apparaît en grandissant. */
+  D.pastille = (x, y, texte, echelle, opacite) => {
+    const w = M.mesure(texte, 32) + 54;
+    return `<g transform="translate(${n(x + w / 2)} ${y + 30}) scale(${n(echelle)}) translate(${n(-(x + w / 2))} ${-(y + 30)})" opacity="${n(opacite)}">` +
+      `<rect x="${x}" y="${y}" width="${n(w)}" height="60" rx="30" fill="url(#t-bulle)"/><text x="${x + 27}" y="${y + 41.5}" font-size="32" fill="#24406a">${texte}</text></g>`;
+  };
+
+  /* Voile d'un retour en arrière : l'image pâlit, surtout sur les bords. Rougeur : halo rouge sur un visage. */
+  D.voile = force => `<rect x="${MONDE.x0}" y="${MONDE.y0}" width="${MONDE.x1 - MONDE.x0}" height="${MONDE.y1 - MONDE.y0}" fill="#d9ccb0" opacity="${n(0.13 * force)}"/>` +
+    `<rect x="${MONDE.x0}" y="${MONDE.y0}" width="${MONDE.x1 - MONDE.x0}" height="${MONDE.y1 - MONDE.y0}" fill="url(#t-voile)" opacity="${n(force)}"/>`;
+  D.rougeur = (c, r, force) => `<circle cx="${n(c[0])}" cy="${n(c[1])}" r="${n(r)}" fill="url(#t-rougeur)" opacity="${n(force)}"/>`;
+
   /* Les quatre coins d'une feuille (pour donner son contour au module d'arrêt). */
   D.coins = (x, y, l, h, angle) => {
     const a = M.rad(angle), c = Math.cos(a), s = Math.sin(a);

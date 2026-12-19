@@ -130,6 +130,32 @@
       return m;
     }
 
+    /* Marche (personnage debout) : n pas de la position courante jusqu'à x1, en d secondes.
+       Les pieds se posent un à un, le bassin (un peu fléchi) monte au passage et descend à l'appui,
+       les bras balancent. Compter 60 à 80 px et 0,25 s au moins par pas ; à appeler avant les autres
+       mouvements de bras de la même période. */
+    marcher(t0, d, x1, n) {
+      const c = this.c, x0 = c.x.cible(), y0 = c.y.cible(), dir = x1 >= x0 ? 1 : -1, dp = d / n, S = Math.abs(x1 - x0) / n;
+      const e = 0.2, allure = p => p < e ? p * p / (2 * e * (1 - e)) : p > 1 - e ? 1 - (1 - p) * (1 - p) / (2 * e * (1 - e)) : (p - e / 2) / (1 - e);   // vitesse constante, départ et arrêt en douceur
+      const X = p => x0 + (x1 - x0) * allure(p);
+      const ecart = { G: c.pGx.cible() - x0, D: c.pDx.cible() - x0 }, sol = c.pGy.cible(), yb = y0 + 7;
+      const repos = { eG: c.eG.cible(), eD: c.eD.cible(), penche: c.penche.cible() };
+      let cote = (dir > 0) === (ecart.G < ecart.D) ? 'G' : 'D';          // le pied arrière part le premier
+      c.x.vers(t0, d, x1, allure); c.penche.vers(t0, dp, repos.penche + dir * 3, C.doux);
+      for (let k = 0; k < n; k++) {
+        const ta = t0 + k * dp, autre = cote === 'G' ? 'D' : 'G', fin = k >= n - 2;
+        const pose = fin ? x1 + ecart[cote] : X((k + 1) / n) + dir * S * 0.6 + ecart[cote] * 0.25;
+        c['p' + cote + 'x'].vers(ta, dp, pose, C.doux);
+        c['p' + cote + 'y'].vers(ta, dp * 0.5, sol - 13, C.doux); c['p' + cote + 'y'].vers(ta + dp * 0.5, dp * 0.5, sol, C.doux);
+        c.y.vers(ta, dp * 0.5, yb - 2.5, C.doux); c.y.vers(ta + dp * 0.5, dp * 0.5, k === n - 1 ? y0 : yb + 2, C.doux);
+        c['e' + autre].vers(ta, dp, dir * 13, C.doux); c['e' + cote].vers(ta, dp, -dir * 10, C.doux);
+        cote = autre;
+      }
+      c.eG.vers(t0 + d, 0.35, repos.eG, C.doux); c.eD.vers(t0 + d, 0.35, repos.eD, C.doux);
+      c.penche.vers(t0 + d - dp, dp + 0.2, repos.penche, C.doux);
+      return this;
+    }
+
     _bras(v, c, cote, t, dy) {
       const def = this.def, E = [c['E' + cote][0], c['E' + cote][1] + dy];
       let e = v['e' + cote], f = v['c' + cote];

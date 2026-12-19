@@ -67,19 +67,29 @@
       `<text x="960" y="92.5" text-anchor="middle" font-size="29" fill="#22313a">${xml(texte)}</text></g>`;
   };
 
-  /* Sous-titre : bandeau bas, une phrase, mots-clés orange entre ** ** ; passe à la ligne au-delà de 1560 px. */
+  /* Sous-titre : bandeau bas, une phrase, mots-clés orange entre ** ** ; sur deux lignes au-delà de 1400 px. */
   I.sousTitre = (texte, opacite, echelle) => {
-    const mots = []; texte.split('**').forEach((m, i) => m.split(' ').forEach((w, k, t) => { if (w || k < t.length - 1) mots.push({ w, cle: i % 2 === 1, colle: k === 0 }); }));
-    const lignes = [[]]; let larg = 0;
-    for (const m of mots) {
-      const l = M.mesure((m.colle ? '' : ' ') + m.w, 46.3);
-      if (larg + l > 1560 && !m.colle && lignes[lignes.length - 1].length) { lignes.push([]); larg = 0; m.debut = true; }
-      larg += l; lignes[lignes.length - 1].push(m);
+    const mots = []; let mot = '', cle = false, esp = false, espMot = false;
+    const finMot = () => { if (mot) mots.push({ w: mot, cle, esp: espMot }); mot = ''; };
+    for (let i = 0; i < texte.length; i++) {
+      if (texte.startsWith('**', i)) { finMot(); cle = !cle; i++; continue; }
+      if (texte[i] === ' ') { finMot(); esp = true; continue; }
+      if (!mot) { espMot = esp; esp = false; }
+      mot += texte[i];
     }
+    finMot();
+    // une ligne si elle tient ; sinon deux lignes de longueurs voisines (la coupure se fait sur une espace)
+    const esp1 = M.mesure('a a', 46.3) - M.mesure('aa', 46.3), w = mots.map(m => M.mesure(m.w, 46.3) + (m.esp ? esp1 : 0));
+    const total = w.reduce((x, y) => x + y, 0); let coupe = mots.length;
+    if (total > 1400) {
+      let mieux = Infinity, g = 0;
+      mots.forEach((m, i) => { if (i && m.esp) { const e = Math.abs(total - 2 * g); if (e < mieux) { mieux = e; coupe = i; } } g += w[i]; });
+    }
+    const lignes = coupe < mots.length ? [mots.slice(0, coupe), mots.slice(coupe)] : [mots];
     const nl = lignes.length, pas = 58; let wmax = 0, t = '';
     lignes.forEach((L, i) => {
       let s = '', brut = '';
-      L.forEach((m, k) => { const sep = (k === 0 || m.colle) ? '' : ' '; brut += sep + m.w; s += m.cle ? `${sep}<tspan fill="#fd9737">${xml(m.w)}</tspan>` : xml(sep + m.w); });
+      L.forEach((m, k) => { const sep = (k === 0 || !m.esp) ? '' : ' '; brut += sep + m.w; s += m.cle ? `${sep}<tspan fill="#fd9737">${xml(m.w)}</tspan>` : xml(sep + m.w); });
       wmax = Math.max(wmax, M.mesure(brut, 46.3));
       t += `<text x="960" y="${978 - (nl - 1 - i) * pas}" text-anchor="middle" font-size="46.3" fill="#fff" style="white-space:pre">${s}</text>`;
     });

@@ -1,8 +1,8 @@
 /* =====================================================================
    ARRÊT SUR IMAGE — INTERFACE DES TRAITEMENTS
    =====================================================================
-   Un traitement (« sobre », « le cliché », « les gros plans ») est un
-   fichier de ce dossier qui s'enregistre ainsi :
+   Un traitement (sobre.js, cliche.js, gros-plans.js) est un fichier de
+   ce dossier, cité dans index.html, qui s'enregistre ainsi :
 
        ARRETS.enregistrer('sobre', { duree, preparer, image, son });
 
@@ -48,11 +48,15 @@
                                          (copie nette, par-dessus le gris)
        sousTitre  1 → 0                  opacité du sous-titre
        etiquette  null                   pas encore d'étiquette
-                  { x, y, echelle, opacite, croix }   étiquette en vol
-                                         (coin haut gauche, repère écran) ;
+                  { x, y, echelle, opacite, croix, angle }   étiquette en vol
+                                         (coin haut gauche, repère écran ;
+                                         angle en degrés autour de son centre) ;
                                          rendre `a.rangement` une fois rangée
      Le traitement dessine ce qu'il veut de plus dans son calque (éclair,
-     cadre de photo, bandes…) ; hors de [0, totale] il le laisse vide.
+     cadre de photo, bandes…). Hors de [0, totale] il le laisse vide, sauf
+     un élément permanent qui lui est propre et qu'il déduit de `numero`
+     (la pile des clichés déjà rangés). Pour redessiner le monde sans la
+     pénombre du décor : style="--ombre:0" sur le groupe qui porte le <use>.
 
    son(reglages) → { bruits: [{ t, type, niveau }],  type : 'grave' (ou 'declic'…)
                      musique(t) → { gain, coupure } }  nappe : niveau et

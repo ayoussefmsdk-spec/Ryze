@@ -52,12 +52,14 @@
     for (const sx of [-1, 1]) {
       const c = L(fx + sx * ec, yo);
       o.brut(`<ellipse cx="${n(c[0])}" cy="${n(c[1])}" rx="${n(ro)}" ry="${n(ry)}" fill="#fff" transform="rotate(${n(v.teteA)} ${pt(c)})"/>`);
+      if (def.lunettes) o.brut(`<circle cx="${n(c[0])}" cy="${n(c[1])}" r="${n(0.185 * r)}" fill="none" stroke="#fff" stroke-width="${n(0.05 * r)}"/>`);
       if (v.sourcilO > 0.02) {
         const hl = 0.2 * r, k = hl * Math.tan(rad(v.sourcilA)), yb = yo - 0.215 * r - v.sourcil;
         const p1 = L(fx + sx * ec + sx * hl, yb + k), p2 = L(fx + sx * ec - sx * hl, yb - k);
         o.brut(`<path d="M${pt(p1)}L${pt(p2)}" stroke="#fff" stroke-width="${n(0.068 * r)}" stroke-linecap="round" opacity="${n(borne(v.sourcilO))}"/>`);
       }
     }
+    if (def.lunettes) o.brut(`<path d="M${pt(L(fx - ec + 0.185 * r, yo))}L${pt(L(fx + ec - 0.185 * r, yo))}" stroke="#fff" stroke-width="${n(0.05 * r)}"/>`);
     // bouche : un trait blanc dont on règle la longueur, l'épaisseur et la courbure ; « parle » l'anime
     const syl = Math.pow(Math.max(0, Math.sin(2 * Math.PI * 3.6 * t + 0.5)), 0.6) * (0.65 + 0.35 * Math.sin(2 * Math.PI * 1.3 * t));
     const O = v.boucheO + v.parle * 4.5 * syl, Lg = v.boucheL - v.parle * 2 * syl;
@@ -173,7 +175,36 @@
     return `<rect x="${n(b.M[0] - 15)}" y="${n(b.M[1] - 9)}" width="30" height="17" rx="5" fill="#f3f4f4" transform="rotate(${n(ang * 0.25)} ${pt(b.M)})"/>`;
   };
 
+  /* --------------------------------------------------------------- médecin */
+  const MEDECIN = {
+    nom: 'medecin', r: 71, torse: 155, cou: 93, epaule: 44, epauleBas: 22, profil: 0.45,
+    bras: 80, avantBras: 80, lBras: 20, cuisse: 111, tibia: 111, hanche: 12, lJambe: 22,
+    debout: true, balance: 1, souffle: 4.2, phase: 1.7, lisere: [-7, -3], lunettes: true,
+    teintes: { blouse: '#cdd1d5', ombre: '#9aa2aa', metal: '#4a5660' },
+  };
+  function dessinMedecin(s, def, t) {
+    const o = crayon(def.lisere), v = s.v, T = def.teintes, N = s.N, H = s.H, P = s.P, up = s.up, lat = s.lat;
+    const bras = b => { o.disque(b.M, 10.5, NOIR); o.trait([b.E, b.C, vers(b.C, b.M, 0.86)], 27, T.blouse); };   // manche longue, main noire
+    bras(s['b' + s.loin]);
+    o.trait([s.jG.H, s.jG.G, s.jG.P], def.lJambe, NOIR);
+    o.trait([s.jD.H, s.jD.G, s.jD.P], def.lJambe, NOIR);
+    o.trait([plus(N, up, -8), H], 20, NOIR);
+    // blouse longue : épaules solidaires du buste, bas qui suit avec retard
+    const hc = [P[0] + s.retardBassin[0], P[1] + 112 + s.retardBassin[1] * 0.5];
+    o.forme(`M${pt(plus(N, lat, -42))}L${pt(plus(N, lat, 42))}L${n(hc[0] + 54)} ${n(hc[1])}L${n(hc[0] - 54)} ${n(hc[1])}Z`, T.blouse, 7);
+    const cx = -v.tour * 5, col = plus(N, up, -34);
+    o.brut(`<path d="M${pt(plus(N, lat, -15 + cx))}L${pt(plus(col, lat, cx))}L${pt(plus(N, lat, 15 + cx))}" fill="none" stroke="${T.ombre}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`);
+    o.brut(`<path d="M${pt(plus(col, lat, cx))}L${n(hc[0] + cx)} ${n(hc[1] - 6)}" stroke="${T.ombre}" stroke-width="3" stroke-linecap="round" opacity=".8"/>`);
+    const st = plus(plus(N, lat, 22 - v.tour * 4), up, -76);                                        // stéthoscope
+    o.brut(`<path d="M${pt(plus(N, lat, -17))}Q${pt(plus(N, up, -60))} ${pt(st)}" fill="none" stroke="${T.metal}" stroke-width="4" stroke-linecap="round"/><circle cx="${n(st[0])}" cy="${n(st[1])}" r="7.5" fill="${T.metal}"/>`);
+    bras(s['b' + s.pres]);
+    o.disque(H, def.r, NOIR);
+    visage(o, s, def, t);
+    return o.svg();
+  }
+
   M.PERSONNAGES = {
+    medecin: { def: MEDECIN, dessiner: dessinMedecin },
     infirmiere: { def: INFIRMIERE, dessiner: dessinInfirmiere },
     maman: { def: MAMAN, dessiner: dessinMaman },
     adam: { def: ADAM, dessiner: dessinAdam },
