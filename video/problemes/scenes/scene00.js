@@ -35,9 +35,9 @@
     ada.cligner(1.5);
     ada.regarder(2.35, 0.45, { leve: 0.2, teteA: 3 });
     ada.bouger(2.6, 0.4, { boucheC: 2.4, boucheL: 15 });
-    ada.bouger(3.95, 0.3, { mainG: [1214, 716] }, { courbe: C.doux }).bouger(4.25, 0.4, { mainG: [1188, 612] }, { courbe: C.geste({ dep: 0.06, pm: 0.78 }) });   // le coude se plie, puis la main monte
-    ada.bouger(4.5, 0.16, { mainG: [1194, 604] }, dx).bouger(4.66, 0.16, { mainG: [1180, 614] }, dx).bouger(4.82, 0.16, { mainG: [1194, 604] }, dx);
-    ada.bouger(5.1, 0.5, { eG: 4, cG: -6 }, { courbe: C.doux });
+    ada.bouger(3.95, 0.3, { mainG: [1214, 716] }, { courbe: C.doux }).bouger(4.2, 0.6, { mainG: [1188, 612] }, { courbe: C.geste({ dep: 0.05, pm: 0.75 }) });   // le coude se plie, puis la main monte
+    ada.bouger(4.8, 0.16, { mainG: [1194, 604] }, dx).bouger(4.96, 0.16, { mainG: [1180, 614] }, dx).bouger(5.12, 0.16, { mainG: [1194, 604] }, dx);
+    ada.bouger(5.35, 0.65, { mainG: [1200, 720] }, { courbe: C.doux });
     ada.cligner(5.4);
 
     // la maman : elle regarde devant elle, puis l'infirmière ; signe de tête et bonjour

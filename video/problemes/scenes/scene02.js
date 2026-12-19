@@ -3,9 +3,10 @@
    trouver »).
    1. Gros plan : le doigt de l'infirmière descend la page de gauche,
       ligne par ligne, puis saisit le coin de la page et la tourne.
-   2. Le gros plan recule et se range en grande vignette à droite (même
-      langage que l'agenda de la scène 1) : à gauche, l'infirmière, au
-      bureau d'accueil, penchée sur le registre.
+   2. Le gros plan recule et se range en grande vignette à gauche (même
+      langage que l'agenda de la scène 1) : à droite, l'infirmière, au
+      bureau d'accueil, penchée sur le registre (agrandie × 1,45 ; la
+      vignette reste loin du compteur et de l'horloge, même à l'arrêt).
    3. Sur la nouvelle double page, le doigt parcourt vite les lignes ;
       la ligne cherchée n'y est pas : le doigt se lève et reste en l'air.
       L'arrêt tombe pendant qu'il se lève ; visage attentif, un peu
