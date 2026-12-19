@@ -1,0 +1,2 @@
+/* Les écrans du couloir appellent pYoussef, pAhmed, pProf : on les branche sur les personnages communs. */
+pYoussef = youssef; pAhmed = ahmed; pProf = professeure;

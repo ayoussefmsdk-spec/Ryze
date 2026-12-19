@@ -1,0 +1,18 @@
+/* ------------------------------------------------------------------ écrans des autres équipes
+   Écrans de secours, d'après le conducteur ; chacun est remplacé par l'écran dessiné (ecran-NN.js) quand il est fourni.
+   Le numéro est celui du fichier : F02 → écran 2, F03 → 3, F04 → 5, F07 → 7, F09 → 9, F08 → 11, F11 → 13, F12 → 14. */
+let ECRAN_F02 = { max: 3, dessin: () => ecranSimple('Les MICI de l’enfant : un problème qui grandit', ['Maladie de Crohn, rectocolite hémorragique', 'En augmentation dans le monde, et à Casablanca', 'Des enfants suivis pendant des années']) };
+let ECRAN_F03 = { max: 4, dessin: () => ecranSimple('Une maladie lourde pour l’enfant', [`Le corps${I}: douleurs, retard de croissance`, `Le moral${I}: le poids psychologique`, `L’école${I}: les absences`, 'Un traitement contraignant'], { plus: halo(1600, 640, 320, .1) + adam(1600, -.6, [-5, -2], { dc: -1 }) }) };
+let ECRAN_F04 = { max: 5, dessin: () => ecranSimple('Des traitements puissants, donc à surveiller', ['Ils diminuent les défenses immunitaires', 'Infection', 'Réaction à la perfusion', 'Perte de réponse', 'Il faut un suivi rigoureux.'], { accent: 4, pas: 100 }) };
+let ECRAN_F07 = { max: 3, dessin: () => ecranSimple('Le projet', ['Améliorer le suivi et le traitement', 'des enfants sous biothérapie', 'Un projet confié par la Pr Bensabahia', `Première étape${I}: observer notre unité`].slice(0, 0).concat(['Améliorer le suivi et le traitement des enfants', 'Un projet confié par la Pr Bensabahia', `Première étape${I}: observer notre unité`]), { taille: 50, plus: pProf(1330, -.8, [-7, -3], { dc: -1 }) + pYoussef(1560, -.8, [-7, -3], { dc: -2 }) + pAhmed(1760, -.8, [-7, -3], { dc: -.5 }) }) };
+let ECRAN_F09 = { max: 3, dessin: () => {
+  const paires = [['Planning tenu à la main', 'Un planning des fauteuils, sans double réservation'], ['Information dispersée', 'Un seul dossier par enfant'], ['Dose recalculée à la main', 'La dose calculée au poids du jour'],
+    ['Informations critiques invisibles', 'Une alerte avant chaque séance'], ['Contrôles oubliés', 'Chaque contrôle planifié et rappelé'], ['Aucun document pour la famille', 'Un carnet en français et en arabe']];
+  let s = centre() + titreMur(120, 120, 'Un problème, une réponse', 720);
+  paires.forEach((p, i) => { const y = 250 + i * 100, e = Math.floor(i / 2) + 1, d = (i % 2) * .5;
+    s += `<g class="ap glisse" data-s="${e}" style="--d:${d}s"><rect x="120" y="${y - 44}" width="700" height="66" rx="33" fill="#1e0b09" fill-opacity=".93" stroke="#dc3732" stroke-width="3"/>${T(152, y, 32, p[0])}</g>`;
+    s += `<g class="ap glisse" data-s="${e}" style="--d:${d + .35}s"><rect x="880" y="${y - 44}" width="930" height="66" rx="33" fill="#0a1d14" fill-opacity=".93" stroke="#2fb37a" stroke-width="3"/>${T(912, y, 32, p[1])}</g>`; });
+  return s; } };
+let ECRAN_F08 = { max: 5, dessin: () => ecranSimple('Nos choix', ['Une application locale', 'Sur un PC déjà en place', 'Sans Internet', 'Pas de serveur à payer, pas de service informatique', 'Aucune donnée ne sort de l’hôpital.'], { accent: 4, pas: 104 }) };
+let ECRAN_F11 = { max: 2, dessin: () => ecranSimple('Les avantages', ['Dix problèmes, dix réponses', `Sur papier${I}: 1${I}heure d’attente · Avec HDJ${I}: 1${I}min${I}13${I}s (démonstration)`], { taille: 46 }) };
+let ECRAN_F12 = { max: 8, dessin: () => ecranSimple('Limites et suite', ['Un seul poste', 'Ni messagerie, ni rappel envoyé aux familles', 'Pas encore utilisé en routine', `Mesurer après 6 à 12${I}mois${I}: contrôles réalisés, sécurité`, 'Plusieurs postes', 'Scores PCDAI et PUCAI', 'Transition vers l’adulte', 'D’autres services'], { taille: 44, pas: 76 }) };

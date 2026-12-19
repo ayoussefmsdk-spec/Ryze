@@ -1,0 +1,127 @@
+
+/* Mise en page : une scène fixe de 1920 × 1080, mise à l'échelle de la fenêtre ; dedans, un long couloir
+   que la caméra parcourt de gauche à droite (un écran tous les 2480 px), et des incrustations qui ne bougent pas. */
+:root{
+  --noir:#04080a;            /* bandes, hors-champ */
+  --mur-haut:#11262d; --mur-bas:#234443; --cimaise:#375b5d;
+  --sol:#0b1112;
+  --lumiere:#fb9a32;         /* liseré, traits de lumière */
+  --mot:#fd9737;             /* mots-clés */
+  --vitre:#f2ba6c;
+  --papier:#f1ead8; --encre:#24316c; --encre-rouge:#c0262b;
+  --blanc:#fff; --sourdine:#8fa6a9;
+  --film:'Inter','Helvetica Neue',Arial,sans-serif;                       /* la police des vidéos */
+  --main:'Kalam','Segoe Print','Bradley Hand','Comic Sans MS',cursive;    /* l'écriture de l'équipe */
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{height:100%;box-sizing:border-box}
+body{height:100%;margin:0;background:var(--noir);color:var(--blanc);font-family:var(--film);font-weight:700;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#cadre{position:relative;height:100%;overflow:hidden;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+:fullscreen #cadre{padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+#scene{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(var(--k,.5));overflow:hidden;background:var(--noir);cursor:pointer;outline:none}
+#scene.oisif{cursor:none}
+#monde,#avant{position:absolute;left:0;top:0;height:1080px;transition:transform 1.7s cubic-bezier(.62,.02,.2,1)}
+.mur{position:absolute;left:-700px;top:0;height:880px;background:linear-gradient(90deg,rgba(3,8,12,.42) 0,rgba(3,8,12,.34) 14%,rgba(3,8,12,0) 46%,rgba(255,173,92,0) 80%,rgba(255,173,92,.17) 100%),linear-gradient(180deg,var(--mur-haut) 0,#1f3b3c 72%,var(--mur-bas) 100%)}
+.cimaise{position:absolute;left:-700px;top:663px;height:8px;background:var(--cimaise);opacity:.55}
+.sol{position:absolute;left:-700px;top:878px;height:202px;background:linear-gradient(180deg,#05080b 0,#05080b 5px,var(--sol) 5px,#05090b 100%)}
+.st,.entre{position:absolute;top:0;overflow:visible}
+.pilier{position:absolute;top:0;width:240px;height:1080px;background:#020507;box-shadow:5px 0 0 rgba(251,154,50,.5),-5px 0 0 #0c1a1e}
+#vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,.46) 100%)}
+
+/* incrustations fixes */
+#soustitre{position:absolute;left:0;right:0;top:916px;height:93px;display:flex;justify-content:center;pointer-events:none;opacity:0;transform:scale(.965);transition:opacity .24s ease,transform .25s ease}
+#soustitre.on{opacity:1;transform:none}
+#soustitre span{display:block;background:rgba(1,3,4,.87);border-radius:22px;padding:0 37px;font-size:46.3px;line-height:93px;white-space:nowrap}
+#soustitre b{color:var(--mot);font-weight:700}
+#repere{position:absolute;left:40px;top:1034px;display:flex;gap:9px;align-items:flex-end;pointer-events:none;opacity:.85}
+#repere i{display:block;width:15px;height:19px;background:#16282c;border:2px solid #223a3f;transition:background .5s,border-color .5s}
+#repere i.vu{background:#7a5c33;border-color:#4a3920}
+#repere i.ici{background:var(--lumiere);border-color:#5b3a12}
+#pas{position:absolute;left:40px;top:1060px;height:3px;width:159px;background:#16282c;pointer-events:none}
+#pas b{display:block;height:3px;width:0;background:var(--lumiere);opacity:.75;transition:width .35s ease}
+#aide{position:absolute;right:44px;top:1030px;font-size:21px;color:var(--sourdine);pointer-events:none;transition:opacity .6s}
+#aide.vue{opacity:0}
+#plein{position:absolute;right:34px;top:28px;width:54px;height:54px;display:grid;place-items:center;padding:0;border:0;border-radius:12px;background:rgba(3,10,12,.55);color:#a9c0c2;cursor:pointer;opacity:.5;transition:opacity .2s}
+#plein:hover,#plein:focus-visible{opacity:1;outline:2px solid var(--lumiere)}
+:fullscreen #plein{display:none}
+#astuce{display:none;position:absolute;left:0;right:0;top:calc(50% + 28.125vw + 14px);margin:0;text-align:center;font-size:13px;color:var(--sourdine);padding:0 16px}
+@media (max-aspect-ratio:1/1){#astuce{display:block}}
+
+/* dessin */
+svg text{font-family:var(--film);font-weight:700}
+svg text.main{font-family:var(--main)}
+.ap{opacity:0;transition:opacity .25s ease}
+.ap.on{opacity:1;transition:opacity .5s ease var(--d,0s)}
+.ap.lent.on{transition:opacity 1.8s ease var(--d,0s)}
+.pop{transform-box:fill-box;transform-origin:50% 50%;transform:scale(.7);transition:opacity .2s,transform .2s}
+.pop.on{transform:none;transition:opacity .27s ease var(--d,0s),transform .5s cubic-bezier(.3,1.6,.45,1) var(--d,0s)}
+.glisse{transform:translateX(-26px);transition:opacity .2s,transform .2s}
+.glisse.on{transform:none;transition:opacity .27s ease var(--d,0s),transform .5s cubic-bezier(.3,1.7,.45,1) var(--d,0s)}
+.monte{transform:translateY(26px);transition:opacity .2s,transform .2s}
+.monte.on{transform:none;transition:opacity .4s ease var(--d,0s),transform .6s cubic-bezier(.2,.9,.3,1) var(--d,0s)}
+.trace{opacity:0;stroke-dasharray:1 2;stroke-dashoffset:1.02;transition:stroke-dashoffset .2s,opacity .2s}
+.trace.on,.on .trace{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset var(--t,.7s) ease-in-out var(--d,0s),opacity .08s linear var(--d,0s)}
+.sec *{transition:none!important}
+
+/* personnages : respiration, clignement, un geste */
+.vivant .haut{animation:souffle 3.9s ease-in-out infinite alternate;animation-delay:var(--dc,0s)}
+@keyframes souffle{to{transform:translateY(-3px)}}
+.oeil{transform-box:fill-box;transform-origin:50% 50%}
+.vivant .oeil{animation:clin 3.7s linear infinite;animation-delay:var(--dc,0s)}
+@keyframes clin{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.1)}}
+.bras{transition:transform .38s cubic-bezier(.3,.9,.3,1)}
+.bras.leve{transform:rotate(var(--a))}
+
+/* écran 1 */
+.plaque{opacity:.13;transition:opacity .7s ease}
+.plaque.on{opacity:1}
+/* écran 2 */
+.poche,.dim{opacity:.24;transition:opacity .3s}
+.poche.on,.dim.on{opacity:1;transition:opacity .6s ease var(--d,0s)}
+.poche .nom,.poche .lueur{opacity:0;transition:opacity .3s}
+.poche.on .nom,.poche.on .lueur{opacity:1;transition:opacity .6s ease calc(var(--d,0s) + .15s)}
+.goutte{opacity:0}
+.vivant .poche.on .goutte{animation:goutte 2s cubic-bezier(.5,0,.9,.6) infinite}
+@keyframes goutte{0%{transform:translateY(0);opacity:0}12%{opacity:1}72%{transform:translateY(46px);opacity:1}82%,100%{transform:translateY(50px);opacity:0}}
+.craie{paint-order:stroke fill;stroke:#213f40;stroke-width:12px;stroke-linejoin:round}
+/* écran 3 */
+.fen{opacity:0;transition:opacity .3s}
+.fen.passee{opacity:1;transition:opacity .3s ease var(--d,0s)}
+.fen .chaud{opacity:0;transition:opacity 1.5s ease var(--df,0s)}
+.fen.on .chaud{opacity:1;transition:opacity .45s ease var(--d,0s)}
+.saut{transform-box:fill-box;transform-origin:50% 50%;animation:saut .5s ease}
+@keyframes saut{0%{transform:scale(1)}25%{transform:scale(1.1)}100%{transform:scale(1)}}
+/* écran 5 */
+.battant{transition:transform .95s cubic-bezier(.5,0,.2,1)}
+.battant.on{transform:scaleX(-.28) skewY(7deg)}
+.battant.droite.on{transform:scaleX(-.28) skewY(-7deg)}
+.battant .jour{opacity:0;transition:opacity .9s}
+.battant.on .jour{opacity:.3}
+/* écran 6 */
+.feuille{opacity:0;transition:transform .6s cubic-bezier(.2,.85,.3,1.12),opacity .25s ease}
+.feuille.on{opacity:1}
+.feuille .papier{transition:fill .6s ease}
+.feuille .ruban,.feuille .ombre,.feuille .fl{transition:opacity .5s ease}
+.feuille.tuile .papier{fill:#fffdf5}
+.feuille .bandeau{opacity:0;transition:opacity .5s ease}
+.feuille.tuile .bandeau{opacity:1;transition:opacity .5s ease 1.5s}
+.feuille.tuile .ruban,.feuille.tuile .ombre,.feuille.tuile .fl{opacity:0}
+.feuille.fondu{opacity:0}
+#liens{transition:opacity .5s ease}
+.lueur-lien{stroke-opacity:.16}
+#liens.parti{opacity:0}
+
+@media (prefers-reduced-motion:reduce){
+  #monde,#avant{transition-duration:.01s!important}
+  .vivant .haut,.vivant .oeil,.vivant .poche.on .goutte{animation:none}
+  .vivant .poche.on .goutte{opacity:1}
+}
+
+/* ajouts de la présentation complète : vidéo en plein cadre, hors ligne, bord à bord */
+#cadre{padding-left:0;padding-right:0}
+#cinema{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s ease;z-index:5}
+#cinema.on{opacity:1}
+#cinema video{position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:contain;background:#000;display:none}
+#cinema video.ici{display:block}
+#plein{z-index:6}
