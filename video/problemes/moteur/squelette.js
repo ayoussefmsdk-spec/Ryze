@@ -195,8 +195,14 @@
         // vers la caméra de face (la jambe paraît alors droite) — on passe de l'un à l'autre sans saut
         const hx = def.hanche, w = (1 + Math.sin(borne(v.tour, -1, 1) * Math.PI / 2)) / 2;
         const jambe = (Hn, pied) => {
-          const a = ik2(Hn, pied, def.cuisse, def.tibia, -1), b = ik2(Hn, pied, def.cuisse, def.tibia, 1);
-          return { H: Hn, G: [mel(a.coude[0], b.coude[0], w), mel(a.coude[1], b.coude[1], w)], P: a.main };
+          // jambe jamais tout à fait tendue : près de sa pleine longueur, le genou se déplie de moins en moins vite
+          // (sans cela il saute d'un coup quand le pied arrière décolle, pendant la marche)
+          const dx = pied[0] - Hn[0], dy = pied[1] - Hn[1], d = Math.hypot(dx, dy) || 1, L = def.cuisse + def.tibia;
+          const ds = 0.04 * L, da = L - ds, de = d < da ? d : da + ds * (1 - Math.exp(-(d - da) / ds));
+          const pe = [Hn[0] + dx / d * de, Hn[1] + dy / d * de];
+          const a = ik2(Hn, pe, def.cuisse, def.tibia, -1), b = ik2(Hn, pe, def.cuisse, def.tibia, 1);
+          const mx = (a.coude[0] + b.coude[0]) / 2, my = (a.coude[1] + b.coude[1]) / 2, k = 1 - 2 * w;
+          return { H: Hn, G: [mx + (a.coude[0] - mx) * k, my + (a.coude[1] - my) * k], P: d <= L ? [pied[0], pied[1]] : [Hn[0] + dx / d * L, Hn[1] + dy / d * L] };
         };
         o.jG = jambe([c.P[0] - hx, c.P[1]], [v.pGx, v.pGy]); o.jD = jambe([c.P[0] + hx, c.P[1]], [v.pDx, v.pDy]);
       }

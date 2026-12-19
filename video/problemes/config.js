@@ -172,6 +172,7 @@
       },
       s08b: {
         titre: 'L\'échelle du problème', duree: 17.2, heure: '', probleme: 8, gel: 13.6,
+        jauge: 10,                   // à cet arrêt la jauge de risque atteint le rouge plein (elle y reste ensuite)
         resume: 'Le tube devient un point sur la ligne d\'une année d\'Adam : perfusions et contrôles apparaissent un à un. Puis les lignes d\'une trentaine d\'enfants : un mur de points. Le son se retire. Trois points passent au rouge, sans bruit.',
         declencheur: 'Le troisième point rouge. Arrêt silencieux, sans visage.',
         son: { silence: { de: 9.5, a: 17.2 }, arretSilencieux: true },

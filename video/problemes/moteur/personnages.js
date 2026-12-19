@@ -91,7 +91,7 @@
     const hc = [P[0] + s.retardBassin[0], P[1] + 30 + s.retardBassin[1] * 0.5];
     const TL = plus(N, lat, -40), TR = plus(N, lat, 40), BL = [hc[0] - 47, hc[1]], BR = [hc[0] + 47, hc[1]];
     o.forme(`M${pt(TL)}L${pt(TR)}L${pt(BR)}L${pt(BL)}Z`, T.tunique, 7);
-    const col = plus(N, up, -13), cx = -v.tour * 3;
+    const col = plus(N, up, -13), cx = v.tour * 8;                  // col et couture glissent du côté où elle se tourne
     o.brut(`<path d="M${pt(plus(N, lat, -9 + cx))}L${pt(plus(col, lat, cx))}L${pt(plus(N, lat, 9 + cx))}" fill="none" stroke="${T.couture}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`);
     o.brut(`<path d="M${pt(plus(col, lat, cx))}L${n(hc[0] + cx)} ${n(hc[1] - 6)}" stroke="${T.couture}" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>`);
     const bd = plus(plus(N, lat, 16 - v.tour * 4), up, -54), ang = v.penche;
@@ -249,7 +249,7 @@
 
   /* Objet tenu ou geste de la main, à dessiner juste après le personnage : M.objetTenu(perso.os(t).bD, 'stylo').
      b = bras (os(t).bG ou .bD). Types : 'doigt' (index tendu), 'stylo' (o.couleur), 'tube' (o.plein), 'feuille' (options de D.feuille,
-     o.l, o.h, o.angle), 'registre' (porté sous le bras), 'papier' (o.texte ; o.rentre 0 → 1 : il disparaît dans la poche). */
+     o.l, o.h, o.angle), 'registre' (porté sous le bras), 'papier' (o.texte ; o.echelle ; o.rentre 0 → 1 : il disparaît dans la poche). */
   M.objetTenu = (b, type, o) => {
     o = o || {};
     const D = M.decor, m = b.M, ang = Math.atan2(b.M[1] - b.C[1], b.M[0] - b.C[0]) * 180 / Math.PI, ici = `translate(${n(m[0])} ${n(m[1])})`;
@@ -260,7 +260,7 @@
     if (type === 'registre') return `<g transform="${ici} rotate(${o.angle === undefined ? 8 : o.angle})"><rect x="-34" y="-150" width="126" height="170" rx="6" fill="#5a2a33"/><rect x="-28" y="-150" width="8" height="170" fill="#3d1c23"/><rect x="-6" y="-120" width="80" height="34" rx="3" fill="#f1ead8"/></g>`;
     if (type === 'papier') {
       const k = 1 - (o.rentre || 0), id = 'c-papier-' + (o.graine || 0);
-      return `<g transform="${ici}"><clipPath id="${id}"><rect x="-30" y="-44" width="70" height="${n(46 * k)}"/></clipPath><g clip-path="url(#${id})" transform="translate(0 ${n(40 * (1 - k))})">` +
+      return `<g transform="${ici} scale(${o.echelle || 1})"><clipPath id="${id}"><rect x="-30" y="-44" width="70" height="${n(46 * k)}"/></clipPath><g clip-path="url(#${id})" transform="translate(0 ${n(40 * (1 - k))})">` +
         `<rect x="-22" y="-40" width="56" height="40" fill="#f1ead8" transform="rotate(-6)"/><text x="6" y="-13" text-anchor="middle" font-size="15" font-style="italic" fill="#24316c" transform="rotate(-6)">${o.texte || ''}</text></g></g>`;
     }
     throw new Error('Objet tenu inconnu : ' + type);

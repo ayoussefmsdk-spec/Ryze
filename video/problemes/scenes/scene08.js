@@ -100,6 +100,7 @@
         let s = D.halo(sI.H[0] + 30, sI.H[1] + 30, 340, 0.32) + D.halo(690, 566, 290, 0.2);
         s += D.chaise(290) + mam.svg(t) + D.fauteuilDossier() + ada.svg(t) + D.fauteuilAssise();
         s += D.potence(cfg.poche) + D.tubulure(sA.bG.M, 0) + D.molette() + M.pansement(sA, 'G');     // perfusion pas encore branchée
+        s += D.posteDossier() + D.penombre(1474, 590, 300, 250, 0.7);                // le bureau du dossier de la scène 7, resté à sa place, dans l'ombre
         s += D.chariot(XC) + D.halo(POSE[0] + 120, POSE[1] - 20, 200, 0.28 * lumiere) + boite(t);
         if (t >= T_POSE) s += D.tube(POSE[0], POSE[1] - 14, cfg.tube, false, 1);
         s += portoir() + inf.svg(t);

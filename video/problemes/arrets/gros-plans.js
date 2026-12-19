@@ -44,8 +44,10 @@
         s += bande(B.haut, -(1 - g1) * (W + 120), c);
       }
       /* l'objet en cause, en couleur et sorti de l'ombre ; la bande vient de la droite */
-      const ob = a.objet, zo = Math.min(B.l * 0.6 / ob.l, B.h * 0.92 / ob.h, 3.6);
-      s += bande(nv ? B.bas : (B.haut + B.bas) / 2, (1 - g2) * (W + 120), cas('arret-gp-objet', B.x, B.x + B.l, nv ? B.bas : (B.haut + B.bas) / 2, ob.x + ob.l / 2, ob.y + ob.h / 2, zo, true));
+      /* jamais plus petit que dans la scène : d'un objet plus haut que la bande (registre, mur de points) on montre une tranche, sans sortir du décor */
+      const ob = a.objet, zo = Math.max(1, Math.min(B.l * 0.6 / ob.l, B.h * 0.92 / ob.h, 3.6));
+      const ox = borne(ob.x + ob.l / 2, (B.l / 2 + 60) / zo, W - (B.l / 2 + 60) / zo), oy = borne(ob.y + ob.h / 2, B.h / 2 / zo, H - B.h / 2 / zo);
+      s += bande(nv ? B.bas : (B.haut + B.bas) / 2, (1 - g2) * (W + 120), cas('arret-gp-objet', B.x, B.x + B.l, nv ? B.bas : (B.haut + B.bas) / 2, ox, oy, zo, true));
       this.calque.innerHTML = s;
 
       /* l'étiquette : en travers, entre les deux bandes ; puis elle va se ranger */

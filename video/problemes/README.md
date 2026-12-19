@@ -22,7 +22,7 @@ node rendre.js --scenes s03 --ips 30 --sans-son --sortie <sorties>/s03.mp4 # ma 
 node rendre.js --origine <vidéo du médecin.mp4> --sortie <sorties>/film.mp4 # le film entier avec le son (60 i/s)
 node rendre.js --arrets <sorties>/arrets                                   # arret-01.png … arret-10.png : scène seule, grise, rapprochée
 node rendre.js --scenes catalogue --images 0.5,1.5,2.5,3.5,4.5 --dossier <sorties>   # la bibliothèque en cinq planches
-node controle.js                                                           # à-coups des articulations (« <<< » = à regarder)
+node controle.js                                                           # à-coups des articulations, scène par scène (« <<< » = à regarder ; au-delà de 6 px par image², corriger)
 ```
 Options : `--traitement sobre|cliche|gros-plans` (défaut : `CONFIG.traitement`). `--origine` est la vidéo fournie par le médecin : on n'en reprend que la musique.
 
@@ -37,9 +37,11 @@ Options : `--traitement sobre|cliche|gros-plans` (défaut : `CONFIG.traitement`)
    - `visages: [perso.tete(t), …]`, de gauche à droite (`[]` sans personnage) ;
    - `objet: { x, y, l, h, contour: [[x, y]…], caches: [[[x, y]…]…] }` : rectangle et contour de l'objet en cause, et ce qui le recouvre. Deux objets (scène 3) : `contour` = liste de deux contours, `x, y, l, h` = le rectangle qui les englobe. `D.coins(x, y, l, h, angle)` donne les coins d'une feuille, `D.agendaLigne()` une ligne d'agenda.
    - Geste interrompu : l'arrêt tombe pendant le geste, pas après. Expressions de réaction finies 0,05 s avant `gel`, pas de clignement dans les 0,4 s qui précèdent. Visages attentifs (`oeil` ≤ 1,15, `sourcil` ≤ 5) : l'équipe fait son travail, personne ne commet d'erreur.
-   - Visages et objet entre y = 200 et y = 730 ; rien d'important sous y = 780 (l'étiquette s'y pose). Un objet laissé dans l'ombre : `D.penombre()` par-dessus ; à l'arrêt sa copie en couleur en sort seule.
+   - `garder: { x, y, l, h }` (facultatif) : zone qui doit rester entière à l'écran pendant l'arrêt (un grand tableau, un mur de points) ; le rapprochement s'y limite.
+   - Visages et objet entre y = 200 et y = 730 ; rien d'important sous y = 780 (l'étiquette s'y pose) — le cadrage de l'arrêt remonte de lui-même un objet qui descendrait plus bas. Un objet laissé dans l'ombre : `D.penombre()` par-dessus ; à l'arrêt sa copie en couleur en sort seule.
 6. Repère du monde : 1920 × 1080, marge de 140 px autour. Sol à y = 880, pieds à y = 915. Caméra : avancée lente (`zoom` de 1 à 1,02), mouvements par `Canal` et `C.tresDoux`.
-7. `affichages` (facultatif) : `{ compteur: 0…1, horloge: 0…1, mention: { texte, opacite } }`.
+7. `affichages` (facultatif) : `{ compteur: 0…1, horloge: 0…1, heure: '9 h 20', mention: { texte, opacite } }` (`heure` remplace celle de `CONFIG` pour cette image : scène 6, l'heure suit l'horloge murale).
+   - La jauge de risque allume un cran par problème relevé ; `jauge: n` dans `CONFIG.scenes.sNN` impose le nombre de crans allumés après l'arrêt de cette scène (scène 8 bis : `jauge: 10`, rouge plein, qui reste ensuite).
 8. Ce qui manque à la bibliothèque : l'écrire **dans le fichier de la scène** (fonction locale qui rend du SVG), et le signaler. Français partout, noms fictifs, aucun nom ni logo d'hôpital.
 
 ## Exemple minimal
@@ -102,6 +104,7 @@ Le liseré orange se règle par `reglages` : `{ lisere: [-7, -3] }` (du côté d
 - Archives : `D.rayonnages(x0, x1)`, `D.dossierEpais(x, y, angle)`, `D.cascade(x, y, t, n)` (feuilles qui tombent).
 - Papier : `D.feuille(x, y, l, h, angle, { lignes, couleur, ecrit, gribouillis, teinte })`, `D.plume()`, `D.coins()`.
 - Lumière : `D.halo(x, y, r, force)` derrière un personnage, `D.penombre(x, y, rx, ry, force)`, `D.voile(force)` (retour en arrière), `D.rougeur()`.
+- Raccords : `D.posteDossier(lignes)` (le bureau du dossier de la scène 7, à sa place, avec ou sans la feuille rouge), `D.derriereVitre(x, svg)` (ce qu'on voit par la vitre de `D.porteDevant(x)`), `M.objetTenu(bras, 'papier', { echelle })`.
 - Bulles et pastilles (dans le monde) : `D.bulle(x, y, l, h, [lignes], pointe, echelle, opacite)`, `D.pastille(x, y, texte, echelle, opacite)`.
 - Outils : `D.decale(dx, dy, svg)`, `D.agrandi(cx, cy, k, svg)`, `D.miroir(x, svg)`, `D.riche('texte **orange**')`.
 

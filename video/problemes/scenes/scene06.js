@@ -94,6 +94,7 @@
           camera: { x: cx.val(t), y: cy.val(t), zoom: cz.val(t) },
           visages: [mam.tete(t), ada.tete(t)],
           objet: { x: HOR[0] - 72, y: HOR[1] - 72, l: 144, h: 144, contour: contourHorloge, caches: [] },
+          affichages: { heure: '9 h ' + Math.floor(minutes(t) + 0.02) },   // l'heure affichée suit l'horloge murale
         };
       },
     };

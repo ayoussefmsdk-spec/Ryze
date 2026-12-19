@@ -71,6 +71,9 @@
     return s;
   };
 
+  /* Ce qui est derrière la porte vitrée (posée en x) ne déborde pas de son ouverture. */
+  D.derriereVitre = (x, svg) => `<clipPath id="c-vitre-${x}"><rect x="${x}" y="262" width="300" height="618"/></clipPath><g clip-path="url(#c-vitre-${x})">${svg}</g>`;
+
   /* Rayonnages d'archives garnis de dossiers (tirage fixe). dossierEpais : chemise bourrée de feuilles. cascade : n feuilles qui tombent depuis (x, y), t secondes après le début. */
   D.rayonnages = (x0, x1) => {
     const teintes = ['#c9a877', '#b0905f', '#5d7f86', '#6d4064', '#486a8f', '#9aa2aa', '#a37752', '#3f6168'];
@@ -167,15 +170,18 @@
       `<circle cx="${m.x}" cy="${n(yr)}" r="10" fill="#4f79ad"/><circle cx="${m.x}" cy="${n(yr)}" r="3.4" fill="#e6edf2"/>`;
   };
 
-  /* Table de soins avec son présentoir à documents, en deux temps : pieds et présentoir, puis plateau (devant la pile). */
-  D.tablePieds = () => {
-    let s = `<rect x="1292" y="739" width="9" height="158" fill="#0e191d"/><rect x="1619" y="739" width="9" height="158" fill="#0e191d"/>`;
-    s += `<rect x="1292" y="826" width="336" height="8" fill="#223a40"/>`;
-    s += `<circle cx="1296" cy="899" r="9" fill="#070d10"/><circle cx="1624" cy="899" r="9" fill="#070d10"/>`;
-    s += `<path d="M1332 716L1344 452Q1345 440 1357 440L1585 440Q1597 440 1598 452L1610 716Z" fill="#182d33" stroke="#2c484e" stroke-width="2"/>`;
-    return s;
-  };
+  /* Bureau du dossier (façade fermée, comme D.bureau) avec son présentoir à documents, en deux temps : façade et présentoir, puis plateau (devant la pile). */
+  D.tablePieds = () => `<rect x="1288" y="736" width="344" height="162" rx="5" fill="#2a4a50"/><rect x="1300" y="748" width="320" height="138" fill="#24414a"/>` +
+    `<path d="M1332 716L1344 452Q1345 440 1357 440L1585 440Q1597 440 1598 452L1610 716Z" fill="#182d33" stroke="#2c484e" stroke-width="2"/>`;
   D.tablePlateau = () => `<rect x="1284" y="727" width="352" height="12" fill="#33525a"/><rect x="1268" y="714" width="384" height="14" rx="4" fill="#5d7f86"/>`;
+
+  /* Le même poste, tout fait, pour les scènes qui suivent la 7 dans la salle : bureau, présentoir, dossier, et la feuille retrouvée (`lignes`). */
+  D.posteDossier = lignes => {
+    let s = D.tablePieds();
+    for (const d of [[1508, 582, 8, '#ded7c4', 5], [1436, 588, -6, '#e7e0cd', 11], [1476, 594, 2, '#e2dbc8', 7]]) s += D.feuille(d[0], d[1], 210, 272, d[2], { teinte: d[3], gribouillis: [40, 5], graine: d[4], encre: 0.55 });
+    if (lignes) s += D.feuille(1452, 600, 210, 272, -2, { lignes, corps: 20, interligne: 27, haut: 40, graine: 72 });
+    return s + D.feuille(1456, 703, 285, 54, 1.5, { teinte: '#c9a877' }) + D.tablePlateau();
+  };
 
   /* Trait d'écriture illisible (comme sur la feuille volante de l'original). */
   function gribouillis(x, y, l, graine) {

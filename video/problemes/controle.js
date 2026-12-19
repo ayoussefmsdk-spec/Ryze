@@ -41,7 +41,7 @@ function playwright() { try { return require('playwright'); } catch (e) { return
     }
     return out;
   });
-  console.log('point : vitesse maximale (px par image) et plus fort à-coup (px par image²), avec leur instant d\'action');
-  for (const x of r) console.log(`${x.perso.padEnd(11)} ${x.point.padEnd(7)} v ${String(x.vmax).padStart(6)} à ${String(x.a_t).padStart(5)} s   à-coup ${String(x.saut).padStart(5)} à ${String(x.saut_t).padStart(5)} s${x.saut > 2.5 ? '   <<<' : ''}`);
+  console.log('scène, personnage, point : vitesse maximale (px par image) et plus fort à-coup (px par image²), avec leur instant d\'action');
+  for (const x of r) console.log(`${x.scene.padEnd(5)} ${x.perso.padEnd(18)} ${x.point.padEnd(7)} v ${String(x.vmax).padStart(6)} à ${String(x.a_t).padStart(5)} s   à-coup ${String(x.saut).padStart(5)} à ${String(x.saut_t).padStart(5)} s${x.saut > 2.5 ? '   <<<' : ''}`);
   await nav.close();
 })();

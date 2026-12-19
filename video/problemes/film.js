@@ -74,12 +74,15 @@
   let plans = [], courant = null, duree = 0;
   function construire() {
     $('defs-scene').innerHTML = lesDefs.join('');
-    const avant = {}; let nb = 0;                           // problèmes déjà relevés à l'entrée de chaque scène du film entier
-    for (const id of CONFIG.film) { avant[id] = nb; if (CONFIG.scenes[id].gel !== undefined) nb++; }
+    const avant = {}, jauge = {}; let nb = 0, cr = 0;       // problèmes déjà relevés et crans de risque allumés à l'entrée de chaque scène
+    for (const id of CONFIG.film) {                         // la jauge monte d'un cran par problème ; `jauge` dans CONFIG la force (8 bis : le rouge plein)
+      const c = CONFIG.scenes[id]; avant[id] = nb; jauge[id] = [cr, cr];
+      if (c.gel !== undefined) { nb++; cr = c.jauge !== undefined ? c.jauge : Math.max(cr, nb); jauge[id][1] = cr; }
+    }
     for (const id of FILM) {
       const scene = sceneDe(id), cfg = CONFIG.scenes[id];
       const d = cfg.duree + (cfg.gel !== undefined ? D.totale - D.reprise / 2 : 0);
-      plans.push({ id, cfg, scene, debut: duree, duree: d, avant: avant[id] === undefined ? 0 : avant[id], attente: !window.SCENES[id] });
+      plans.push({ id, cfg, scene, debut: duree, duree: d, avant: avant[id] === undefined ? 0 : avant[id], jauge: jauge[id] || [0, 0], attente: !window.SCENES[id] });
       duree += d;
     }
     T.preparer($('calque-arret'), OUTILS);
@@ -112,7 +115,7 @@
     const texte = cfg.probleme ? CONFIG.problemes[cfg.probleme - 1] : '';
     let e = A.neutre(), saut = -1, N = p.avant;
     if (cfg.gel !== undefined) {
-      const a = { t: tau - cfg.gel, visages: im.visages || [], objet: im.objet, etiquette: texte, numero: cfg.probleme, camera: im.camera, rangement: I.rangement(texte), reglages: CONFIG.arret };
+      const a = { t: tau - cfg.gel, visages: im.visages || [], objet: im.objet, etiquette: texte, numero: cfg.probleme, camera: im.camera, rangement: I.rangement(texte), reglages: CONFIG.arret, garder: im.garder };
       if (nu) {
         const c = A.cadrer(a, OUTILS), r = CONFIG.arret;
         e = Object.assign(A.neutre(), { camera: { x: c.x, y: c.y, zoom: c.zoom }, saturation: r.saturation, lumiere: r.lumiere, objet: 1 });
@@ -137,8 +140,8 @@
     /* affichages permanents : le compteur et la jauge suivent les scènes ; l'horloge donne l'heure de la scène */
     let s = '';
     const oc = aff.compteur === undefined ? 1 : aff.compteur;
-    if (oc > 0.002) s += `<g opacity="${oc.toFixed(3)}">${I.compteur(CONFIG.textes.compteur, CONFIG.textes.risque, N, saut, CONFIG.jauge.crans)}</g>`;
-    if (cfg.heure) s += I.horloge(cfg.heure, aff.horloge);
+    if (oc > 0.002) s += `<g opacity="${oc.toFixed(3)}">${I.compteur(CONFIG.textes.compteur, CONFIG.textes.risque, N, saut, CONFIG.jauge.crans, saut >= 0 ? p.jauge[1] : p.jauge[0], p.jauge[0])}</g>`;
+    if (cfg.heure) s += I.horloge(aff.heure || cfg.heure, aff.horloge);
     if (aff.mention && aff.mention.opacite > 0.002) s += I.mention(aff.mention.texte, aff.mention.opacite);
     if (e.etiquette) s += I.etiquette(texte, e.etiquette);
     const ST = CONFIG.sousTitre;

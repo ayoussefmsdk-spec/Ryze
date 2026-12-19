@@ -182,7 +182,7 @@
       persos: {},
       image(t) {
         const s = cadre(t) + mur(t) + annee(t) + tube(t);
-        return { svg: s, camera: { x: cx.val(t), y: cy.val(t), zoom: cz.val(t) }, visages: [], objet: OBJET };
+        return { svg: s, camera: { x: cx.val(t), y: cy.val(t), zoom: cz.val(t) }, visages: [], objet: OBJET, garder: { x: 170, y: 236, l: 1486, h: 550 } };   // tout le mur reste dans le cadre de l'arrêt
       },
     };
   };

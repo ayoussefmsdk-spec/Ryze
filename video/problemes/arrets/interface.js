@@ -39,6 +39,8 @@
        etiquette  texte du problème
        numero     rang du problème (1 à 10)
        camera     { x, y, zoom }       cadrage de la scène à cet instant
+       garder     { x, y, l, h } ou rien : zone du monde qui doit rester dans le cadre
+                                       de l'arrêt (donnée par la scène ; ARRETS.cadrer en tient compte)
        rangement  { x, y, echelle, largeur, hauteur, corps }
                                        place de repos de l'étiquette (écran)
        reglages   CONFIG.arret
@@ -82,13 +84,16 @@
     for (const v of a.visages) { x0 = Math.min(x0, v.x - v.r * 1.3); x1 = Math.max(x1, v.x + v.r * 1.3); y0 = Math.min(y0, v.y - v.r * 1.25); y1 = Math.max(y1, v.y + v.r * 1.25); }
     const sujet = { x: x0, y: y0, l: x1 - x0, h: y1 - y0 }, k0 = r.etiquette.corps / a.rangement.corps;
     const libre = { x: 70, y: 140, l: W - 140, h: r.etiquette.y - a.rangement.hauteur * k0 / 2 - 30 - 140 };
-    const zoom = Math.min(a.camera.zoom * r.zoom, libre.l / sujet.l, libre.h / sujet.h), m = outils.monde, dx = W / 2 / zoom, dy = H / 2 / zoom;
-    const borne = (v, a0, b0) => Math.min(b0, Math.max(a0, v));
-    return {
-      sujet, zoom,
-      x: borne(sujet.x + sujet.l / 2 + (W / 2 - (libre.x + libre.l / 2)) / zoom, m.x0 + dx, m.x1 - dx),
-      y: borne(sujet.y + sujet.h / 2 + (H / 2 - (libre.y + libre.h / 2)) / zoom, m.y0 + dy, m.y1 - dy),
-    };
+    const g = a.garder, m = outils.monde, borne = (v, a0, b0) => Math.min(b0, Math.max(a0, v));
+    let zoom = Math.min(a.camera.zoom * r.zoom, libre.l / sujet.l, libre.h / sujet.h);
+    if (g) zoom = Math.min(zoom, W * 0.97 / g.l, H * 0.97 / g.h);                 // la zone à garder tient dans l'écran
+    const dx = W / 2 / zoom, dy = H / 2 / zoom;
+    let x = borne(sujet.x + sujet.l / 2 + (W / 2 - (libre.x + libre.l / 2)) / zoom, m.x0 + dx, m.x1 - dx);
+    let y = borne(sujet.y + sujet.h / 2 + (H / 2 - (libre.y + libre.h / 2)) / zoom, m.y0 + dy, m.y1 - dy);
+    const bas = (ob.y + ob.h - y) * zoom + H / 2, limite = libre.y + libre.h;     // l'objet ne descend pas sous la zone libre : l'étiquette s'y pose
+    if (bas > limite) y = borne(y + (bas - limite) / zoom, m.y0 + dy, m.y1 - dy);
+    if (g) { x = g.l > 2 * dx ? g.x + g.l / 2 : borne(x, g.x + g.l - dx, g.x + dx); y = g.h > 2 * dy ? g.y + g.h / 2 : borne(y, g.y + g.h - dy, g.y + dy); }
+    return { sujet, zoom, x, y };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.ARRETS;

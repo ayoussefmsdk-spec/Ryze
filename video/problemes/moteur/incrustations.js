@@ -33,8 +33,10 @@
   };
 
   /* Compteur « Problèmes relevés : N » et, dans la même pastille, la jauge de risque (dix crans, sans chiffre).
-     saut : secondes écoulées depuis le dernier changement de N (négatif ou grand = au repos). */
-  I.compteur = (libelle, mot, N, saut, crans) => {
+     saut : secondes écoulées depuis le dernier changement de N (négatif ou grand = au repos).
+     allumes, deja : crans allumés après et avant ce saut (par défaut N et N − 1 ; CONFIG.scenes.sNN.jauge les force). */
+  I.compteur = (libelle, mot, N, saut, crans, allumes, deja) => {
+    if (allumes === undefined) allumes = N; if (deja === undefined) deja = allumes - 1;     // crans allumés maintenant, et avant le saut
     const w = M.mesure(libelle + ' ' + String(N).replace(/\d/g, '8'), 29), l = 21 + w + 25, x0 = 1880 - l, y0 = 50, h = 102;
     const p = avance(saut, 0, 0.5), k = saut >= 0 && saut < 0.5 ? 1 + 0.13 * C.sortie(avance(saut, 0, 0.05)) * (1 - C.doux(p)) : 1;
     let s = `<g transform="translate(${n(x0 + l / 2)} ${y0 + h / 2}) scale(${n(k)}) translate(${n(-(x0 + l / 2))} ${-(y0 + h / 2)})">`;
@@ -43,11 +45,11 @@
     s += `<text x="${n(x0 + 21)}" y="133.5" font-size="19" fill="#a9b7bb">${xml(mot)}</text>`;
     const lc = 17, hc = 10, pas = 21.6, xd = 1855 - (crans - 1) * pas - lc;
     for (let i = 0; i < crans; i++) {
-      const allume = i < N, neuf = i === N - 1 && saut >= 0 && saut < 0.7;
+      const si = saut - Math.max(0, i - deja) * 0.14, allume = i < allumes && (i < deja || si >= 0), neuf = i >= deja && i < allumes && si >= 0 && si < 0.7;
       const u = i / (crans - 1), col = `rgb(${Math.round(mel(242, 223, u))},${Math.round(mel(172, 54, u))},${Math.round(mel(60, 50, u))})`;
-      const e = neuf ? 1 + 0.9 * (1 - C.doux(avance(saut, 0, 0.45))) : 1, cx = xd + i * pas + lc / 2, cy = 127;
+      const e = neuf ? 1 + 0.9 * (1 - C.doux(avance(si, 0, 0.45))) : 1, cx = xd + i * pas + lc / 2, cy = 127;
       s += `<rect x="${n(cx - lc / 2)}" y="${n(cy - hc * e / 2)}" width="${lc}" height="${n(hc * e)}" rx="3" fill="${allume ? col : '#23363b'}"/>`;
-      if (neuf) s += `<rect x="${n(cx - lc / 2)}" y="${n(cy - hc * e / 2)}" width="${lc}" height="${n(hc * e)}" rx="3" fill="#fff" opacity="${n(0.8 * (1 - C.doux(avance(saut, 0, 0.5))))}"/>`;
+      if (neuf) s += `<rect x="${n(cx - lc / 2)}" y="${n(cy - hc * e / 2)}" width="${lc}" height="${n(hc * e)}" rx="3" fill="#fff" opacity="${n(0.8 * (1 - C.doux(avance(si, 0, 0.5))))}"/>`;
     }
     return s + '</g>';
   };

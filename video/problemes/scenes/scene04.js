@@ -44,7 +44,7 @@
     inf.cligner(GEL + 0.3);
     inf.regarder(GEL + 0.5, 0.45, { face: -1, leve: 0, teteA: 0 }, { clin: false });
     inf.bouger(GEL + 0.55, 0.45, { mainG: [1080, 640] }, dx);
-    inf.bouger(GEL + 0.7, 0.65, { tour: -1 }, { courbe: C.doux });
+    inf.bouger(GEL + 0.88, 0.42, { tour: -1 }, { courbe: C.doux });           // demi-tour bref, pris dans le premier pas
     inf.marcher(GEL + 1.15, 1.4, 700, 5);
 
     const ecrit = t => {                                                       // le bout de papier, lettre après lettre
@@ -52,10 +52,12 @@
       return cfg.papier.slice(0, Math.round(k * cfg.papier.length));
     };
     const rentre = t => C.doux(avance(t, T_RENTRE[0], T_RENTRE[1]));
+    const PAPIER = 1.5;                                                        // grandeur du bout de papier (1 = 56 × 40 px)
     function papier(t) {
       const m = inf.os(t).bG.M, k = 1 - rentre(t);
       const haut = -40 + 40 * (1 - k), bas = Math.min(0, -44 + 46 * k) + 40 * (1 - k);
-      return { m, contour: [[m[0] - 26, m[1] + haut - 6], [m[0] + 38, m[1] + haut - 9], [m[0] + 38, m[1] + bas + 3], [m[0] - 26, m[1] + bas + 3]] };
+      const E = PAPIER;                                                         // le papier est dessiné agrandi : son contour aussi
+      return { m, contour: [[m[0] - 26 * E, m[1] + (haut - 6) * E], [m[0] + 38 * E, m[1] + (haut - 9) * E], [m[0] + 38 * E, m[1] + (bas + 3) * E], [m[0] - 26 * E, m[1] + (bas + 3) * E]] };
     }
 
     /* ------------------------------------------------ derrière la vitre */
@@ -102,9 +104,9 @@
       persos: { infirmiere: inf, medecin: med, 'autre maman': autre },
       image(t) {
         const sI = inf.os(t), p = papier(t);
-        let s = D.porteFond(PX) + `<clipPath id="c-consultation"><rect x="${PX}" y="262" width="300" height="618"/></clipPath><g clip-path="url(#c-consultation)">${autre.svg(t) + med.svg(t)}</g>` + D.porteDevant(PX, 'Consultation', ouverture(t));
+        let s = D.porteFond(PX) + D.derriereVitre(PX, autre.svg(t) + med.svg(t)) + D.porteDevant(PX, 'Consultation', ouverture(t));
         s += D.halo(sI.H[0] + 20, 470, 330, 0.26) + inf.svg(t);
-        s += M.objetTenu(sI.bG, 'papier', { texte: ecrit(t), rentre: rentre(t), graine: 4 });
+        s += M.objetTenu(sI.bG, 'papier', { texte: ecrit(t), rentre: rentre(t), graine: 4, echelle: PAPIER });
         if (t >= T_STYLO) s += M.objetTenu(sI.bD, 'stylo', { angle: 20 });
         s += bulle(Q, 820, 248, 330, 84, [1092, 372], t) + bulle(R, 1440, 262, 220, 84, [1420, 398], t);
         const xs = p.contour.map(q => q[0]), ys = p.contour.map(q => q[1]);
