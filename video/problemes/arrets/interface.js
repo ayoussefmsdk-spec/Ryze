@@ -22,6 +22,8 @@
        calque : <g> SVG réservé au traitement, repère de l'écran, placé
                 au-dessus du monde et sous les affichages permanents
        outils : { svg(nom, attributs, parent) → élément,
+                  (ARRETS.cadrer(a, outils) → { x, y, zoom, sujet } : le
+                   cadrage rapproché sur les visages et l'objet)
                   versEcran(camera, [x, y]) → [x, y],
                   idMonde   (identifiant à citer dans <use href="#…">
                              pour redessiner le monde : photo, bandes),
@@ -32,7 +34,7 @@
        t          secondes depuis le gel (négatif avant, > totale après)
        visages    [{ nom, x, y, r }]   cercles des têtes (repère du monde)
        objet      { x, y, l, h,        rectangle englobant de l'objet en cause
-                    contour: [[x, y]…],      son contour
+                    contour: [[x, y]…],      son contour (ou une liste de contours)
                     caches: [[[x, y]…]…] }   ce qui le recouvre en partie
        etiquette  texte du problème
        numero     rang du problème (1 à 10)
@@ -71,5 +73,22 @@
     A.traitements[nom] = traitement;
   };
   A.neutre = () => ({ camera: null, saturation: 1, lumiere: 1, objet: 0, sousTitre: 1, etiquette: null });
+
+  /* Outil commun : le cadrage rapproché d'un arrêt. Visages et objet tiennent dans la zone libre de l'écran
+     (sous le compteur, au-dessus de l'étiquette posée), au zoom demandé par les réglages ou moins. */
+  A.cadrer = (a, outils) => {
+    const r = a.reglages, W = outils.cadre.l, H = outils.cadre.h, ob = a.objet;
+    let x0 = ob.x, y0 = ob.y, x1 = ob.x + ob.l, y1 = ob.y + ob.h;
+    for (const v of a.visages) { x0 = Math.min(x0, v.x - v.r * 1.3); x1 = Math.max(x1, v.x + v.r * 1.3); y0 = Math.min(y0, v.y - v.r * 1.25); y1 = Math.max(y1, v.y + v.r * 1.25); }
+    const sujet = { x: x0, y: y0, l: x1 - x0, h: y1 - y0 }, k0 = r.etiquette.corps / a.rangement.corps;
+    const libre = { x: 70, y: 140, l: W - 140, h: r.etiquette.y - a.rangement.hauteur * k0 / 2 - 30 - 140 };
+    const zoom = Math.min(a.camera.zoom * r.zoom, libre.l / sujet.l, libre.h / sujet.h), m = outils.monde, dx = W / 2 / zoom, dy = H / 2 / zoom;
+    const borne = (v, a0, b0) => Math.min(b0, Math.max(a0, v));
+    return {
+      sujet, zoom,
+      x: borne(sujet.x + sujet.l / 2 + (W / 2 - (libre.x + libre.l / 2)) / zoom, m.x0 + dx, m.x1 - dx),
+      y: borne(sujet.y + sujet.h / 2 + (H / 2 - (libre.y + libre.h / 2)) / zoom, m.y0 + dy, m.y1 - dy),
+    };
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.ARRETS;

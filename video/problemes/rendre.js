@@ -4,7 +4,9 @@
 
      node rendre.js --origine <vidéo du médecin.mp4> --sortie <dossier>/film.mp4
      node rendre.js --images 3.7,9.8 --dossier <dossier>      images fixes (essais)
+     node rendre.js --arrets <dossier>                        arret-01.png … arret-10.png (scène seule, grise, rapprochée)
      options : --traitement sobre|cliche|gros-plans   (défaut : CONFIG.traitement)
+               --scenes s03,s04   (quelques scènes seulement ; défaut : CONFIG.film)
                --ips 60 | --equipes 4 | --sans-son
 
    Rien n'est écrit dans le dépôt : sans --sortie ni --dossier, les fichiers
@@ -37,6 +39,8 @@ function options() {
     else if (k === '--equipes') { o.equipes = Number(v); i++; }
     else if (k === '--sans-son') o.son = false;
     else if (k === '--traitement') { o.traitement = v; i++; }
+    else if (k === '--scenes') { o.scenes = v; i++; }
+    else if (k === '--arrets') { o.arrets = path.resolve(v); i++; }
     else throw new Error('Option inconnue : ' + k);
   }
   o.sortie = o.sortie || path.join(o.dossier, 'film.mp4');
@@ -82,7 +86,22 @@ async function tranche(i0, i1, ips, fichier, suivi) {
 
 async function main() {
   const o = options();
-  if (o.traitement) { CONFIG.traitement = o.traitement; ADRESSE = PAGE + '?traitement=' + encodeURIComponent(o.traitement); }
+  const q = [];
+  if (o.traitement) { CONFIG.traitement = o.traitement; q.push('traitement=' + encodeURIComponent(o.traitement)); }
+  if (o.scenes) q.push('scenes=' + encodeURIComponent(o.scenes));
+  if (q.length) ADRESSE = PAGE + '?' + q.join('&');
+  if (o.arrets) {                                        // les dix images figées, scène seule
+    const B = await ouvrir(); fs.mkdirSync(o.arrets, { recursive: true }); let nb = 0;
+    for (let k = 1; k <= CONFIG.problemes.length; k++) {
+      if (!await B.page.evaluate(x => window.arretNu(x), k)) continue;
+      const { data } = await B.cdp.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(o.arrets, `arret-${String(k).padStart(2, '0')}.png`), Buffer.from(data, 'base64')); nb++;
+    }
+    await B.nav.close();
+    if (B.erreurs.length) console.log('Erreurs de la page :', B.erreurs);
+    console.log(nb, 'images d\'arrêt dans', o.arrets);
+    return;
+  }
   if (o.images) {
     const B = await ouvrir(), dos = path.join(o.dossier, 'essais'); fs.mkdirSync(dos, { recursive: true });
     for (const t of o.images) fs.writeFileSync(path.join(dos, `t${t.toFixed(3)}.png`), await photo(B, t));
@@ -111,7 +130,7 @@ async function main() {
   if (o.son) {
     if (!o.origine || !fs.existsSync(o.origine)) throw new Error('Donner --origine <vidéo du médecin> pour la musique, ou --sans-son.');
     const wav = path.join(tmp, 'son.wav');
-    require('./son.js')({ origine: o.origine, duree: n / o.ips, gels: infos.plans.filter(p => p.gel !== null).map(p => p.gel), sortie: wav });
+    require('./son.js')({ origine: o.origine, duree: n / o.ips, infos, sortie: wav });
     entreeSon = ['-i', wav]; sortieSon = ['-map', '1:a', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'];
   }
   ff(['-f', 'concat', '-safe', '0', '-i', liste, ...entreeSon, '-map', '0:v',

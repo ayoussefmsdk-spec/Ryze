@@ -12,6 +12,7 @@
 <body>
 <svg id="film" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
   <defs id="defs-scene"></defs>
+  <defs id="defs-figes"></defs>
   <defs>
     <!-- gris de l'arrêt : saturation puis lumière, réglées à chaque image -->
     <filter id="f-gris" x="0" y="0" width="1920" height="1080" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
@@ -36,11 +37,16 @@
 <script src="moteur/personnages.js"></script>
 <script src="moteur/decor.js"></script>
 <script src="moteur/incrustations.js"></script>
+<script src="moteur/carton.js"></script>
 <script src="arrets/interface.js"></script>
 <script src="arrets/sobre.js"></script>
 <script src="arrets/cliche.js"></script>
 <script src="arrets/gros-plans.js"></script>
+<!-- une ligne par scène écrite ; une scène absente est remplacée par un carton d'attente -->
 <script src="scenes/scene07.js"></script>
+<script src="scenes/scene11.js"></script>
+<script src="scenes/scene12.js"></script>
+<script src="scenes/catalogue.js"></script>
 <script src="film.js"></script>
 </body>
 </html>

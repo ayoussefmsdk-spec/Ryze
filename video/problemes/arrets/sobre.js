@@ -18,13 +18,6 @@
   }
   const vol = bezier(0.5, 0, 0.15, 1);
 
-  /* Rectangle qui contient les visages et l'objet (repère du monde). */
-  function sujet(a) {
-    let x0 = a.objet.x, y0 = a.objet.y, x1 = a.objet.x + a.objet.l, y1 = a.objet.y + a.objet.h;
-    for (const v of a.visages) { x0 = Math.min(x0, v.x - v.r * 1.3); x1 = Math.max(x1, v.x + v.r * 1.3); y0 = Math.min(y0, v.y - v.r * 1.25); y1 = Math.max(y1, v.y + v.r * 1.25); }
-    return { x: x0, y: y0, l: x1 - x0, h: y1 - y0 };
-  }
-
   const sobre = {
     nom: 'sobre',
 
@@ -53,15 +46,8 @@
 
       /* Cadrage : visages et objet dans la zone libre de l'écran (sous le compteur, au-dessus de l'étiquette). */
       const k0 = r.etiquette.corps / a.rangement.corps, W = ou.cadre.l, H = ou.cadre.h;
-      const libre = { x: 70, y: 140, l: W - 140, h: r.etiquette.y - a.rangement.hauteur * k0 / 2 - 30 - 140 };
-      const s = sujet(a);
-      const zoom = Math.min(a.camera.zoom * r.zoom, libre.l / s.l, libre.h / s.h);
-      const m = ou.monde, dx = W / 2 / zoom, dy = H / 2 / zoom;
-      const cible = {
-        x: borne(s.x + s.l / 2 + (W / 2 - (libre.x + libre.l / 2)) / zoom, m.x0 + dx, m.x1 - dx),
-        y: borne(s.y + s.h / 2 + (H / 2 - (libre.y + libre.h / 2)) / zoom, m.y0 + dy, m.y1 - dy),
-        zoom: zoom * (1 + r.derive * Math.max(0, t - e.rap)),
-      };
+      const cadre = A.cadrer(a, ou), s = cadre.sujet;
+      const cible = { x: cadre.x, y: cadre.y, zoom: cadre.zoom * (1 + r.derive * Math.max(0, t - e.rap)) };
       const k = C.arrivee(avance(t, e.rap, r.rapprochement)) * (1 - retour);
       o.camera = { x: mel(a.camera.x, cible.x, k), y: mel(a.camera.y, cible.y, k), zoom: a.camera.zoom * Math.pow(cible.zoom / a.camera.zoom, k) };
 

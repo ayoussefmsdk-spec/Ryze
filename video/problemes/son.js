@@ -1,12 +1,16 @@
 /* =====================================================================
-   Son du film (Node) : la nappe de la vidéo d'origine (strictement
-   périodique, 16 s), et pour chaque arrêt ce que demande le traitement :
-   bruits (le coup grave du gel) et nappe étouffée pendant la tenue.
+   Son du film entier (Node) :
+   - la nappe de la vidéo d'origine, en boucle (strictement périodique, 16 s) ;
+   - à chaque arrêt, ce que demande le traitement : bruits (coup grave,
+     déclic) et nappe étouffée pendant la tenue ; rien pour un arrêt silencieux ;
+   - le silence de la scène 8 bis (la nappe se retire, puis revient) ;
+   - la montée finale d'origine, calée sur la question de la scène 12
+     (la boucle est déphasée pour s'y raccorder sans couture).
 
-     require('./son.js')({ origine, duree, gels: [secondes…], sortie })
+     require('./son.js')({ origine, duree, infos, sortie })   infos = window.INFOS de la page
 
    Le traitement décrit le son (arrets/<nom>.js → son()) ; ce fichier le
-   fabrique. Ajouter un bruit (« déclic ») = une fonction dans BRUITS.
+   fabrique. Ajouter un bruit = une fonction dans BRUITS.
    ===================================================================== */
 'use strict';
 const fs = require('fs');
@@ -43,34 +47,48 @@ const BRUITS = {
   },
 };
 
-module.exports = function fabriquer({ origine, duree, gels, sortie }) {
+module.exports = function fabriquer({ origine, duree, infos, sortie }) {
   const S = A.traitements[CONFIG.traitement].son(CONFIG.arret), c = CONFIG.son;
-  const brut = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(c.debutNappe), '-t', String(c.periode), '-i', origine, '-vn', '-ac', '1', '-ar', String(FE), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
-  const periode = Math.round(c.periode * FE), nappe = new Float32Array(periode);
-  nappe.set(new Float32Array(brut.buffer, brut.byteOffset, Math.min(periode, brut.length >> 2)));
-  const n = Math.round(duree * FE), out = new Float32Array(n);
+  const lire = (debut, d) => {
+    const brut = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(debut), '-t', String(d), '-i', origine, '-vn', '-ac', '1', '-ar', String(FE), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
+    const x = new Float32Array(Math.round(d * FE)); x.set(new Float32Array(brut.buffer, brut.byteOffset, Math.min(x.length, brut.length >> 2))); return x;
+  };
+  const periode = Math.round(c.periode * FE), nappe = lire(c.debutNappe, c.periode);
+  const montee = infos.montee === null || infos.montee === undefined ? null : infos.montee, finale = montee === null ? null : lire(c.debutMontee, c.dureeMontee);
+  // la montée d'origine commence à tel point de la période : la boucle est déphasée pour y arriver juste à l'instant voulu
+  const phase = montee === null ? 0 : ((((c.debutMontee - c.debutNappe) % c.periode) - montee) % c.periode + c.periode) % c.periode;
+  const gels = infos.plans.filter(p => p.gel !== null), silences = infos.plans.filter(p => p.silence).map(p => p.silence);
+  const n = Math.round(duree * FE), out = new Float32Array(n), dec = Math.round(phase * FE);
 
   /* nappe en boucle ; passe-bas à 12 dB par octave dont la coupure suit le traitement */
   let y1 = 0, y2 = 0;
   for (let i = 0; i < n; i++) {
-    const t = i / FE, x = nappe[i % periode];
+    const t = i / FE; let x = nappe[(i + dec) % periode];
+    if (montee !== null && t >= montee) {                 // raccord sur la montée finale d'origine
+      const j = i - Math.round(montee * FE), k = M.borne((t - montee) / 0.3), f = j < finale.length ? finale[j] : 0;
+      x = x * (1 - k) + f * k;
+    }
     let gain = 1, fc = 18000;
-    for (const g of gels) { const m = S.musique(t - g); if (m.coupure < fc) { fc = m.coupure; gain = m.gain; } }
+    for (const p of gels) { const m = S.musique(t - p.gel); if (m.coupure < fc) { fc = m.coupure; gain = m.gain; } }
+    for (const z of silences) gain *= 1 - M.C.doux(M.avance(t, z[0], c.retrait)) * (1 - M.C.doux(M.avance(t, z[1] - 0.3, 0.9)));
     const a = 1 - Math.exp(-2 * Math.PI * fc / FE);
     y1 += a * (x - y1); y2 += a * (y1 - y2);
     const k = M.borne((17000 - fc) / 5000);             // nappe intacte tant que le filtre est ouvert
     out[i] = (x * (1 - k) + y2 * k) * gain;
   }
-  for (const g of gels) for (const b of S.bruits) {
-    const son = BRUITS[b.type]; if (!son) throw new Error('Bruit inconnu : ' + b.type);
-    const d = son(b.niveau), i0 = Math.round((g + b.t) * FE);
-    for (let i = 0; i < d.length && i0 + i < n; i++) out[i0 + i] += d[i];
+  for (const p of gels) {
+    if (p.sansBruit) continue;                            // arrêt silencieux : aucun bruit
+    for (const b of S.bruits) {
+      const son = BRUITS[b.type]; if (!son) throw new Error('Bruit inconnu : ' + b.type);
+      const d = son(b.niveau), i0 = Math.round((p.gel + b.t) * FE);
+      for (let i = 0; i < d.length && i0 + i < n; i++) out[i0 + i] += d[i];
+    }
   }
   /* fondus d'entrée et de sortie, garde-fou contre la saturation */
   let crete = 0;
   for (let i = 0; i < n; i++) {
     const t = i / FE;
-    out[i] *= M.C.doux(M.avance(t, 0, c.fondu)) * (1 - M.C.doux(M.avance(t, duree - c.fondu, c.fondu)));
+    out[i] *= M.C.doux(M.avance(t, 0, c.fondu)) * (1 - M.C.doux(M.avance(t, duree - 2 * c.fondu, 2 * c.fondu)));
     if (Math.abs(out[i]) > 0.95) out[i] = Math.sign(out[i]) * (0.95 + 0.05 * Math.tanh((Math.abs(out[i]) - 0.95) / 0.05));
     crete = Math.max(crete, Math.abs(out[i]));
   }
