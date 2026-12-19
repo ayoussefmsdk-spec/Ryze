@@ -37,8 +37,8 @@
     inf.bouger(0.98, 0.18, { teteY: 3 }, dx).bouger(1.16, 0.26, { teteY: 0 }, dx);   // petit signe de tête
     inf.bouger(1.02, 0.4, { sourcil: 1, oeil: 1, boucheC: 1.1 });
     inf.regarder(1.1, 0.34, { leve: -0.45, teteA: 5 }, { clin: false });           // vers la boîte de tubes
-    inf.bouger(1.08, 0.58, { penche: 9, mainG: PRISE }, { courbe: geste });
-    inf.bouger(T_PRISE + 0.06, 0.62, { penche: 2, mainG: HAUT }, { courbe: C.geste({ ant: 0.03, dep: 0.05, pa: 0.12, pm: 0.78 }) });   // elle lève le tube
+    inf.bouger(0.98, 0.68, { penche: 9, mainG: PRISE }, { courbe: geste });
+    inf.bouger(T_PRISE + 0.04, 0.8, { penche: 2, mainG: HAUT }, { courbe: geste });   // elle lève le tube
     inf.regarder(T_PRISE + 0.12, 0.42, { leve: -0.02, teteA: 1 }, { clin: false });   // et relit l'étiquette
     inf.bouger(2.4, 0.3, { sourcil: 2, oeil: 1.04 });
     inf.bouger(2.6, 0.18, { teteY: 3 }, dx).bouger(2.78, 0.26, { teteY: 0 }, dx);
