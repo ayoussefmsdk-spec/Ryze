@@ -124,10 +124,10 @@ const CONFIG = {
   versions: {
     complete: { nom: 'complete', court: false, fichier: 'HDJ-matinee-v3', duree: [165, 180],
       rappel: { entree: 0.4, tenue: 1.75, sortie: 0.367 }, sousTitreMin: 3.05, ouverture: 6.0,
-      prevu: { ouverture: 6.0, rappel: 2.53, reponse: [12.6, 7.2, 8.6, 12.4, 14.4, 7.6, 12.4, 17.6, 14.6, 12.6], fin: 20.6 } },
+      prevu: { ouverture: 6.0, rappel: 2.53, reponse: [13.3, 6.1, 7.9, 13.8, 16.3, 7.8, 11.7, 14.1, 17.5, 11.3], fin: 20.8 } },
     courte: { nom: 'courte', court: true, fichier: 'HDJ-matinee-v3-courte', duree: [90, 105],
       rappel: { entree: 0.2, tenue: 0.6, sortie: 0.2 }, sousTitreMin: 2.5, ouverture: 3.4,
-      prevu: { ouverture: 3.4, rappel: 1.02, reponse: [10.4, 5.6, 6.6, 9.6, 6.4, 6.4, 5.6, 8.2, 10.6, 6.6], fin: 9.4 } }
+      prevu: { ouverture: 3.4, rappel: 1.02, reponse: [9.3, 4.7, 6.1, 10.9, 7.2, 7.2, 4.8, 7.5, 11.8, 4.75], fin: 9.1 } }
   },
 
   /* couleurs (vidéo de l'utilisateur, CHARTE.md) ; vert : bascule « problème résolu » */
@@ -657,18 +657,20 @@ const SCENES = {
       /* le calendrier et la journée côte à côte : la fenêtre « Déplacer la séance » s'ouvrira dans ce cadre */
       const s = Math.min(1.43, (W - 60) / g.w);
       st.cadreLarge = await chercherCadre(st, r, { nom: 'calendrier et journée', s, rx: g.x + g.w / 2 - W / (2 * s), sous: g.y - 10, garder: [{ x: g.x, y: g.y + 72, w: g.w, h: 330 }] });
-      await cadreCoin(st, st.cadreJour, 0);
+      await cadreCoin(st, st.court ? st.cadreLarge : st.cadreJour, 0);
     },
     async jouer(st, r) {
       const X = CONFIG.refus;
       st.cur.x = 1420; st.cur.y = 700;
-      await st.attendre(D(st, 0.6, 0.3));
-      /* un fauteuil par enfant : les deux séances de 08:30 */
-      const b = await unionBoites(st, [`${LIGNE(1)} > .h`, await boiteDe(st, `${LIGNE(1)} > div:nth-of-type(1)`, { texte: true }), await boiteDe(st, `${LIGNE(2)} > div:nth-of-type(1)`, { texte: true })]);
-      await st.deplacer(b.x + b.width + 60, b.y + b.height / 2 + 10, 0.6);
-      await halo(st, b, D(st, 2.0, 1.5), { marge: 14 });
+      await st.attendre(D(st, 0.6, 0.5));
+      if (!st.court) {
+        /* un fauteuil par enfant : les deux séances de 08:30 */
+        const b = await unionBoites(st, [`${LIGNE(1)} > .h`, await boiteDe(st, `${LIGNE(1)} > div:nth-of-type(1)`, { texte: true }), await boiteDe(st, `${LIGNE(2)} > div:nth-of-type(1)`, { texte: true })]);
+        await st.deplacer(b.x + b.width + 60, b.y + b.height / 2 + 10, 0.6);
+        await halo(st, b, 2.0, { marge: 14 });
+        await cadreCoin(st, st.cadreLarge, 0.7);
+      }
       /* un autre enfant sur un créneau déjà pris : la séance de vendredi 10:00, que l'on tente d'avancer à mardi */
-      await cadreCoin(st, st.cadreLarge, 0.7);
       const j = await marquer(st, 'cal-jour', n => [...document.querySelectorAll('.cal [data-action="calJour"]')].find(x => (x.innerText || '').trim().split(/\s+/)[0] === n), X.jourCalendrier);
       await cliquer(st, j, { apres: 0.25 });
       await cliquer(st, `${JOUR} .agenda-row:has-text("${X.enfant}") [data-action="cureReporter"]`, { apres: 0.35 });
@@ -737,17 +739,17 @@ const SCENES = {
       await cadreCoin(st, await chercherCadre(st, r, { nom: 'notes du dossier', s, rx: liste.x + l / 2 - W / (2 * s), sous: liste.y - 10, garder: [form] }), 0);
     },
     async jouer(st, r) {
-      const X = CONFIG.decision, F = 'form[data-form="noteAdd"]', v = { rampe: false, caracteresParSeconde: D(st, 12, 13), apres: 0.15 };
+      const X = CONFIG.decision, F = 'form[data-form="noteAdd"]', v = { rampe: false, caracteresParSeconde: D(st, 12, 15), apres: 0.15 };
       st.cur.x = 1560; st.cur.y = 820;
       await st.attendre(D(st, 0.5, 0.3));
       await st.taper(`${F} [name="titre"]`, X.titre, v);
       await st.taper(`${F} [name="txt"]`, X.texte, v);
-      await cliquer(st, `${F} input[name="epingle"]`, { apres: 0.2 });
+      if (!st.court) await cliquer(st, `${F} input[name="epingle"]`, { apres: 0.2 });
       await cliquer(st, `${F} button[type=submit]`, { apres: 0.35 });
       /* la note est en tête du dossier : date, heure, nom du médecin, « Épinglée » ; dessous, les notes de l'équipe */
       const note = '.timeline > li >> nth=0', liste = await boiteC(st, 'section.card:has(h2:has-text("Notes de suivi"))'), n0 = await boiteC(st, note);
       const k = await chercherCadre(st, r, { nom: 'note signée', s: 1.8, rx: liste.x - 22, sous: liste.y - 10, garder: [n0] });
-      await cadreCoin(st, k, 0.8);
+      await cadreCoin(st, k, D(st, 0.8, 0.6));
       const b = await st.boite(note);
       await st.deplacer(b.x + b.width * 0.5, b.y + b.height + 40, 0.5);
       const fin = haloDebut(st, b, 4);
@@ -923,6 +925,7 @@ const SCENES = {
   constantes: {
     async preparer(st, r, p) {
       await versDossier(st, p); await ouvrirSeance(st, p); await poidsDuJour(st, p);
+      if (st.court) await p.fill(`${MODAL} input[name="lot"]`, CONFIG.saisie.lot);   /* version courte : seules les quatre constantes sont tapées à l'image */
       const lot = await boiteC(st, `${MODAL} .field:has(> input[name="lot"])`), tol = await boiteC(st, `${MODAL} .field:has(> select[name="tolerance"])`), fc = await boiteC(st, `${MODAL} .field:has(> input[name="fc"])`);
       const champs = { x: lot.x, y: lot.y, w: tol.x + tol.w - lot.x, h: fc.y + fc.h - lot.y };
       /* de la dose calculée (140 mg) aux constantes */
@@ -936,15 +939,14 @@ const SCENES = {
       st.cur.x = 1400; st.cur.y = 800;
       await st.attendre(D(st, 0.5, 0.3));
       const vite = { rampe: rampePermise(st), caracteresParSeconde: 11, vitesseMax: 2.5, apres: 0.1 };
-      await st.taper(`${MODAL} input[name="lot"]`, S.lot, vite);
+      if (!st.court) await st.taper(`${MODAL} input[name="lot"]`, S.lot, vite);
       await st.taper(`${MODAL} input[name="ta"]`, S.ta, vite);
       await st.taper(`${MODAL} input[name="fc"]`, S.fc, vite);
       await st.taper(`${MODAL} input[name="temp"]`, S.temp, vite);
       await st.taper(`${MODAL} input[name="spo2"]`, S.spo2, vite);
       await nettoyer(st);
       const champs = await unionBoites(st, [`${MODAL} .field:has(> input[name="ta"])`, `${MODAL} .field:has(> input[name="fc"])`, `${MODAL} .field:has(> input[name="spo2"])`]);
-      await st.deplacer(champs.x + champs.width * 0.5, champs.y + champs.height + 46, 0.5);
-      await halo(st, { x: champs.x, y: champs.y, width: champs.width, height: champs.height - 4 }, D(st, 1.5, 1.1), { marge: 10 });
+      if (!st.court) { await st.deplacer(champs.x + champs.width * 0.5, champs.y + champs.height + 46, 0.5); await halo(st, { x: champs.x, y: champs.y, width: champs.width, height: champs.height - 4 }, 1.5, { marge: 10 }); }
       /* le cadre descend jusqu'au bouton Enregistrer */
       await cadreCoin(st, st.cadreEnregistrer, 0.5);
       await cliquer(st, `${MODAL} button[type=submit]`, { apres: 0.35 });

@@ -302,71 +302,115 @@ await st.segment('dossier');  …  await st.assembler('HDJ-demo-courte.mp4');
   reste à vérifier à l'œil (le studio relève seulement les textes interdits
   présents dans le DOM visible).
 
-## Film matinée (« La même matinée, avec HDJ », version 2)
+## Film matinée (« La même matinée, avec HDJ », version 3)
 
-Réponse à la vidéo d'ouverture (`video/ouverture/`, charte mesurée dans
-`video/ouverture/CHARTE.md`) : la matinée d'Adam BOUKILI (dossier fictif
+Réponse point par point à la vidéo des problèmes « Arrêt sur image »
+(`docs/VIDEO-PROBLEMES.md`) : la matinée d'Adam BOUKILI (dossier fictif
 2026-00148, base `demo/matinee.json`, mardi 10/11/2026, 8 h 30) rejouée dans
 l'application réelle, dans l'ordre des dix problèmes du script
-`docs/VIDEO-REPONSE.md` (version 2). Environ 3 min 37, 60 i/s, musique.
+`docs/VIDEO-REPONSE.md` (version 3). Version complète ≈ 2 min 52, version
+courte ≈ 1 min 37, 60 i/s, musique, plus une version sans son.
 
 | Fichier | Rôle |
 |---|---|
-| `matinee.js` | le scénario : segments, durées prévues, assemblage, minutage (chronomètre, bascules, sous-titres, fondus), musique |
-| `scenes-matinee.js` | **l'objet `CONFIG` en tête** (tout ce qui peut changer), le calque SVG dans le style de la vidéo d'ouverture, une scène par problème |
+| `matinee.js` | le scénario : segments, durées prévues, assemblage, minutage (chronomètre, problèmes, sous-titres, fondus, cadres, images à extraire), musique |
+| `scenes-matinee.js` | **l'objet `CONFIG` en tête** (tout ce qui peut changer), le calque dans le style de la vidéo des problèmes, la recherche des cadres, une scène par problème |
 
 ```sh
 export NODE_PATH=$(npm root -g)
-node video/matinee.js --ips 24                        # essai (≈ 7 min) → <scratchpad>/video/matinee/
-node video/matinee.js                                 # final 60 i/s (≈ 17 min)
-node video/matinee.js --ips 24 --segment probleme-5   # un seul segment (les autres sont repris)
-node video/controle.js <scratchpad>/video/matinee/HDJ-matinee-sans-son.mp4
+SP=<scratchpad>/video/matinee-v3
+node video/matinee.js --ips 12 --sortie $SP/essai      # essai rapide (≈ 3 min)
+node video/matinee.js                                  # version complète, 60 i/s (≈ 13 min) → $SP/
+node video/matinee.js --courte                         # version courte, mêmes scènes (≈ 7 min) → $SP/courte/
+node video/matinee.js --segment reponse-5              # un seul segment (les autres sont repris)
+node video/matinee.js --ips 12 --sortie $SP/essai --problemes 3,7   # mise au point de deux chapitres
+node video/controle.js $SP/HDJ-matinee-v3-sans-son.mp4
 ```
 
-Sorties : `HDJ-matinee.mp4` (avec musique), `HDJ-matinee-sans-son.mp4`,
-`minutage.json`. Segments : `ouverture`, `probleme-1` … `probleme-10`, `fin`.
-Musique : la nappe de la vidéo d'ouverture (période 16,000 s), prise de 68 à
-84 s dans `--musique fichier` (par défaut la vidéo de l'utilisateur,
-`<scratchpad>/v1-utilisateur/original.mp4` ; `--musique-debut s` pour une
-autre période), bouclée, 6 dB plus bas, fondus 1 s et 2 s.
+Sorties : `HDJ-matinee-v3.mp4` (musique), `HDJ-matinee-v3-sans-son.mp4`,
+`minutage.json` ; pour la courte, `courte/HDJ-matinee-v3-courte(-sans-son).mp4`,
+le film court avec musique étant aussi copié à côté du film complet
+(`HDJ-matinee-v3-courte.mp4`, `minutage-courte.json`). `controle.js` ajoute
+`planche.jpg`, `controle.txt` et `images/` (8 images clés, plus celles que
+demande le minutage : un rappel et une bascule par problème, les temps du final).
+
+**Segments** : `ouverture`, puis pour chaque problème `rappel-N` et
+`reponse-N`, puis `fin`. Chaque segment commence après une image noire et
+finit sur une image noire. `minutage.json` donne pour chaque problème
+(`problemes`) : `rappel` (début), `noir` (l'image noire entre le rappel et la
+réponse), `reponse`, `bascule` (passage au vert), `fin`. Un montage alterné
+(scène de la vidéo des problèmes, puis `reponse-N`) s'assemble donc sans rien
+refaire.
+
+**Le rappel** : l'image figée et grise du problème, plein écran, avec son
+étiquette rouge au centre. Les images viennent de la vidéo des problèmes :
+`arret-01.png` … `arret-10.png` (1920 × 1080, la scène seule), dans
+`CONFIG.rappel.dossier` (par défaut `$SP/arrets/`) ou `--arrets dossier`. Une
+image absente est remplacée par un carton sombre provisoire. Quand les images
+arrivent, seuls les dix rappels sont à refaire :
+
+```sh
+node video/matinee.js --rappels --arrets <dossier>            # reprend les autres segments du rendu précédent
+node video/matinee.js --courte --rappels --arrets <dossier>
+node video/matinee.js --arrets <dossier> && node video/matinee.js --courte --arrets <dossier>   # si les segments n'existent plus
+```
+
+`--arrets-gris` pose le filtre `CONFIG.rappel.filtreEssai` (essai avec des
+images en couleur). Position de l'étiquette : `CONFIG.rappel.etiquette`.
 
 **Changer le film sans toucher aux scènes** — `CONFIG` :
 - `problemes` : la liste, dans l'ordre, de `{ scene, etiquette, sousTitre:
-  [ligne 1 avec *mots orange*, ligne 2], prevu }`. `etiquette` = texte exact
-  de l'étiquette de la vidéo d'ouverture. Scènes : `journee`, `archives`,
-  `critiques`, `dose`, `prelevements`, `temps`, `constantes`, `partage`,
-  `planning`, `famille` (chacune se remet dans le bon état pendant le noir de
-  son carton) ;
-- `sousTitreTemps(s)` : sous-titre du problème « temps perdu », écrit d'après
-  la valeur mesurée du chronomètre ;
-- `chrono` (mention, message de fin, `arretApres`), `compteur`, `saisie`
-  (poids, lot, TA, FC, T°, SpO₂), `horloge`, `ouverture`, `fin` (dont
-  `pastille` : la pastille verte sous la liste finale, morceaux séparés par
-  « · »), `couleurs`.
+  [ligne 1 avec *mots orange*, ligne 2] }` (`sousTitre2` : second temps du
+  chapitre 8 ; `sousTitreCourt` : version courte). `etiquette` = texte exact
+  de la vidéo des problèmes. Scènes : `planning`, `journee`, `dose`,
+  `decision`, `archives`, `temps`, `critiques`, `controles`, `constantes`,
+  `famille` (chacune se remet dans le bon état pendant le noir) ;
+- `jauge` : la jauge de risque dans la pastille du compteur (mot, nombre de
+  crans, taille, couleurs de l'ambre au rouge, `position` : `'cote'` ou
+  `'dessous'`, `affichee`). Pleine au début, un cran de moins par problème
+  résolu ; son dessin sera aligné sur celui de la vidéo des problèmes ;
+- `bandeau` : bandeau sombre du haut pendant les plans de l'application
+  (`affiche: false` = incrustations flottantes) ;
+- `decision` (texte de la note du médecin, chapitre 4), `refus` (séance
+  déplacée au chapitre 1), `saisie` (poids, lot, constantes) ;
+- `sousTitreTemps(s)` : sous-titre du chapitre 6, écrit d'après la valeur
+  mesurée du chronomètre ; `chrono`, `compteur`, `ouverture`, `fin` (liste et
+  pastille verte, comparaison des temps, phrase miroir, phrase finale) ;
+- `versions` : durées du rappel, de l'ouverture, sous-titre minimal et
+  durées prévues par segment, pour `complete` et `courte` ; `couleurs`.
 
-Calque (`#vm`, SVG dans `#vs-racine`, jamais zoomé) recalculé en Node à
-chaque image : étiquette rouge « ✕ » en haut à gauche qui bascule au vert
-« ✓ » (avec le saut du compteur « Problèmes résolus : N / 10 »),
-chronomètre dans la pastille d'heure de la vidéo d'ouverture, sous-titre
-(bandeau noir, Inter Bold 46,3 px, mots-clés orange), halo orange, cartons à
-halo chaud, fondus au noir (0,367 s, une image noire, 0,4 s). Le studio garde
-l'application, le curseur, les zooms et les défilements ; ses propres
-sous-titres et cartons ne sont pas utilisés. Les largeurs de texte (Inter)
-sont mesurées dans la page avant usage.
+**Calque** (`#vm`, dans `#vs-racine`, jamais zoomé), recalculé en Node à
+chaque image : bandeau du haut, étiquette rouge « ✕ » qui bascule au vert
+« ✓ », compteur « Problèmes résolus : N / 10 » avec la jauge « Risque »,
+chronomètre, sous-titre (Inter Bold 46,3 px, mots-clés orange), halo orange,
+cartons, fondus au noir (0,367 s, une image noire, 0,4 s). Les images d'arrêt
+sont chargées une fois dans la page puis affichées sous le calque.
 
-Le **chronomètre** compte le temps du film (numéro d'image / ips) de
-l'apparition du tableau de bord à la bascule du problème `temps` ; cartons
-compris, sans rampe de vitesse (les rampes ne reprennent qu'après). Valeur
-lue au rendu (carton final, sous-titre du problème 6, `minutage.json`).
+**Cadres** : `chercherCadre` relève les textes visibles de l'application,
+puis déplace le cadre demandé jusqu'à ce qu'aucune incrustation (chronomètre,
+message, et sans bandeau l'étiquette et le compteur) ne coupe un texte : dessous
+en entier, ou à côté. Le sujet à garder reste entièrement visible. Chaque
+cadre et le contrôle fait à la bascule sont notés dans `minutage.json`
+(`cadres`, `coupe` = surface de texte coupée). Sujets en grand (1,8×, 1,85×
+pour une fenêtre sur toute la largeur : `CONFIG.zoomMax`, lu par
+`controle.js`), bords nets (carte entière, ou calée sur un bord).
 
-Cadrages : la fenêtre de séance (problèmes 3, 4, 6, 7) est vue à 1,55× avec
-son titre hors de l'image (cadre mesuré une fois, `mesurerCadreFenetre`) ;
-ailleurs, l'étiquette et le compteur tombent sur des zones sans texte. Les
-passages recadrés gardent les durées de la première version (`dans(st, s, …)`
-complète par une attente) : bascules et chronomètre aux mêmes instants.
+Le **chronomètre** compte le temps du film (numéro d'image / ips) du premier
+écran de l'application (réponse 1) à la bascule de la scène `temps`
+(chapitre 6) : rappels compris, aucune rampe de vitesse, aucun fondu enchaîné
+pendant ce temps (les changements d'écran s'y font par des clics filmés ;
+chaque scène se remet seulement dans le bon état pendant le noir de son
+rappel). Valeur lue au rendu (sous-titre du chapitre 6, carton final,
+`minutage.json`). Il quitte l'image après son arrêt.
 
-Ajouts facultatifs faits pour ce film : `studio.carton({ html, nItems })` et,
-dans `controle.js`, la lecture de `fondusNoir` du minutage (les noirs voulus
-ne sont pas des alertes).
+Doses : la base est construite pour qu'une seule dose soit à l'écran avant la
+pesée (dernier poids 25 kg, dose prévue 125 mg) ; 140 mg n'apparaît qu'avec
+28 kg, et l'application écrit alors « prévu : 125 mg · écart de plus de
+10 % ». Entre deux chapitres la fenêtre de séance est fermée : après le
+chronomètre (chapitres 7 et 9) le poids du jour est retapé hors champ avant le
+fondu ; au chapitre 6 il est retapé à l'image.
+
+Ajouts facultatifs à `controle.js` pour ce film : `fondusNoir` (noirs voulus),
+`zoomMax`, `images` (images supplémentaires à extraire).
 Rien de l'application n'est retouché à l'image ; seuls les messages
 (toasts) sont masqués, leur durée dépendant de la vitesse de rendu.
