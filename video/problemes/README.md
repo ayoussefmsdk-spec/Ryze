@@ -115,7 +115,7 @@ feuille de dose ou de constantes : `D.agrandi(cx, cy, k, D.feuille(0, 0, l, h, a
 **Régie** (troisième argument de la fabrique) : `regie.traitement` ; `regie.figes()` → `[{ numero, id, camera, objet, etiquette }]`, les dix images figées, à dessiner par `<use href="#id">` (voir `scene12.js`).
 
 ## L'arrêt et ses traitements
-Contrat complet en tête de `arrets/interface.js`. Les scènes n'en savent rien : elles donnent `visages` et `objet`. Un arrêt silencieux (8 bis) se déclare dans `CONFIG` : `son: { silence: { de, a }, arretSilencieux: true }`.
+Contrat complet en tête de `arrets/interface.js`. Les scènes n'en savent rien : elles donnent `visages` et `objet`. Un arrêt silencieux (8 bis) se déclare dans `CONFIG` : `son: { silence: { de, a }, arretSilencieux: true }` : la musique s'y adoucit sans jamais s'arrêter (`CONFIG.son.adoucissement`).
 
 ## Limites connues
 - Tourner le **corps** (`tour` de −1 à 1) reste un artifice : les épaules glissent. Préférer la tête seule (`face`), ou un fondu.

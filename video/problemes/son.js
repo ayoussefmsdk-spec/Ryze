@@ -3,7 +3,8 @@
    - la nappe de la vidéo d'origine, en boucle (strictement périodique, 16 s) ;
    - à chaque arrêt, ce que demande le traitement : bruits (coup grave,
      déclic) et nappe étouffée pendant la tenue ; rien pour un arrêt silencieux ;
-   - le silence de la scène 8 bis (la nappe se retire, puis revient) ;
+   - l'adoucissement de la scène 8 bis : la nappe ne s'arrête jamais, elle baisse
+     lentement de quelques décibels pendant les points rouges, puis remonte ;
    - la montée finale d'origine, calée sur la question de la scène 12
      (la boucle est déphasée pour s'y raccorder sans couture).
 
@@ -57,7 +58,12 @@ module.exports = function fabriquer({ origine, duree, infos, sortie }) {
   const montee = infos.montee === null || infos.montee === undefined ? null : infos.montee, finale = montee === null ? null : lire(c.debutMontee, c.dureeMontee);
   // la montée d'origine commence à tel point de la période : la boucle est déphasée pour y arriver juste à l'instant voulu
   const phase = montee === null ? 0 : ((((c.debutMontee - c.debutNappe) % c.periode) - montee) % c.periode + c.periode) % c.periode;
-  const gels = infos.plans.filter(p => p.gel !== null), silences = infos.plans.filter(p => p.silence).map(p => p.silence);
+  const gels = infos.plans.filter(p => p.gel !== null), adoucis = infos.plans.filter(p => p.silence).map(p => p.silence);
+  const ad = c.adoucissement;
+  // raccord de la boucle : un fondu enchaîné très court sur la couture de la période (évite tout clic)
+  // (la fin de la période glisse vers les 30 ms qui précèdent son début dans la vidéo d'origine)
+  const couture = Math.round(0.03 * FE), avant = lire(c.debutNappe - couture / FE, couture / FE);
+  for (let i = 0; i < couture; i++) { const k = M.C.doux(i / couture), j = periode - couture + i; nappe[j] = nappe[j] * (1 - k) + avant[i] * k; }
   const n = Math.round(duree * FE), out = new Float32Array(n), dec = Math.round(phase * FE);
 
   /* nappe en boucle ; passe-bas à 12 dB par octave dont la coupure suit le traitement */
@@ -69,8 +75,14 @@ module.exports = function fabriquer({ origine, duree, infos, sortie }) {
       x = x * (1 - k) + f * k;
     }
     let gain = 1, fc = 18000;
-    for (const p of gels) { const m = S.musique(t - p.gel); if (m.coupure < fc) { fc = m.coupure; gain = m.gain; } }
-    for (const z of silences) gain *= 1 - M.C.doux(M.avance(t, z[0], c.retrait)) * (1 - M.C.doux(M.avance(t, z[1] - 0.3, 0.9)));
+    for (const p of gels) {
+      if (p.sansBruit) continue;                          // arrêt silencieux : ni bruit ni étouffement brusque (l'adoucissement suffit)
+      const m = S.musique(t - p.gel); if (m.coupure < fc) { fc = m.coupure; gain = m.gain; }
+    }
+    for (const z of adoucis) {                            // baisse en décibels, entrée et sortie lentes ; jamais de silence
+      const k = M.C.doux(M.avance(t, z[0], ad.entree)) * (1 - M.C.doux(M.avance(t, z[1] - ad.sortie, ad.sortie)));
+      gain *= Math.pow(10, -ad.baisse * k / 20);
+    }
     const a = 1 - Math.exp(-2 * Math.PI * fc / FE);
     y1 += a * (x - y1); y2 += a * (y1 - y2);
     const k = M.borne((17000 - fc) / 5000);             // nappe intacte tant que le filtre est ouvert

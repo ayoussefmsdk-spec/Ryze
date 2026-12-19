@@ -52,8 +52,10 @@
     fondu: { depuisNoir: 0.40, versNoir: 0.367 },
     jauge: { crans: 10 },
 
-    /* Son : nappe de la vidéo d'origine (période de 16 s, de 68 à 84 s) ; sa montée finale commence à 106 s. */
-    son: { debutNappe: 68, periode: 16, fondu: 0.4, debutMontee: 106, dureeMontee: 10, retrait: 1.5 },
+    /* Son : nappe de la vidéo d'origine (période de 16 s, de 68 à 84 s) ; sa montée finale commence à 106 s.
+       adoucissement : la nappe baisse de « baisse » dB (jamais de silence, qui passerait pour une panne),
+       en « entree » s, et remonte en « sortie » s pour retrouver son niveau à la fin du passage. */
+    son: { debutNappe: 68, periode: 16, fondu: 0.4, debutMontee: 106, dureeMontee: 10, adoucissement: { baisse: 8, entree: 2, sortie: 2.5 } },
 
     /* ------------------------------------------------------------------
        Scènes. Les instants sont en secondes « d'action » : le temps de
@@ -173,9 +175,9 @@
       s08b: {
         titre: 'L\'échelle du problème', duree: 17.2, heure: '', probleme: 8, gel: 13.6,
         jauge: 10,                   // à cet arrêt la jauge de risque atteint le rouge plein (elle y reste ensuite)
-        resume: 'Le tube devient un point sur la ligne d\'une année d\'Adam : perfusions et contrôles apparaissent un à un. Puis les lignes d\'une trentaine d\'enfants : un mur de points. Le son se retire. Trois points passent au rouge, sans bruit.',
+        resume: 'Le tube devient un point sur la ligne d\'une année d\'Adam : perfusions et contrôles apparaissent un à un. Puis les lignes d\'une trentaine d\'enfants : un mur de points. La musique s\'adoucit. Trois points passent au rouge, sans bruit.',
         declencheur: 'Le troisième point rouge. Arrêt silencieux, sans visage.',
-        son: { silence: { de: 9.5, a: 17.2 }, arretSilencieux: true },
+        son: { silence: { de: 9.5, a: 17.2 }, arretSilencieux: true },   // « silence » : passage où la nappe s'adoucit (voir CONFIG.son.adoucissement), sans s'arrêter
         sousTitres: [
           { de: 0.5, a: 4.6, texte: 'Pour un enfant, en un an : **7 perfusions** et près de **20 contrôles**.' },
           { de: 4.8, a: 8.6, texte: 'Pour une trentaine d\'enfants : près de **700 rendez-vous**.' },
