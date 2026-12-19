@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vidéo des problèmes — pilote B</title>
+<style>
+  html, body { margin: 0; background: #000; overflow: hidden; }
+  svg { display: block; font-family: 'Inter', sans-serif; font-weight: 700; }
+  #vue-objet { --ombre: 0; }   /* la copie en couleur de l'objet en cause ignore la pénombre du décor */
+</style>
+</head>
+<body>
+<svg id="film" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs id="defs-scene"></defs>
+  <defs>
+    <!-- gris de l'arrêt : saturation puis lumière, réglées à chaque image -->
+    <filter id="f-gris" x="0" y="0" width="1920" height="1080" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feColorMatrix id="f-sat" type="saturate" values="1"/>
+      <feComponentTransfer><feFuncR id="f-r" type="linear" slope="1"/><feFuncG id="f-g" type="linear" slope="1"/><feFuncB id="f-b" type="linear" slope="1"/></feComponentTransfer>
+    </filter>
+    <!-- l'objet en cause : son contour en blanc, ce qui le recouvre en noir -->
+    <mask id="m-objet" maskUnits="userSpaceOnUse" x="-300" y="-300" width="2600" height="1700">
+      <path id="m-contour" fill="#fff"/><path id="m-caches" fill="#000"/>
+    </mask>
+  </defs>
+  <g id="vue" filter="url(#f-gris)"><g id="camera"><g id="monde"><g id="monde-fixe"></g><g id="monde-vivant"></g></g></g></g>
+  <g id="vue-objet" visibility="hidden"><g id="camera-objet"><g mask="url(#m-objet)"><use href="#monde"/></g></g></g>
+  <rect id="vignette" width="1920" height="1080" fill="url(#t-vignette)"/>
+  <g id="calque-arret"></g>
+  <g id="incrustations"></g>
+  <rect id="noir" width="1920" height="1080" fill="#000"/>
+</svg>
+<script src="config.js"></script>
+<script src="moteur/courbes.js"></script>
+<script src="moteur/squelette.js"></script>
+<script src="moteur/personnages.js"></script>
+<script src="moteur/decor.js"></script>
+<script src="moteur/incrustations.js"></script>
+<script src="arrets/interface.js"></script>
+<script src="arrets/sobre.js"></script>
+<script src="arrets/essai-vignette.js"></script>
+<script src="scenes/scene07.js"></script>
+<script src="film.js"></script>
+</body>
+</html>

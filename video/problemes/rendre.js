@@ -1,0 +1,120 @@
+/* =====================================================================
+   Rendu du film : index.html est photographiée image par image
+   (Playwright, allerA(t) déterministe) et envoyée à ffmpeg.
+
+     node rendre.js --images 3.7,4.25,6        quelques images fixes (essais/)
+     node rendre.js --origine <video.mp4>      film complet, avec le son
+     options : --ips 60 | --sortie pilote.mp4 | --equipes 4 | --sans-son
+               --traitement nom   (autre traitement d'arrêt que celui de CONFIG)
+
+   --origine : la vidéo du médecin, dont on reprend la nappe musicale
+   (elle n'est jamais copiée ici ; seul le son du pilote en est tiré).
+   ===================================================================== */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { spawn, execFileSync } = require('child_process');
+
+const ICI = __dirname;
+const PAGE = 'file://' + path.join(ICI, 'index.html');
+const CONFIG = require('./config.js');
+const W = CONFIG.image.l, H = CONFIG.image.h;
+
+function playwright() {
+  try { return require('playwright'); } catch (e) { /* suite */ }
+  return require(path.join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright'));
+}
+function options() {
+  const a = process.argv.slice(2), o = { ips: CONFIG.image.ips, sortie: path.join(ICI, 'pilote.mp4'), equipes: 4, son: true };
+  for (let i = 0; i < a.length; i++) {
+    const k = a[i], v = a[i + 1];
+    if (k === '--images') { o.images = v.split(',').map(Number); i++; }
+    else if (k === '--ips') { o.ips = Number(v); i++; }
+    else if (k === '--sortie') { o.sortie = path.resolve(v); i++; }
+    else if (k === '--origine') { o.origine = path.resolve(v); i++; }
+    else if (k === '--equipes') { o.equipes = Number(v); i++; }
+    else if (k === '--sans-son') o.son = false;
+    else if (k === '--traitement') { o.traitement = v; i++; }
+    else throw new Error('Option inconnue : ' + k);
+  }
+  return o;
+}
+const ff = argv => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...argv], { maxBuffer: 1 << 30 });
+
+let ADRESSE = PAGE;
+async function ouvrir() {
+  const { chromium } = playwright();
+  const nav = await chromium.launch({ args: ['--hide-scrollbars', '--no-first-run', '--font-render-hinting=none'] });
+  const ctx = await nav.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const erreurs = [];
+  page.on('pageerror', e => erreurs.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') erreurs.push(m.text()); });
+  await page.goto(ADRESSE);
+  const infos = await page.evaluate(() => window.pret);
+  const cdp = await ctx.newCDPSession(page);
+  return { nav, page, cdp, erreurs, infos };
+}
+async function photo(B, t) {
+  await B.page.evaluate(x => window.allerA(x), t);
+  const { data } = await B.cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
+  return Buffer.from(data, 'base64');
+}
+
+/* Rend les images [i0, i1) dans un fichier sans perte. */
+async function tranche(i0, i1, ips, fichier, suivi) {
+  const B = await ouvrir();
+  const p = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(ips), '-c:v', 'png', '-i', '-',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '0', '-pix_fmt', 'yuv444p', '-r', String(ips), '-an', fichier], { stdio: ['pipe', 'ignore', 'pipe'] });
+  let err = ''; p.stderr.on('data', d => { err += d; });
+  const fin = new Promise(r => p.on('close', r));
+  const ecrire = buf => new Promise(res => { if (p.stdin.write(buf)) res(); else p.stdin.once('drain', res); });
+  for (let i = i0; i < i1; i++) { await ecrire(await photo(B, i / ips)); suivi(); }
+  p.stdin.end();
+  const code = await fin;
+  await B.nav.close();
+  if (B.erreurs.length) throw new Error('Erreurs de la page : ' + B.erreurs.join(' | '));
+  if (code !== 0) throw new Error('ffmpeg : ' + err);
+}
+
+async function main() {
+  const o = options();
+  if (o.traitement) { CONFIG.traitement = o.traitement; ADRESSE = PAGE + '?traitement=' + encodeURIComponent(o.traitement); }
+  if (o.images) {
+    const B = await ouvrir(), dos = path.join(ICI, 'essais'); fs.mkdirSync(dos, { recursive: true });
+    for (const t of o.images) fs.writeFileSync(path.join(dos, `t${t.toFixed(3)}.png`), await photo(B, t));
+    await B.nav.close();
+    if (B.erreurs.length) console.log('Erreurs de la page :', B.erreurs);
+    console.log('Images dans', dos, '— durée du film :', B.infos.duree.toFixed(3), 's');
+    return;
+  }
+  const B0 = await ouvrir(), infos = B0.infos; await B0.nav.close();
+  const n = Math.round(infos.duree * o.ips), tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'pilote-b-'));
+  console.log(`Film : ${infos.duree.toFixed(3)} s, ${n} images à ${o.ips} i/s, traitement « ${infos.traitement} »`);
+  const t0 = Date.now(); let faites = 0;
+  const suivi = () => { faites++; if (faites % 30 === 0 || faites === n) process.stdout.write(`  ${faites}/${n} images (${((Date.now() - t0) / 1000).toFixed(0)} s)\r`); };
+  const parts = [], taches = [], pas = Math.ceil(n / o.equipes);
+  for (let k = 0; k < o.equipes; k++) {
+    const i0 = k * pas, i1 = Math.min(n, i0 + pas); if (i0 >= i1) break;
+    const f = path.join(tmp, `partie-${k}.mkv`); parts.push(f); taches.push(tranche(i0, i1, o.ips, f, suivi));
+  }
+  await Promise.all(taches);
+  process.stdout.write('\n');
+  const liste = path.join(tmp, 'liste.txt'); fs.writeFileSync(liste, parts.map(f => `file '${f}'`).join('\n'));
+
+  /* son : nappe d'origine, étouffée pendant l'arrêt, et le coup grave du gel */
+  let entreeSon = [], sortieSon = ['-an'];
+  if (o.son) {
+    if (!o.origine || !fs.existsSync(o.origine)) throw new Error('Donner --origine <vidéo du médecin> pour la musique, ou --sans-son.');
+    const wav = path.join(tmp, 'son.wav');
+    require('./son.js')({ origine: o.origine, duree: n / o.ips, gels: infos.plans.filter(p => p.gel !== null).map(p => p.gel), sortie: wav });
+    entreeSon = ['-i', wav]; sortieSon = ['-map', '1:a', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'];
+  }
+  ff(['-f', 'concat', '-safe', '0', '-i', liste, ...entreeSon, '-map', '0:v',
+    '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-profile:v', 'high', '-r', String(o.ips), ...sortieSon, '-movflags', '+faststart', o.sortie]);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.writeFileSync(path.join(path.dirname(o.sortie), 'minutage.json'), JSON.stringify(infos, null, 2));
+  console.log(`Fini : ${o.sortie} (${(fs.statSync(o.sortie).size / 1e6).toFixed(1)} Mo) en ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+}
+main().catch(e => { console.error(e); process.exit(1); });

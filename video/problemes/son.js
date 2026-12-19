@@ -1,0 +1,74 @@
+/* =====================================================================
+   Son du film (Node) : la nappe de la vidéo d'origine (strictement
+   périodique, 16 s), et pour chaque arrêt ce que demande le traitement :
+   bruits (le coup grave du gel) et nappe étouffée pendant la tenue.
+
+     require('./son.js')({ origine, duree, gels: [secondes…], sortie })
+
+   Le traitement décrit le son (arrets/<nom>.js → son()) ; ce fichier le
+   fabrique. Ajouter un bruit (« déclic ») = une fonction dans BRUITS.
+   ===================================================================== */
+'use strict';
+const fs = require('fs');
+const { execFileSync } = require('child_process');
+const CONFIG = require('./config.js');
+const M = require('./moteur/courbes.js');
+const A = require('./arrets/interface.js');
+require('./arrets/' + CONFIG.traitement + '.js');
+
+const FE = 48000;
+
+const BRUITS = {
+  /* Coup grave, bref, discret : une sinusoïde qui descend de 82 à 44 Hz, deux harmoniques courts
+     pour rester audible sur de petits haut-parleurs, extinction en un tiers de seconde. */
+  grave(niveau) {
+    const n = Math.round(0.9 * FE), b = new Float32Array(n); let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / FE, f = 44 + 38 * Math.exp(-t / 0.045); ph += 2 * Math.PI * f / FE;
+      const env = (1 - Math.exp(-t / 0.004)) * Math.exp(-t / 0.17);
+      b[i] = niveau * 0.5 * env * (Math.sin(ph) + 0.3 * Math.sin(2 * ph) * Math.exp(-t / 0.09) + 0.12 * Math.sin(3 * ph) * Math.exp(-t / 0.05));
+    }
+    return b;
+  },
+};
+
+module.exports = function fabriquer({ origine, duree, gels, sortie }) {
+  const S = A.traitements[CONFIG.traitement].son(CONFIG.arret), c = CONFIG.son;
+  const brut = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(c.debutNappe), '-t', String(c.periode), '-i', origine, '-vn', '-ac', '1', '-ar', String(FE), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
+  const periode = Math.round(c.periode * FE), nappe = new Float32Array(periode);
+  nappe.set(new Float32Array(brut.buffer, brut.byteOffset, Math.min(periode, brut.length >> 2)));
+  const n = Math.round(duree * FE), out = new Float32Array(n);
+
+  /* nappe en boucle ; passe-bas à 12 dB par octave dont la coupure suit le traitement */
+  let y1 = 0, y2 = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / FE, x = nappe[i % periode];
+    let gain = 1, fc = 18000;
+    for (const g of gels) { const m = S.musique(t - g); if (m.coupure < fc) { fc = m.coupure; gain = m.gain; } }
+    const a = 1 - Math.exp(-2 * Math.PI * fc / FE);
+    y1 += a * (x - y1); y2 += a * (y1 - y2);
+    const k = M.borne((17000 - fc) / 5000);             // nappe intacte tant que le filtre est ouvert
+    out[i] = (x * (1 - k) + y2 * k) * gain;
+  }
+  for (const g of gels) for (const b of S.bruits) {
+    const son = BRUITS[b.type]; if (!son) throw new Error('Bruit inconnu : ' + b.type);
+    const d = son(b.niveau), i0 = Math.round((g + b.t) * FE);
+    for (let i = 0; i < d.length && i0 + i < n; i++) out[i0 + i] += d[i];
+  }
+  /* fondus d'entrée et de sortie, garde-fou contre la saturation */
+  let crete = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / FE;
+    out[i] *= M.C.doux(M.avance(t, 0, c.fondu)) * (1 - M.C.doux(M.avance(t, duree - c.fondu, c.fondu)));
+    if (Math.abs(out[i]) > 0.95) out[i] = Math.sign(out[i]) * (0.95 + 0.05 * Math.tanh((Math.abs(out[i]) - 0.95) / 0.05));
+    crete = Math.max(crete, Math.abs(out[i]));
+  }
+  /* fichier WAV, 16 bits mono */
+  const pcm = Buffer.alloc(n * 2);
+  for (let i = 0; i < n; i++) pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, out[i])) * 32767), i * 2);
+  const e = Buffer.alloc(44);
+  e.write('RIFF', 0); e.writeUInt32LE(36 + pcm.length, 4); e.write('WAVEfmt ', 8); e.writeUInt32LE(16, 16); e.writeUInt16LE(1, 20); e.writeUInt16LE(1, 22);
+  e.writeUInt32LE(FE, 24); e.writeUInt32LE(FE * 2, 28); e.writeUInt16LE(2, 32); e.writeUInt16LE(16, 34); e.write('data', 36); e.writeUInt32LE(pcm.length, 40);
+  fs.writeFileSync(sortie, Buffer.concat([e, pcm]));
+  return { crete, echantillons: n };
+};
