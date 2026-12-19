@@ -78,7 +78,8 @@ const CONFIG = {
   /* bandeau sombre en haut de l'image pendant les plans de l'application : l'étiquette et le compteur y sont posés,
      l'application commence dessous. Aucun texte ne peut donc se trouver à moitié sous une incrustation.
      affiche: false = incrustations flottantes comme dans la vidéo des problèmes (les cadres sont alors recherchés autour d'elles). */
-  bandeau: { affiche: true, hauteur: 132, couleur: '#04080a', opacite: 0.96, filet: 0.1 },
+  bandeau: { affiche: true, hauteur: 132, couleur: '#04080a', opacite: 1, filet: 0.1 },
+  zoomMax: 1.85,                          /* une fenêtre de l'application peut occuper toute la largeur de l'image (1,85× au plus) */
 
   compteur: 'Problèmes résolus : ',       /* suivi de « N / total » */
   /* jauge de risque, dans la pastille du compteur : pleine et rouge au début, un cran de moins par problème résolu.
@@ -95,7 +96,7 @@ const CONFIG = {
   },
   chrono: {
     mention: 'temps réel',
-    fin: 'La perfusion peut commencer',
+    fin: 'La perfusion peut commencer', tailleMessage: 24,
     arretApres: 'temps'                   /* scène dont la réponse arrête le chronomètre */
   },
   /* sous-titre du problème « temps perdu », écrit d'après la valeur mesurée (secondes) */
@@ -217,11 +218,11 @@ function chronoSVG(txt, fige) {
     <text x="${r1(x0 + 55)}" y="${y + 39}" font-size="32" font-weight="700" fill="${fige ? C.vert : '#fff'}" style="font-variant-numeric:tabular-nums">${esc(txt)}</text>
     <text x="${r1(x0 + 55 + g.wt + 14)}" y="${y + 36}" font-size="21" font-weight="700" fill="#aab4b6">${esc(CONFIG.chrono.mention)}</text></g>`;
 }
-function geoMessage(txt) { const w = largeur(txt, 26), bw = w + 40 + 36; return { bw, x0: 1880 - bw, y: geoChrono().y + 70 }; }
-function messageSVG(txt, op, dy) {
-  const g = geoMessage(txt), x0 = g.x0, y = g.y + dy;
+function geoMessage(txt, pos) { const w = largeur(txt, CONFIG.chrono.tailleMessage), bw = w + 40 + 36; return pos ? { bw, x0: pos.x0, y: pos.y } : { bw, x0: 1880 - bw, y: geoChrono().y + 70 }; }
+function messageSVG(txt, op, dy, pos) {
+  const g = geoMessage(txt, pos), x0 = g.x0, y = g.y + dy;
   return `<g opacity="${op.toFixed(3)}"><rect x="${r1(x0)}" y="${r1(y)}" width="${r1(g.bw)}" height="52" rx="26" fill="${C.vertFond}" fill-opacity="0.93" stroke="${C.vert}" stroke-width="3"/>
-    ${COCHE(x0 + 30, y + 26, 14, C.vert, 1)}<text x="${r1(x0 + 54)}" y="${r1(y + 35)}" font-size="26" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
+    ${COCHE(x0 + 30, y + 26, 14, C.vert, 1)}<text x="${r1(x0 + 54)}" y="${r1(y + 35)}" font-size="${CONFIG.chrono.tailleMessage}" font-weight="700" fill="#fff">${esc(txt)}</text></g>`;
 }
 /* sous-titre : bandeau noir 87 % centré en bas, Inter Bold 46,3 px, mots-clés orange ; ligne 2 plus petite dessous */
 function geoSousTitre(l1, l2) { const w1 = largeur(sansEtoiles(l1), 46.3), w2 = l2 ? largeur(l2, 30) : 0, bw = Math.max(w1, w2) + 74, h = l2 ? 139 : 93; return { bw, h, x0: 960 - bw / 2, y0: 1009 - h }; }
@@ -283,7 +284,7 @@ async function installer(st, o = {}) {
   PROBLEMES.forEach(r => { L.push([r.etiquette, 32.2]); [r.sousTitre, r.sousTitre2, r.sousTitreCourt].forEach(x => { if (x) { L.push([sansEtoiles(x[0]), 46.3]); L.push([x[1], 30]); } }); });
   [30, 90, 150].forEach(s => { const x = CONFIG.sousTitreTemps(s); L.push([sansEtoiles(x[0]), 46.3], [x[1], 30]); });
   for (let n = 0; n <= NB; n++) L.push([CONFIG.compteur + `${n} / ${NB}`, 29]);
-  L.push([CONFIG.chrono.mention, 21], ['0:00', 32], [CONFIG.chrono.fin, 26], [CONFIG.jauge.mot, CONFIG.jauge.tailleMot]);
+  L.push([CONFIG.chrono.mention, 21], ['0:00', 32], [CONFIG.chrono.fin, CONFIG.chrono.tailleMessage], [CONFIG.jauge.mot, CONFIG.jauge.tailleMot]);
   await mesurer(st, L);
   /* images d'arrêt de la vidéo des problèmes : celles qui sont là sont chargées, les autres sont remplacées par le carton provisoire */
   const R = CONFIG.rappel, dossier = o.arrets || R.dossier;
@@ -339,7 +340,7 @@ function svgImage(st) {
     const fin = Ch.fFin != null ? Math.min(f, Ch.fFin) : f;
     s += `<g opacity="${easeOut(k(Ch.f0, 0.3)).toFixed(3)}">${chronoSVG(mmss((fin - Ch.f0) / ips), Ch.fFin != null && f >= Ch.fFin)}</g>`;
   }
-  if (V.msg && f >= V.msg.f0) { const ke = easeOut(k(V.msg.f0, 0.4)); let o = ke; if (V.msg.f1 != null && f >= V.msg.f1) o *= 1 - lisse(k(V.msg.f1, 0.4)); if (o > 0.001) s += messageSVG(V.msg.txt, o, -8 * (1 - ke)); }
+  if (V.msg && f >= V.msg.f0) { const ke = easeOut(k(V.msg.f0, 0.4)); let o = ke; if (V.msg.f1 != null && f >= V.msg.f1) o *= 1 - lisse(k(V.msg.f1, 0.4)); if (o > 0.001) s += messageSVG(V.msg.txt, o, -8 * (1 - ke), V.msg.pos); }
   /* sous-titre */
   const S = V.st;
   if (S && f >= S.f0) { const p = borne((f - S.f0) / (0.25 * ips)); let o = p; if (S.f1 != null && f >= S.f1) o *= 1 - borne((f - S.f1) / (0.27 * ips)); if (o > 0.001) s += sousTitreSVG(S.l1, S.l2, o, 0.965 + 0.035 * easeOut(p)); }
@@ -466,9 +467,9 @@ function zones(st, r, o = {}) {
     const c = geoCompteur(NB); Z.push({ nom: 'compteur', x: c.x0 - m, y: 50 - m, w: c.bw + 2 * m, h: c.h + 2 * m, p: 1 });
   }
   if (o.chrono != null ? o.chrono : V.chrono.fCache == null) { const g = geoChrono(); Z.push({ nom: 'chronomètre', x: g.x0 - m, y: g.y - m, w: g.bw + 2 * m, h: 55 + 2 * m, p: 1 }); }
-  if (o.message || (o.message == null && V.msg && V.msg.f1 == null)) { const g = geoMessage(CONFIG.chrono.fin); Z.push({ nom: 'message', x: g.x0 - m, y: g.y - m, w: g.bw + 2 * m, h: 52 + 2 * m, p: 1 }); }
+  if (o.message || (o.message == null && V.msg && V.msg.f1 == null)) { const g = geoMessage(CONFIG.chrono.fin, V.msg ? V.msg.pos : null); Z.push({ nom: 'message', x: g.x0 - m, y: g.y - m, w: g.bw + 2 * m, h: 52 + 2 * m, p: 1 }); }
   const s = o.sousTitre !== undefined ? o.sousTitre : (V.st && V.st.f1 == null ? [V.st.l1, V.st.l2] : (st.court && r.sousTitreCourt) || r.sousTitre);
-  if (s) { const g = geoSousTitre(s[0], s[1]); Z.push({ nom: 'sous-titre', x: g.x0 - m, y: g.y0 - m, w: g.bw + 2 * m, h: g.h + 2 * m, p: 0.1 }); }
+  if (s) { const g = geoSousTitre(s[0], s[1]); Z.push({ nom: 'sous-titre', x: g.x0 - m, y: g.y0 - m, w: g.bw + 2 * m, h: g.h + 2 * m, p: 0.05 }); }
   return Z;
 }
 /* coût d'un cadre : surface de texte coupée par une incrustation (un texte entièrement dessous ne compte pas) */
@@ -505,7 +506,7 @@ async function chercherCadre(st, r, o) {
     let ok = true;
     for (const g of G) { const x = (g.x - k.rx) * s, y = (g.y - k.ry) * s, w = g.w * s, h = g.h * s; if (x < 4 || y < 4 || x + w > W - 4 || y + h > H - 4) { ok = false; break; } for (const z of Z) if (x < z.x + z.w && x + w > z.x && y < z.y + z.h && y + h > z.y) { ok = false; break; } if (!ok) break; }
     if (!ok) continue;
-    const c = coutCadre(k, T, Z).cout + 0.004 * (dx * dx + dy * dy);   /* à calme égal : le plus près du cadre demandé */
+    const c = coutCadre(k, T, Z).cout + 0.05 * (dx * dx + dy * dy);   /* les incrustations d'abord ; à calme égal, le plus près du cadre demandé */
     if (!best || c < best.c) best = { k, c };
   }
   if (!best) { const k = { s, rx: borne(rx0, 0, W - vw), ry: borne(ry0, 0, H - vh) }; console.log(`  attention (cadre ${o.nom || ''}, problème ${r.n}) : sujet impossible à garder hors des incrustations à ${s}× ; cadre demandé gardé`); return k; }
@@ -533,7 +534,7 @@ async function resoudre(st, r, apres = 0.6) {
   V.etq.fVert = st.f; V.cpt.n = Object.keys(V.resolus).length + 1; V.cpt.fPop = st.f; V.resolus[r.n] = true; V.bascules[r.n] = st.f;
   if (r.scene === CONFIG.chrono.arretApres && V.chrono.f0 != null && V.chrono.fFin == null) {
     V.chrono.fFin = st.f;
-    V.msg = { txt: CONFIG.chrono.fin, f0: st.f + st.n(0.3), f1: null };
+    V.msg = { txt: CONFIG.chrono.fin, f0: st.f + st.n(0.3), f1: null, pos: V.msgPos || null };
   }
   await st.attendre(apres);
 }
@@ -632,7 +633,7 @@ const ouvrirSeance = async (st, p) => { await neutre(st); await p.click('.page-a
 const poidsDuJour = async (st, p) => { await p.fill(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids); await p.evaluate(() => { const a = document.activeElement; if (a && a !== document.body) a.blur(); }); await st.stable(); };
 /* cadre d'une fenêtre : toute sa largeur (1,8× au plus), `sous` posé juste sous le bandeau, `garder` visibles hors des incrustations */
 async function cadreModale(st, r, nom, sous, garder, o = {}) {
-  const m = await boiteC(st, `${MODAL} .modal`), s = o.s || Math.min(1.8, (W - 40) / m.w), sb = await boiteC(st, sous);
+  const m = await boiteC(st, `${MODAL} .modal`), s = o.s || Math.min(CONFIG.zoomMax, W / m.w), sb = await boiteC(st, sous);
   const G = []; for (const g of garder) G.push(typeof g === 'string' || Array.isArray(g) ? await boiteC(st, g) : g);
   return chercherCadre(st, r, Object.assign({ nom, s, rx: o.gauche ? m.x - 14 / s : m.x + m.w / 2 - W / (2 * s), sous: sb.y - (o.air != null ? o.air : 8), garder: G, jeu: { x: 0, y: 70 } }, o.plus || {}));
 }
@@ -736,7 +737,7 @@ const SCENES = {
       await cadreCoin(st, await chercherCadre(st, r, { nom: 'notes du dossier', s, rx: liste.x + l / 2 - W / (2 * s), sous: liste.y - 10, garder: [form] }), 0);
     },
     async jouer(st, r) {
-      const X = CONFIG.decision, F = 'form[data-form="noteAdd"]', v = { rampe: false, caracteresParSeconde: D(st, 11, 13), apres: 0.15 };
+      const X = CONFIG.decision, F = 'form[data-form="noteAdd"]', v = { rampe: false, caracteresParSeconde: D(st, 12, 13), apres: 0.15 };
       st.cur.x = 1560; st.cur.y = 820;
       await st.attendre(D(st, 0.5, 0.3));
       await st.taper(`${F} [name="titre"]`, X.titre, v);
@@ -787,8 +788,7 @@ const SCENES = {
       const kc = await cadreModale(st, r, 'courbes', `${MODAL} .courbe-card >> nth=0`, [crp, `${MODAL} .courbe-card >> nth=0`], { air: 10, s: 1.5, gauche: true });
       await cadreCoin(st, kc, 0.8);
       await curseurSous(st, crp, 0.5, { fx: 0.5, dy: 20 });
-      await halo(st, crp, 2.0, { marge: 4 });
-      await st.attendre(0.2);
+      await halo(st, crp, 1.9, { marge: 4 });
     }
   },
 
@@ -798,7 +798,7 @@ const SCENES = {
       await versDossier(st, p);
       const k0 = await cadreEntete(st, r, 'dossier, en-tête', ['.page-actions [data-action="cureEnregistrer"]', '.card h1']);
       await ouvrirSeance(st, p); await poidsDuJour(st, p);
-      st.kSeance6 = await cadreSeance(st, r, { zones: { message: true, sousTitre: CONFIG.sousTitreTemps(90) }, jeu: { x: 0, y: 110 } });
+      st.kSeance6 = await cadreSeance(st, r, { zones: { message: false, sousTitre: CONFIG.sousTitreTemps(90) } });
       await p.evaluate(() => window.RYZE.closeModal()); await st.stable();
       await cadreCoin(st, k0, 0);
     },
@@ -810,6 +810,9 @@ const SCENES = {
       await cadreCoin(st, st.kSeance6, 0.6);
       await st.taper(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids, { effacer: true, rampe: false, caracteresParSeconde: 4, apres: 0.5 });
       await nettoyer(st);
+      /* « La perfusion peut commencer » : dans la case libre de la fenêtre, à droite des flacons (sinon sous le chronomètre) */
+      const fl = await st.boite(`${MODAL} input[name="flaconsUtilises"]`), ca = await st.boite(`${MODAL} #calc-dose`), bw = geoMessage(CONFIG.chrono.fin).bw, x0 = ca.x + ca.width - bw - 2;
+      st.vm.msgPos = x0 >= fl.x + fl.width + 14 ? { x0, y: fl.y + (fl.height - 52) / 2 } : null;
       await resoudre(st, r, 0.4);
       /* sous-titre écrit d'après la valeur mesurée */
       const s = (st.vm.chrono.fFin - st.vm.chrono.f0) / st.ips;
@@ -932,7 +935,7 @@ const SCENES = {
       const S = CONFIG.saisie;
       st.cur.x = 1400; st.cur.y = 800;
       await st.attendre(D(st, 0.5, 0.3));
-      const vite = { rampe: rampePermise(st), caracteresParSeconde: 9, vitesseMax: 2.5, apres: 0.1 };
+      const vite = { rampe: rampePermise(st), caracteresParSeconde: 11, vitesseMax: 2.5, apres: 0.1 };
       await st.taper(`${MODAL} input[name="lot"]`, S.lot, vite);
       await st.taper(`${MODAL} input[name="ta"]`, S.ta, vite);
       await st.taper(`${MODAL} input[name="fc"]`, S.fc, vite);
@@ -996,10 +999,10 @@ const SCENES = {
         await halo(st, bt, 1.8, { marge: 10 });
         /* mes examens : ceux qui sont prévus, ceux qui sont faits (double page) */
         await st.fonduEnchaine(0.35, () => this.page(st, r, 'carnet, mes examens', '.page.p3 >> nth=0', 'double', []));
-        await st.attendre(2.1);
+        await st.attendre(1.9);
         /* avant chaque séance : les consignes (page de droite) */
         await st.fonduEnchaine(0.35, () => this.page(st, r, 'carnet, consignes', '.page.conseils-page', 'gauche', []));
-        await st.attendre(2.1);
+        await st.attendre(1.9);
         await st.fonduEnchaine(0.35, () => this.carte(st, r));
       } else await st.attendre(0.4);
       st.cur.x = 1560; st.cur.y = 820;
@@ -1052,7 +1055,7 @@ async function fin(st) {
       return s;
     } };
     await depuisNoir(st, 0.47);
-    await st.attendre(pT0 + 0.47 + 1.7 - 0.47);
+    await st.attendre(pT0 + 1.3);
     noter('liste');
     await versNoir(st, 0.5);
   }
@@ -1071,7 +1074,7 @@ async function fin(st) {
     return s;
   } };
   await depuisNoir(st);
-  await st.attendre(D(st, 4.0, 3.3));
+  await st.attendre(D(st, 3.8, 3.3));
   noter('comparaison');
   await versNoir(st);
   if (!c) {

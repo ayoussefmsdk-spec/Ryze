@@ -71,6 +71,7 @@ const ff = a => { const r = spawnSync('/usr/bin/ffmpeg', ['-hide_banner', '-logl
     m.final = Object.fromEntries(Object.entries(M.temps).map(([k, f]) => [k, t(f)]));
     m.sousTitres = (M.journalST || []).map(x => ({ ligne1: x.l1.replace(/\*/g, ''), ligne2: x.l2, debut: t(x.f0), fin: t((x.f1 != null ? x.f1 : st.f) + st.n(0.27)), affichage: t((x.f1 != null ? x.f1 : st.f) - x.f0), complement: 0 }));
     m.fondusNoir = (M.fondus || []).map(([x, y]) => [t(x), t(y)]);   /* fondus au noir voulus (charte de la vidéo de l'utilisateur) */
+    m.zoomMax = S.CONFIG.zoomMax;                                    /* lu par controle.js (défaut 1,8) */
     m.cadres = M.cadres;                                              /* cadres choisis et texte éventuellement coupé par une incrustation */
     const v = V.rappel, deux = n => String(n).padStart(2, '0');
     m.images = [{ nom: '00-ouverture', temps: +(V.ouverture - 0.9).toFixed(2) }]

@@ -56,7 +56,8 @@ if (M) {
   (M.sousTitres || []).forEach(s => { dire(`    ${s.debut.toFixed(2).padStart(7)} → ${s.fin.toFixed(2).padStart(7)} s  ${s.affichage.toFixed(2)} s  « ${s.ligne1} »${s.complement ? `  (+${s.complement.toFixed(2)} s ajoutées pour atteindre 2,5 s)` : ''}`); if (s.affichage < 2.5 - 1 / ips) alerte(`sous-titre « ${s.ligne1} » affiché ${s.affichage} s (< 2,5 s)`); });
   for (let i = 1; i < (M.sousTitres || []).length; i++) if (M.sousTitres[i].debut < M.sousTitres[i - 1].fin - 1e-3) alerte(`sous-titres superposés : « ${M.sousTitres[i - 1].ligne1} » / « ${M.sousTitres[i].ligne1} »`);
   if ((M.zooms || []).length) dire('  Zooms : ' + M.zooms.map(z => `${z.echelle}× ${z.debut.toFixed(1)}–${z.fin != null ? z.fin.toFixed(1) : '?'} s`).join(' · '));
-  if ((M.zooms || []).some(z => z.echelle > 1.8 || z.echelle < 1)) alerte('zoom hors de 1–1,8×');
+  const zoomMax = +M.zoomMax > 1.8 ? +M.zoomMax : 1.8;   /* facultatif : zoomMax du minutage (fenêtre de l'application sur toute la largeur de l'image) */
+  if ((M.zooms || []).some(z => z.echelle > zoomMax || z.echelle < 1)) alerte(`zoom hors de 1–${String(zoomMax).replace('.', ',')}×`);
   if ((M.rampes || []).length) dire('  Rampes : ' + M.rampes.map(r => `${r.type} ${r.debut.toFixed(1)}–${r.fin.toFixed(1)} s${r.vitesseMax ? ` (pic ${r.vitesseMax}×)` : ''}`).join(' · '));
   if ((M.textesInterdits || []).length) M.textesInterdits.forEach(x => alerte(`texte interdit à l'écran (${x.segment}) : ${x.trouve}`));
   if (M.rendu) dire(`  Rendu : ${M.rendu.images} images capturées en ${M.rendu.secondes} s → ${M.rendu.imagesParSeconde} i/s (capture ${M.rendu.msParCapture} ms/image)`);
@@ -85,6 +86,11 @@ choisies.sort((a, b) => a.t - b.t);
 fs.readdirSync(path.join(dossier, 'images')).filter(f => f.endsWith('.jpg')).forEach(f => fs.rmSync(path.join(dossier, 'images', f)));
 choisies.slice(0, 8).forEach((c, i) => { const f = path.join(dossier, 'images', `${String(i + 1).padStart(2, '0')}-${c.t.toFixed(2)}s-${c.q}.jpg`); const x = ff(['-y', '-loglevel', 'error', '-ss', c.t.toFixed(3), '-i', film, '-frames:v', '1', '-q:v', '2', f]); if (x.status !== 0) alerte('image ' + f + ' : ' + x.stderr.trim()); });
 dire(`Images clés : ${path.join(dossier, 'images')}/ (${choisies.slice(0, 8).map(c => c.t.toFixed(1) + ' s ' + c.q).join(', ')})`);
+/* facultatif : images demandées par le minutage (images : [{ nom, temps }]), extraites en plus des 8 images clés */
+if (M && Array.isArray(M.images) && M.images.length) {
+  const faites = M.images.filter(x => x && x.nom && x.temps >= 0 && x.temps < duree).filter(x => { const f = path.join(dossier, 'images', String(x.nom).replace(/[^\w.-]+/g, '_') + '.jpg'); const r2 = ff(['-y', '-loglevel', 'error', '-ss', (+x.temps).toFixed(3), '-i', film, '-frames:v', '1', '-q:v', '2', f]); if (r2.status !== 0) alerte('image ' + f + ' : ' + r2.stderr.trim()); return r2.status === 0; });
+  dire(`Images du minutage : ${faites.length} sur ${M.images.length} (${faites.slice(0, 3).map(x => x.nom).join(', ')}…)`);
+}
 
 /* ---------- images noires / blanches ---------- */
 const plages = (vf) => { const x = ff(['-i', film, '-vf', vf, '-an', '-f', 'null', '-']); return [...(x.stderr || '').matchAll(/black_start:([\d.]+) black_end:([\d.]+)/g)].map(m => [+m[1], +m[2]]); };
