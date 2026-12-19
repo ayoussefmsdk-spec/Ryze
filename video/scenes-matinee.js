@@ -71,7 +71,7 @@ const CONFIG = {
     filtreEssai: 'grayscale(0.88) brightness(0.72) contrast(1.06)', /* pour un essai avec des images en couleur (--arrets-gris) */
     derive: 0.03,                                                /* avancée très lente de la caméra pendant la tenue (3 %) */
     voile: 0.16,                                                 /* voile noir sur l'image, pour la lecture de l'étiquette */
-    etiquette: { y: 540, echelle: 1.5 },                         /* étiquette rouge au centre, en grand */
+    etiquette: { y: 850, echelle: 1.5 },                         /* étiquette rouge en grand, au tiers bas : la place qu'elle occupe pendant l'arrêt dans la vidéo des problèmes, sans couvrir les visages */
     provisoire: { centre: '#33383a', milieu: '#1a1d1e', bord: '#090a0b' } /* carton sombre provisoire (gris, sans halo chaud) */
   },
 
