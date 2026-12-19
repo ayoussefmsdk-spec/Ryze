@@ -75,6 +75,11 @@ const CONFIG = {
     provisoire: { centre: '#33383a', milieu: '#1a1d1e', bord: '#090a0b' } /* carton sombre provisoire (gris, sans halo chaud) */
   },
 
+  /* bandeau sombre en haut de l'image pendant les plans de l'application : l'étiquette et le compteur y sont posés,
+     l'application commence dessous. Aucun texte ne peut donc se trouver à moitié sous une incrustation.
+     affiche: false = incrustations flottantes comme dans la vidéo des problèmes (les cadres sont alors recherchés autour d'elles). */
+  bandeau: { affiche: true, hauteur: 132, couleur: '#04080a', opacite: 0.96, filet: 0.1 },
+
   compteur: 'Problèmes résolus : ',       /* suivi de « N / total » */
   /* jauge de risque, dans la pastille du compteur : pleine et rouge au début, un cran de moins par problème résolu.
      Dessin réglable : il sera aligné sur celui de la vidéo des problèmes. */
@@ -132,8 +137,8 @@ const PROBLEMES = CONFIG.problemes.map((r, i) => Object.assign({ n: i + 1 }, r))
 const NB = PROBLEMES.length;
 const C = CONFIG.couleurs;
 
-/* zone utile de l'application : sous l'étiquette (y 114), au-dessus du sous-titre (y 870) */
-const ZONE = { haut: 132, bas: 852 };
+/* zone utile de l'application : sous le bandeau du haut (ou sous l'étiquette, y 114), au-dessus du sous-titre (y 870) */
+const ZONE = { haut: CONFIG.bandeau.affiche ? CONFIG.bandeau.hauteur + 8 : 132, bas: 852 };
 
 /* ---------------------------------------------------------------- outils */
 const borne = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -307,6 +312,8 @@ function svgImage(st) {
   let s = '';
   /* carton plein écran (sous les pilules) */
   if (V.carte && f >= V.carte.f0) s += V.carte.dessin((f - V.carte.f0) / ips, st);
+  /* bandeau du haut (plans de l'application) */
+  if (V.bandeau && CONFIG.bandeau.affiche) { const B = CONFIG.bandeau; s += `<rect x="0" y="0" width="${W}" height="${B.hauteur}" fill="${B.couleur}" fill-opacity="${B.opacite}"/>` + (B.filet ? `<rect x="0" y="${B.hauteur}" width="${W}" height="1.5" fill="#fff" fill-opacity="${B.filet}"/>` : ''); }
   /* halo de surlignage */
   if (V.halo && f >= V.halo.f0) { let o = easeOut(k(V.halo.f0, 0.25)); if (V.halo.f1 != null && f >= V.halo.f1) o *= 1 - lisse(k(V.halo.f1, 0.3)); if (o > 0.001) s += haloSVG(V.halo.b, o); }
   /* étiquette en haut à gauche */
@@ -453,9 +460,12 @@ async function textes(st) {
 /* rectangles d'écran des incrustations du problème r ; o : { chrono, message, sousTitre: [l1, l2] | null } */
 function zones(st, r, o = {}) {
   const Z = [], m = 5, V = st.vm;
-  Z.push({ nom: 'étiquette', x: 40 - m, y: 50 - m, w: largeurEtiquette(r.etiquette) + 2 * m, h: 64 + 2 * m, p: 1 });
-  const c = geoCompteur(NB); Z.push({ nom: 'compteur', x: c.x0 - m, y: 50 - m, w: c.bw + 2 * m, h: c.h + 2 * m, p: 1 });
-  if (o.chrono != null ? o.chrono : true) { const g = geoChrono(); Z.push({ nom: 'chronomètre', x: g.x0 - m, y: g.y - m, w: g.bw + 2 * m, h: 55 + 2 * m, p: 1 }); }
+  if (CONFIG.bandeau.affiche) Z.push({ nom: 'bandeau', x: 0, y: 0, w: W, h: CONFIG.bandeau.hauteur + 2, p: 0.12 });   /* bord net : un texte coupé par le bandeau l'est comme par le bord de l'image */
+  else {
+    Z.push({ nom: 'étiquette', x: 40 - m, y: 50 - m, w: largeurEtiquette(r.etiquette) + 2 * m, h: 64 + 2 * m, p: 1 });
+    const c = geoCompteur(NB); Z.push({ nom: 'compteur', x: c.x0 - m, y: 50 - m, w: c.bw + 2 * m, h: c.h + 2 * m, p: 1 });
+  }
+  if (o.chrono != null ? o.chrono : V.chrono.fCache == null) { const g = geoChrono(); Z.push({ nom: 'chronomètre', x: g.x0 - m, y: g.y - m, w: g.bw + 2 * m, h: 55 + 2 * m, p: 1 }); }
   if (o.message || (o.message == null && V.msg && V.msg.f1 == null)) { const g = geoMessage(CONFIG.chrono.fin); Z.push({ nom: 'message', x: g.x0 - m, y: g.y - m, w: g.bw + 2 * m, h: 52 + 2 * m, p: 1 }); }
   const s = o.sousTitre !== undefined ? o.sousTitre : (V.st && V.st.f1 == null ? [V.st.l1, V.st.l2] : (st.court && r.sousTitreCourt) || r.sousTitre);
   if (s) { const g = geoSousTitre(s[0], s[1]); Z.push({ nom: 'sous-titre', x: g.x0 - m, y: g.y0 - m, w: g.bw + 2 * m, h: g.h + 2 * m, p: 0.1 }); }
@@ -483,11 +493,12 @@ function coutCadre(k, T, Z) {
    visibles, hors de toute incrustation ; o.textes2 : textes d'un second état de la page vu au même cadre */
 async function chercherCadre(st, r, o) {
   const T = (o.textes || await textes(st)).concat(o.textes2 || []), Z = zones(st, r, o.zones || {});
-  const s = o.s, vw = W / s, vh = H / s, B = o.boite;
+  const s = o.s, vw = W / s, vh = H / s, B = o.boite || (o.garder || [])[0] || { x: 0, y: 0, w: W, h: H };
   const G = (o.garder || [B]).map(b => enflerC(b, o.marge != null ? o.marge : 14 / s));
   const e = o.ecran || {}, ex = e.x != null ? e.x : W / 2, ey = e.y != null ? e.y : (ZONE.haut + ZONE.bas) / 2;
-  const rx0 = B.x + B.w / 2 - ex / s, ry0 = B.y + B.h / 2 - ey / s;
-  const jx = o.jeu && o.jeu.x != null ? o.jeu.x : 240, jy = o.jeu && o.jeu.y != null ? o.jeu.y : 200;
+  /* o.rx : bord gauche du cadre imposé (contenu) ; o.sous : ordonnée du contenu posée juste sous le bandeau */
+  const rx0 = o.rx != null ? o.rx : B.x + B.w / 2 - ex / s, ry0 = o.sous != null ? o.sous - (ZONE.haut + 6) / s : B.y + B.h / 2 - ey / s;
+  const jx = o.jeu && o.jeu.x != null ? o.jeu.x : (o.rx != null ? 0 : 240), jy = o.jeu && o.jeu.y != null ? o.jeu.y : (o.sous != null ? 36 : 200);
   let best = null;
   for (let dy = -jy; dy <= jy; dy += 3) for (let dx = -jx; dx <= jx; dx += 8) {
     const k = { s, rx: borne(rx0 + dx / s, 0, W - vw), ry: borne(ry0 + dy / s, 0, H - vh) };
@@ -556,6 +567,7 @@ async function reponse(st, r) {
   st.montrerCurseur();
   V.rappels[r.n] = Object.assign(V.rappels[r.n] || {}, { reponse: st.f });
   V.etq = { txt: r.etiquette, f0: st.f + st.n(0.43), fVert: null, f1: null };
+  V.bandeau = true;
   await depuisNoir(st);
   const ligne = (st.court && r.sousTitreCourt) || r.sousTitre || [];
   if (ligne.length) { await st.attendre(Math.max(0, 0.43 - 0.4)); await sousTitre(st, ligne[0], ligne[1]); }
@@ -563,7 +575,8 @@ async function reponse(st, r) {
   if (V.bascules[r.n] == null) throw new Error(`La scène « ${r.scene} » n'a pas résolu le problème ${r.n}`);
   await effacerSousTitre(st);
   await versNoir(st);
-  V.rappels[r.n].fin = st.f; V.etq = null; V.halo = null; if (V.msg && V.msg.f1 == null) V.msg.f1 = st.f - 1000;
+  V.rappels[r.n].fin = st.f; V.etq = null; V.halo = null; V.bandeau = false;
+  if (r.scene === CONFIG.chrono.arretApres && V.chrono.fFin != null) V.chrono.fCache = st.f;   /* chronomètre arrêté : il quitte l'image, sa valeur revient au final */ if (V.msg && V.msg.f1 == null) V.msg.f1 = st.f - 1000;
   st.cacherCurseur();
 }
 
@@ -601,19 +614,35 @@ async function ouverture(st) {
 
 /* =====================================================================
    SCÈNES (une par problème) : { preparer(st, r, page) en coulisse pendant le noir, jouer(st, r) }
+   Cadres : le sujet en grand (1,8× dès que possible), des bords nets (une carte entière, ou calée sur un bord),
+   le haut du sujet juste sous le bandeau.
    ===================================================================== */
 const JOURNEE = 'section.card:has(h2:has-text("Ma journée"))';
 const JOUR = 'section.day-panel';
+const LIGNE = n => `${JOUR} .card-body > .agenda-row:nth-child(${n})`;
+const ADAM = '[data-vs="adam-ligne"]';
 const ligneAdam = st => marquer(st, 'adam-ligne', () => [...document.querySelectorAll('.jour-row')].find(r => r.querySelector('.type-seance') && /BOUKILI Adam/.test(r.innerText)));
+const neutre = async st => { st.cam = { s: 1, cx: W / 2, cy: H / 2 }; await st.appliquer(false); };
+const defilerA = async (st, y) => { await st.page.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = Math.max(0, v); }, y); await st.stable(); };
+/* ordonnée d'un élément dans la page (caméra à 1×) */
+const yPage = (st, sel) => st.page.locator(sel).first().evaluate(e => e.getBoundingClientRect().top + (document.scrollingElement || document.documentElement).scrollTop);
 async function versDossier(st, p, tab = 'plan') { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('patient', { id: st.adam, tab }); await hautDePage(p); }
-const ouvrirSeance = async (st, p) => { st.cam = { s: 1, cx: W / 2, cy: H / 2 }; await st.appliquer(false); await p.click('.page-actions [data-action="cureEnregistrer"]'); await st.stable(); };
+const ouvrirSeance = async (st, p) => { await neutre(st); await p.click('.page-actions [data-action="cureEnregistrer"]'); await st.stable(); };
 /* poids du jour retapé hors champ quand la fenêtre de séance est rouverte entre deux chapitres (ellipse : même saisie, même résultat à l'écran) */
 const poidsDuJour = async (st, p) => { await p.fill(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids); await p.evaluate(() => { const a = document.activeElement; if (a && a !== document.body) a.blur(); }); await st.stable(); };
-/* cadre de la fenêtre de séance pour le problème r : bandeau, encadré de réaction, poids, dose calculée (fenêtre ouverte) */
-async function cadreFenetre(st, r, o = {}) {
-  const enc = await boiteC(st, `${MODAL} .reac-encadre`), encT = await boiteC(st, `${MODAL} .reac-encadre`, { texte: true }), calc = await boiteC(st, `${MODAL} #calc-dose`), poids = await boiteC(st, `${MODAL} input[name="poids"]`);
-  const sujet = { x: enc.x, y: enc.y, w: enc.w, h: calc.y + calc.h - enc.y };
-  return chercherCadre(st, r, Object.assign({ nom: 'fenêtre de séance', boite: sujet, s: 1.55, ecran: { x: 812, y: 322 }, garder: [encT, calc, poids], jeu: { x: 120, y: 160 } }, o));
+/* cadre d'une fenêtre : toute sa largeur (1,8× au plus), `sous` posé juste sous le bandeau, `garder` visibles hors des incrustations */
+async function cadreModale(st, r, nom, sous, garder, o = {}) {
+  const m = await boiteC(st, `${MODAL} .modal`), s = o.s || Math.min(1.8, (W - 40) / m.w), sb = await boiteC(st, sous);
+  const G = []; for (const g of garder) G.push(typeof g === 'string' || Array.isArray(g) ? await boiteC(st, g) : g);
+  return chercherCadre(st, r, Object.assign({ nom, s, rx: o.gauche ? m.x - 14 / s : m.x + m.w / 2 - W / (2 * s), sous: sb.y - (o.air != null ? o.air : 8), garder: G, jeu: { x: 0, y: 70 } }, o.plus || {}));
+}
+/* fenêtre de séance : bandeau du traitement sous le bandeau du film, encadré de réaction, poids, dose calculée */
+const cadreSeance = (st, r, plus) => cadreModale(st, r, 'fenêtre de séance', `${MODAL} .callout >> nth=0`, [`${MODAL} .reac-encadre`, `${MODAL} #calc-dose`, `${MODAL} input[name="poids"]`], { plus });
+/* en-tête du dossier d'Adam sur toute la largeur, lien « Patients » sous le bandeau */
+async function cadreEntete(st, r, nom, garder, o = {}) {
+  const carte = await boiteC(st, 'section.card >> nth=0'), s = o.s || Math.min(1.43, (W - 40) / carte.w);
+  const G = []; for (const g of garder) G.push(await boiteC(st, g, { texte: /h1/.test(g) }));
+  return chercherCadre(st, r, { nom, s, rx: o.rx != null ? o.rx : carte.x + carte.w / 2 - W / (2 * s), sous: carte.y - 10, garder: G });
 }
 
 const SCENES = {
@@ -621,21 +650,24 @@ const SCENES = {
   planning: {
     async preparer(st, r, p) {
       await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('planning'); await hautDePage(p);
-      const g = await boiteC(st, '.grid.c13'), l0 = await boiteC(st, `${JOUR} .card-body > .agenda-row:nth-child(1)`), l3 = await boiteC(st, `${JOUR} .card-body > .agenda-row:nth-child(4)`);
-      /* le calendrier et la journée côte à côte ; la fenêtre « Déplacer la séance » s'ouvrira dans le même cadre */
-      st.cadrePlanning = await chercherCadre(st, r, { nom: 'planning du jour', boite: { x: g.x, y: l0.y - 10, w: g.w, h: l3.y + l3.h - l0.y + 20 }, s: Math.min(1.44, (W - 56) / g.w), ecran: { y: 470 }, jeu: { x: 40, y: 220 } });
-      await cadreCoin(st, st.cadrePlanning, 0);
+      const jp = await boiteC(st, JOUR), tete = await boiteC(st, `${JOUR} .card-head`), l2 = await boiteC(st, LIGNE(2)), g = await boiteC(st, '.grid.c13');
+      /* la journée seule, calée à gauche : la marge vide de droite reçoit le chronomètre */
+      st.cadreJour = await chercherCadre(st, r, { nom: 'planning du jour', s: 1.8, rx: jp.x - 14, sous: jp.y - 10, garder: [{ x: jp.x, y: tete.y, w: jp.w, h: l2.y + l2.h - tete.y }] }); void tete;
+      /* le calendrier et la journée côte à côte : la fenêtre « Déplacer la séance » s'ouvrira dans ce cadre */
+      const s = Math.min(1.43, (W - 60) / g.w);
+      st.cadreLarge = await chercherCadre(st, r, { nom: 'calendrier et journée', s, rx: g.x + g.w / 2 - W / (2 * s), sous: g.y - 10, garder: [{ x: g.x, y: g.y + 72, w: g.w, h: 330 }] });
+      await cadreCoin(st, st.cadreJour, 0);
     },
     async jouer(st, r) {
-      const c = st.court, X = CONFIG.refus;
-      st.cur.x = 1330; st.cur.y = 640;
+      const X = CONFIG.refus;
+      st.cur.x = 1420; st.cur.y = 700;
       await st.attendre(D(st, 0.6, 0.3));
       /* un fauteuil par enfant : les deux séances de 08:30 */
-      const l0 = `${JOUR} .card-body > .agenda-row:nth-child(1)`, l1 = `${JOUR} .card-body > .agenda-row:nth-child(2)`;
-      const b = await unionBoites(st, [`${l0} > .h`, await boiteDe(st, `${l0} > div:nth-of-type(1)`, { texte: true }), await boiteDe(st, `${l1} > div:nth-of-type(1)`, { texte: true })]);
-      await st.deplacer(b.x + b.width + 46, b.y + b.height / 2 + 8, 0.6);
-      await halo(st, b, D(st, 2.0, 1.4), { marge: 12 });
+      const b = await unionBoites(st, [`${LIGNE(1)} > .h`, await boiteDe(st, `${LIGNE(1)} > div:nth-of-type(1)`, { texte: true }), await boiteDe(st, `${LIGNE(2)} > div:nth-of-type(1)`, { texte: true })]);
+      await st.deplacer(b.x + b.width + 60, b.y + b.height / 2 + 10, 0.6);
+      await halo(st, b, D(st, 2.0, 1.5), { marge: 14 });
       /* un autre enfant sur un créneau déjà pris : la séance de vendredi 10:00, que l'on tente d'avancer à mardi */
+      await cadreCoin(st, st.cadreLarge, 0.7);
       const j = await marquer(st, 'cal-jour', n => [...document.querySelectorAll('.cal [data-action="calJour"]')].find(x => (x.innerText || '').trim().split(/\s+/)[0] === n), X.jourCalendrier);
       await cliquer(st, j, { apres: 0.25 });
       await cliquer(st, `${JOUR} .agenda-row:has-text("${X.enfant}") [data-action="cureReporter"]`, { apres: 0.35 });
@@ -644,54 +676,53 @@ const SCENES = {
       await st.taper(null, X.saisieJour, { rampe: false, caracteresParSeconde: 6, apres: 0.15 });
       await st.coulisse(p => p.evaluate(() => { const m = document.getElementById('modal-root'); m.querySelector('[name=date]').dispatchEvent(new Event('change', { bubbles: true })); }));
       await nettoyer(st);
-      await st.attendre(0.25);
+      await st.attendre(0.2);
       /* le refus : les fauteuils sont pris ; le prochain créneau libre est proposé */
       const hint = `${MODAL} #creneau-hint`;
-      const zone = await boiteC(st, [`${MODAL} input[name="date"]`, `${MODAL} input[name="heure"]`, hint]), bhC = await boiteC(st, [`${hint} > * >> nth=0`, `${hint} > * >> nth=1`]);
-      const k = await chercherCadre(st, r, { nom: 'refus du créneau', boite: { x: zone.x, y: zone.y - 30, w: zone.w, h: zone.h + 30 }, s: 1.8, garder: [bhC, await boiteC(st, `${MODAL} input[name="date"]`)], jeu: { x: 260, y: 200 } });
+      const k = await cadreModale(st, r, 'refus du créneau', `${MODAL} .modal-head`, [[`${hint} > * >> nth=0`, `${hint} > * >> nth=1`], `${MODAL} input[name="date"]`], { air: 6 });
       await cadreCoin(st, k, 0.8);
       const bh = await unionBoites(st, [`${hint} > * >> nth=0`, `${hint} > * >> nth=1`]);
-      await curseurSous(st, bh, 0.5, { fx: 0.35, dy: 26 });
-      const fin = haloDebut(st, bh, 10);
-      await st.attendre(D(st, 1.2, 0.8));
-      await resoudre(st, r, D(st, 1.8, 1.3));
+      await curseurSous(st, bh, 0.5, { fx: 0.4, dy: 34 });
+      const fin = haloDebut(st, bh, 12);
+      await st.attendre(D(st, 1.2, 0.9));
+      await resoudre(st, r, D(st, 1.9, 1.4));
       await fin();
     }
   },
 
   /* 2 · registre papier → « Ma journée » : la ligne d'Adam */
   journee: {
-    async preparer(st, r, p) {
-      await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard'); await hautDePage(p);
-      const ligne = await ligneAdam(st), b = await boiteC(st, `${ligne} > div >> nth=0`, { texte: true }), h2 = await boiteC(st, `${JOURNEE} h2`);
-      const carte = await boiteC(st, JOURNEE);
-      /* la carte « Ma journée » sur toute sa largeur : rien n'est coupé sur les côtés */
-      st.cadreJournee = await chercherCadre(st, r, { nom: 'Ma journée', boite: { x: carte.x, y: h2.y - 20, w: carte.w, h: 400 }, s: Math.min(1.47, (W - 8) / carte.w), ecran: { y: 450 }, garder: [b, h2], jeu: { x: 6, y: 220 } });
-      await cadreCoin(st, st.cadreJournee, 0);
+    /* « Ma journée » calée à gauche ; les badges « Aujourd'hui » et les boutons restent hors champ à droite */
+    async cadre(st, r, nom) {
+      const ligne = await ligneAdam(st), b = await boiteC(st, `${ligne} > div:nth-of-type(1)`, { texte: true }), carte = await boiteC(st, JOURNEE), badge = await boiteC(st, `${ligne} .badge.accent`);
+      const rx = carte.x - 26, s = borne(W / (badge.x - 8 - rx), 1.7, 1.8);
+      return chercherCadre(st, r, { nom, s, rx, sous: carte.y - 10, garder: [b, await boiteC(st, `${JOURNEE} h2`)] });
     },
+    async preparer(st, r, p) { await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard'); await hautDePage(p); await cadreCoin(st, await this.cadre(st, r, 'Ma journée'), 0); },
     async jouer(st, r) {
-      st.cur.x = 1250; st.cur.y = 730;
+      st.cur.x = 1300; st.cur.y = 760;
       await st.attendre(D(st, 0.9, 0.4));
-      const texte = '[data-vs="adam-ligne"] > div >> nth=0', b = await boiteDe(st, texte, { texte: true });
-      await curseurSous(st, b, 0.7, { fx: 0.5, dy: 26 });
-      const fin = haloDebut(st, b, 14);
+      const b = await boiteDe(st, `${ADAM} > div:nth-of-type(1)`, { texte: true });
+      await curseurSous(st, b, 0.7, { fx: 0.5, dy: 30 });
+      const fin = haloDebut(st, b, 16);
       await st.attendre(D(st, 1.3, 0.9));
-      await resoudre(st, r, D(st, 1.9, 1.5));
+      await resoudre(st, r, D(st, 2.0, 1.5));
       await fin();
     }
   },
 
   /* 3 · dose recalculée à la main → poids du jour, 140 mg, écart signalé */
   dose: {
-    async preparer(st, r, p) { await versDossier(st, p); await ouvrirSeance(st, p); st.kFenetre = await cadreFenetre(st, r); await cadreCoin(st, st.kFenetre, 0); },
+    async preparer(st, r, p) { await versDossier(st, p); await ouvrirSeance(st, p); await cadreCoin(st, await cadreSeance(st, r), 0); },
     async jouer(st, r) {
-      st.cur.x = 1180; st.cur.y = 600;
+      st.cur.x = 1280; st.cur.y = 640;
       await st.attendre(D(st, 0.9, 0.4));
       await st.taper(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids, { effacer: true, rampe: false, caracteresParSeconde: 4, apres: D(st, 0.8, 0.5) });
-      await curseurSous(st, `${MODAL} #calc-dose`, 0.6, { fx: 0.3, dy: 22 });
+      await nettoyer(st);
+      await curseurSous(st, `${MODAL} #calc-dose`, 0.6, { fx: 0.3, dy: 26 });
       const fin = haloDebut(st, await st.boite(`${MODAL} #calc-dose`), 8);
       await st.attendre(D(st, 1.3, 0.9));
-      await resoudre(st, r, D(st, 2.0, 1.5));
+      await resoudre(st, r, D(st, 2.1, 1.5));
       await fin();
     }
   },
@@ -700,43 +731,36 @@ const SCENES = {
   decision: {
     async preparer(st, r, p) {
       await versDossier(st, p, 'notes');
-      const liste = await boiteC(st, 'section.card:has(h2:has-text("Notes de suivi"))'), form = await boiteC(st, 'form[data-form="noteAdd"]');
-      st.cadreNotes = await chercherCadre(st, r, { nom: 'notes du dossier', boite: { x: liste.x, y: liste.y, w: form.x + form.w - liste.x, h: form.h + 60 }, s: Math.min(1.42, (W - 56) / (form.x + form.w - liste.x)), ecran: { y: 470 }, garder: [form], jeu: { x: 30, y: 220 } });
-      await cadreCoin(st, st.cadreNotes, 0);
+      const liste = await boiteC(st, 'section.card:has(h2:has-text("Notes de suivi"))'), form = await boiteC(st, 'form[data-form="noteAdd"]'), l = form.x + form.w - liste.x, s = Math.min(1.43, (W - 60) / l);
+      /* les notes du dossier et le formulaire, côte à côte ; les onglets passent sous le bandeau */
+      await cadreCoin(st, await chercherCadre(st, r, { nom: 'notes du dossier', s, rx: liste.x + l / 2 - W / (2 * s), sous: liste.y - 10, garder: [form] }), 0);
     },
     async jouer(st, r) {
       const X = CONFIG.decision, F = 'form[data-form="noteAdd"]', v = { rampe: false, caracteresParSeconde: D(st, 11, 13), apres: 0.15 };
-      st.cur.x = 1500; st.cur.y = 800;
+      st.cur.x = 1560; st.cur.y = 820;
       await st.attendre(D(st, 0.5, 0.3));
       await st.taper(`${F} [name="titre"]`, X.titre, v);
       await st.taper(`${F} [name="txt"]`, X.texte, v);
       await cliquer(st, `${F} input[name="epingle"]`, { apres: 0.2 });
       await cliquer(st, `${F} button[type=submit]`, { apres: 0.35 });
-      /* la note est en tête du dossier : date, heure, nom du médecin, « Épinglée » */
-      const note = '.timeline > li >> nth=0';
-      const n0 = await boiteC(st, note), n2 = await boiteC(st, '.timeline > li >> nth=2');
-      const k = await chercherCadre(st, r, { nom: 'note signée', boite: { x: n0.x - 30, y: n0.y - 14, w: n0.w + 60, h: n2.y + n2.h - n0.y + 24 }, s: 1.7, garder: [n0], ecran: { x: 930, y: 450 }, jeu: { x: 200, y: 220 } });
+      /* la note est en tête du dossier : date, heure, nom du médecin, « Épinglée » ; dessous, les notes de l'équipe */
+      const note = '.timeline > li >> nth=0', liste = await boiteC(st, 'section.card:has(h2:has-text("Notes de suivi"))'), n0 = await boiteC(st, note);
+      const k = await chercherCadre(st, r, { nom: 'note signée', s: 1.8, rx: liste.x - 22, sous: liste.y - 10, garder: [n0] });
       await cadreCoin(st, k, 0.8);
       const b = await st.boite(note);
-      await st.deplacer(b.x + b.width * 0.55, b.y + b.height + 34, 0.5);
-      const fin = haloDebut(st, b, 6);
+      await st.deplacer(b.x + b.width * 0.5, b.y + b.height + 40, 0.5);
+      const fin = haloDebut(st, b, 4);
       await st.attendre(D(st, 1.3, 0.9));
-      await resoudre(st, r, D(st, 2.0, 1.5));
+      await resoudre(st, r, D(st, 2.1, 1.5));
       await fin();
     }
   },
 
   /* 5 · historique éparpillé → un clic : la liste des cinq cures ; puis une courbe (version complète) */
   archives: {
-    async preparer(st, r, p) {
-      await versDossier(st, p, 'plan');
-      const btn = await boiteC(st, '[data-go="impression"]:has-text("Imprimer la planification")'), tete = await boiteC(st, '.card h1, .card .row.small.ink2 >> nth=0');
-      /* le dossier d'Adam, cadré sur son en-tête et la barre de boutons */
-      st.cadreDossier = await chercherCadre(st, r, { nom: 'dossier, planification', boite: { x: 264, y: tete.y - 20, w: 1304, h: btn.y + btn.h - tete.y + 140 }, s: Math.min(1.42, (W - 56) / 1304), ecran: { y: 440 }, garder: [btn], jeu: { x: 30, y: 240 } });
-      await cadreCoin(st, st.cadreDossier, 0);
-    },
+    async preparer(st, r, p) { await versDossier(st, p, 'plan'); await cadreCoin(st, await cadreEntete(st, r, 'dossier, planification', ['[data-go="impression"]:has-text("Imprimer la planification")', '.card h1']), 0); },
     async jouer(st, r) {
-      st.cur.x = 1180; st.cur.y = 760;
+      st.cur.x = 1300; st.cur.y = 820;
       await st.attendre(D(st, 0.5, 0.3));
       await cliquer(st, '[data-go="impression"]:has-text("Imprimer la planification")', { apres: 0.3 });
       await st.coulisse(async p => { await p.waitForSelector('table.impr-seances'); await st.stable(); });
@@ -744,26 +768,27 @@ const SCENES = {
       const T = 'table.impr-seances';
       await st.defiler(T, { duree: 0.8, rampe: false, position: 0.3 });
       const tb = await boiteC(st, T), der = await boiteC(st, `${T} tr.impr-fait >> nth=4`), sujet = { x: tb.x, y: tb.y, w: tb.w, h: der.y + der.h - tb.y };
-      const k = await chercherCadre(st, r, { nom: 'tableau des séances', boite: sujet, s: Math.min(1.8, (W - 120) / tb.w), garder: [sujet], ecran: { y: 480 }, jeu: { x: 60, y: 200 } });
+      const s = Math.min(1.8, (W - 120) / tb.w), k = await chercherCadre(st, r, { nom: 'tableau des séances', s, rx: tb.x + tb.w / 2 - W / (2 * s), boite: sujet, garder: [sujet], ecran: { y: 470 }, jeu: { x: 0, y: 140 } });
       await cadreCoin(st, k, 0.8);
       const lignes = await unionBoites(st, [`${T} tr.impr-fait >> nth=0`, `${T} tr.impr-fait >> nth=4`]);
-      await st.deplacer(lignes.x + lignes.width * 0.62, lignes.y + lignes.height + 30, 0.5);
+      await st.deplacer(lignes.x + lignes.width + 40, lignes.y + lignes.height * 0.6, 0.5);
       const fin = haloDebut(st, lignes, 6);
       await st.attendre(D(st, 1.3, 0.9));
-      await resoudre(st, r, D(st, 2.0, 1.5));
+      await resoudre(st, r, D(st, 2.1, 1.5));
       await fin();
       if (st.court) return;
-      /* l'évolution : retour au dossier, résultats biologiques, courbe de la CRP */
+      /* l'évolution : retour au dossier, résultats biologiques, courbes (hémoglobine, CRP) */
       await st.dezoom(0.5);
       await cliquer(st, 'button:has-text("Retour au dossier")', { apres: 0.25 });
       await cliquer(st, 'button.tab:has-text("Bilans")', { apres: 0.25 });
       await cliquer(st, '[data-action="bioCourbes"]', { apres: 0.3 });
-      const crp = `${MODAL} .courbe-card:has-text("CRP")`, cb = await boiteC(st, crp);
-      const kc = await chercherCadre(st, r, { nom: 'courbe de la CRP', boite: cb, s: 1.8, garder: [cb], ecran: { x: 960, y: 470 }, jeu: { x: 300, y: 220 } });
+      const crp = `${MODAL} .courbe-card:has-text("CRP")`;
+      /* fenêtre calée à gauche à 1,5× : la carte de la CRP reste à gauche du chronomètre */
+      const kc = await cadreModale(st, r, 'courbes', `${MODAL} .courbe-card >> nth=0`, [crp, `${MODAL} .courbe-card >> nth=0`], { air: 10, s: 1.5, gauche: true });
       await cadreCoin(st, kc, 0.8);
-      await curseurSous(st, crp, 0.5, { fx: 0.5, dy: 16 });
-      await halo(st, crp, 1.9, { marge: 4 });
-      await st.attendre(0.3);
+      await curseurSous(st, crp, 0.5, { fx: 0.5, dy: 20 });
+      await halo(st, crp, 2.0, { marge: 4 });
+      await st.attendre(0.2);
     }
   },
 
@@ -771,18 +796,18 @@ const SCENES = {
   temps: {
     async preparer(st, r, p) {
       await versDossier(st, p);
-      const T2 = await textes(st);   /* le dossier, vu au même cadre avant l'ouverture de la fenêtre */
+      const k0 = await cadreEntete(st, r, 'dossier, en-tête', ['.page-actions [data-action="cureEnregistrer"]', '.card h1']);
       await ouvrirSeance(st, p); await poidsDuJour(st, p);
-      st.kFenetre6 = await cadreFenetre(st, r, { textes2: T2.map(t => Object.assign({}, t, { p: 0.5 })), zones: { message: true, sousTitre: CONFIG.sousTitreTemps(90) } });
+      st.kSeance6 = await cadreSeance(st, r, { zones: { message: true, sousTitre: CONFIG.sousTitreTemps(90) }, jeu: { x: 0, y: 110 } });
       await p.evaluate(() => window.RYZE.closeModal()); await st.stable();
-      await cadreCoin(st, st.kFenetre6, 0);
+      await cadreCoin(st, k0, 0);
     },
     async jouer(st, r) {
-      st.cur.x = 1120; st.cur.y = 520;
+      st.cur.x = 1380; st.cur.y = 760;
       await st.attendre(0.3);
       await cliquer(st, '.page-actions [data-action="cureEnregistrer"]', { apres: 0 });
       await nettoyer(st);   /* focus retiré du champ date : pas d'éclair de sélection */
-      await st.attendre(0.3);
+      await cadreCoin(st, st.kSeance6, 0.6);
       await st.taper(`${MODAL} input[name="poids"]`, CONFIG.saisie.poids, { effacer: true, rampe: false, caracteresParSeconde: 4, apres: 0.5 });
       await nettoyer(st);
       await resoudre(st, r, 0.4);
@@ -796,41 +821,39 @@ const SCENES = {
 
   /* 7 · informations critiques → pastille dès « Ma journée », en tête du dossier, puis l'encadré de la fenêtre de séance */
   critiques: {
+    async fenetre(st, r, p) { await versDossier(st, p); await ouvrirSeance(st, p); await poidsDuJour(st, p); await cadreCoin(st, await cadreSeance(st, r), 0); },
     async preparer(st, r, p) {
-      if (st.court) { await versDossier(st, p); await ouvrirSeance(st, p); await poidsDuJour(st, p); st.kFenetre7 = await cadreFenetre(st, r); await cadreCoin(st, st.kFenetre7, 0); return; }
+      if (st.court) return this.fenetre(st, r, p);
       await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard'); await hautDePage(p);
-      const ligne = await ligneAdam(st), b = await boiteC(st, `${ligne} > div >> nth=0`, { texte: true }), h2 = await boiteC(st, `${JOURNEE} h2`);
-      const carte = await boiteC(st, JOURNEE);
-      const k = await chercherCadre(st, r, { nom: 'Ma journée, pastille', boite: { x: carte.x, y: h2.y - 20, w: carte.w, h: 400 }, s: Math.min(1.47, (W - 8) / carte.w), ecran: { y: 450 }, garder: [b, h2], jeu: { x: 6, y: 220 } });
-      await cadreCoin(st, k, 0);
+      await cadreCoin(st, await SCENES.journee.cadre(st, r, 'Ma journée, pastille'), 0);
     },
     async jouer(st, r) {
       const enc = `${MODAL} .reac-encadre`;
       if (!st.court) {
-        st.cur.x = 1250; st.cur.y = 730;
+        st.cur.x = 1300; st.cur.y = 760;
         await st.attendre(0.6);
-        const pj = '[data-vs="adam-ligne"] .reac-ant';
-        await curseurSous(st, pj, 0.6, { fx: 0.5, dy: 46 });
-        await halo(st, pj, 1.7, { marge: 8 });
+        const pj = `${ADAM} .reac-ant`;
+        await curseurSous(st, pj, 0.6, { fx: 0.5, dy: 52 });
+        await halo(st, pj, 1.8, { marge: 9 });
         /* en tête du dossier */
         await st.fonduEnchaine(0.35, async p => {
           await versDossier(st, p);
-          const pe = await boiteC(st, 'section.card .reac-ant'), nom = await boiteC(st, '.card h1'), act = await boiteC(st, '.page-actions');
-          const k = await chercherCadre(st, r, { nom: 'en-tête du dossier', boite: { x: 264, y: nom.y - 24, w: 1304, h: act.y + act.h - nom.y + 48 }, s: 1.42, ecran: { y: 400 }, garder: [pe, nom], jeu: { x: 30, y: 220 } });
-          await cadreCoin(st, k, 0);
+          const carte = await boiteC(st, 'section.card >> nth=0'), pe = await boiteC(st, 'section.card .reac-ant');
+          const rx = carte.x - 8, s = borne(W / (pe.x + pe.w + 26 - rx), 1.5, 1.8);
+          await cadreCoin(st, await chercherCadre(st, r, { nom: 'en-tête du dossier', s, rx, sous: carte.y - 10, garder: [enflerC(pe, 6), await boiteC(st, '.card h1', { texte: true })] }), 0);
         });
         const pe = 'section.card .reac-ant';
-        st.cur.x = 1500; st.cur.y = 560;
-        await curseurSous(st, pe, 0.6, { fx: 0.5, dy: 22 });
-        await halo(st, pe, 1.7, { marge: 8 });
+        st.cur.x = 1500; st.cur.y = 640;
+        await curseurSous(st, pe, 0.6, { fx: 0.5, dy: 26 });
+        await halo(st, pe, 1.8, { marge: 9 });
         /* la fenêtre de séance : la réaction et la prémédication retenue, avant tout geste */
-        await st.fonduEnchaine(0.35, async p => { await ouvrirSeance(st, p); await poidsDuJour(st, p); st.kFenetre7 = await cadreFenetre(st, r); await cadreCoin(st, st.kFenetre7, 0); });
-        st.cur.x = 1200; st.cur.y = 640;
-      } else { st.cur.x = 1200; st.cur.y = 640; await st.attendre(0.5); }
-      await curseurSous(st, enc, 0.6, { fx: 0.5, dy: 24 });
+        await st.fonduEnchaine(0.35, p => this.fenetre(st, r, p));
+      } else await st.attendre(0.4);
+      st.cur.x = 1300; st.cur.y = 700;
+      await curseurSous(st, enc, 0.6, { fx: 0.5, dy: 28 });
       const fin = haloDebut(st, await st.boite(enc), 8);
       await st.attendre(D(st, 1.5, 1.1));
-      await resoudre(st, r, D(st, 2.2, 1.6));
+      await resoudre(st, r, D(st, 2.3, 1.6));
       await fin();
     }
   },
@@ -841,17 +864,16 @@ const SCENES = {
       await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('feuillePlanning', { vue: 'jour', date: CONFIG.horloge.slice(0, 10) }); await hautDePage(p);
       const cell = await marquer(st, 'adam-al', () => { const tr = [...document.querySelectorAll('tr')].find(t => /BOUKILI Adam/.test(t.innerText) && t.querySelector('.fp-al')); return tr && tr.querySelector('.fp-al'); });
       const table = await marquer(st, 'feuille-table', sel => document.querySelector(sel).closest('table'), cell);
-      const tb = await boiteC(st, table), av = await boiteC(st, `${cell} .fp-avant`), l1 = await boiteC(st, `${table} tbody tr >> nth=1`);
-      const sujet = { x: tb.x, y: tb.y, w: tb.w, h: l1.y + l1.h - tb.y };
-      const k = await chercherCadre(st, r, { nom: 'feuille du jour', boite: sujet, s: Math.min(1.8, (W - 120) / tb.w), ecran: { y: 560 }, garder: [av, { x: tb.x, y: tb.y, w: tb.w, h: 40 }], jeu: { x: 40, y: 260 } });
-      await cadreCoin(st, k, 0);
+      const tb = await boiteC(st, table), av = await boiteC(st, `${cell} .fp-avant`), s = Math.min(1.8, (W - 120) / tb.w);
+      /* la feuille du jour : l'en-tête du tableau sous le bandeau, la ligne d'Adam dessous */
+      await cadreCoin(st, await chercherCadre(st, r, { nom: 'feuille du jour', s, rx: tb.x + tb.w / 2 - W / (2 * s), sous: tb.y - 8, garder: [av, { x: tb.x, y: tb.y, w: tb.w, h: 40 }] }), 0);
     },
     async jouer(st, r) {
       const c = st.court;
-      st.cur.x = 1500; st.cur.y = 700;
+      st.cur.x = 1560; st.cur.y = 720;
       await st.attendre(D(st, 0.6, 0.4));
-      const av = '[data-vs="adam-al"] .fp-avant', b = await st.boite(av);
-      await st.deplacer(b.x + b.width + 44, b.y + b.height * 0.55, 0.6);
+      const b = await st.boite('[data-vs="adam-al"] .fp-avant');
+      await st.deplacer(b.x + b.width + 50, b.y + b.height * 0.6, 0.6);
       await halo(st, b, D(st, 2.4, 1.9), { marge: 8 });
       if (!c) {
         /* l'échelle : toute l'année d'Adam, déjà planifiée */
@@ -860,20 +882,19 @@ const SCENES = {
         await st.fonduEnchaine(0.35, async p => {
           await versDossier(st, p);
           const sep = await marquer(st, 'plan-auj', () => [...document.querySelectorAll('#app tbody tr.sep')].find(t => /AUJOURD/i.test(t.innerText)) || document.querySelector('#app tbody tr.today'));
-          const y = await p.evaluate(sel => document.querySelector(sel).getBoundingClientRect().top, sep);
-          await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, y - 300); await st.stable();
-          const sb = await boiteC(st, sep), carte = await boiteC(st, 'section.card:has(h2:has-text("Planification unifiée"))');
-          const k = await chercherCadre(st, r, { nom: "l'année d'Adam", boite: { x: carte.x, y: sb.y, w: carte.w, h: 560 }, s: Math.min(1.42, (W - 56) / carte.w), ecran: { y: 520 }, garder: [{ x: carte.x + 20, y: sb.y + 30, w: 900, h: 100 }], jeu: { x: 30, y: 240 }, zones: { sousTitre: r.sousTitre2 } });
+          await defilerA(st, await yPage(st, sep) - 240);
+          const sb = await boiteC(st, sep), carte = await boiteC(st, 'section.card:has(h2:has-text("Planification unifiée"))'), s = Math.min(1.47, (W - 8) / carte.w);
+          const Zo = { sousTitre: r.sousTitre2 }, k = await chercherCadre(st, r, { nom: "l'année d'Adam", s, rx: carte.x + carte.w / 2 - W / (2 * s), sous: sb.y - 2, garder: [{ x: carte.x + 20, y: sb.y, w: 900, h: 130 }], zones: Zo });
           await cadreCoin(st, k, 0);
-          /* arrivée du défilement : la position la plus calme autour de 820 px plus bas (cadre inchangé) */
-          const Z = zones(st, r, { sousTitre: r.sousTitre2 }), top0 = await p.evaluate(() => (document.scrollingElement || document.documentElement).scrollTop), max = await p.evaluate(() => { const e = document.scrollingElement || document.documentElement; return e.scrollHeight - e.clientHeight; });
+          /* arrivée du défilement : la position la plus calme autour de 800 px plus bas (cadre inchangé) */
+          const Z = zones(st, r, Zo), top0 = await p.evaluate(() => (document.scrollingElement || document.documentElement).scrollTop), max = await p.evaluate(() => { const e = document.scrollingElement || document.documentElement; return e.scrollHeight - e.clientHeight; });
           let best = null;
-          for (let d = 700; d <= 900; d += 8) { if (top0 + d > max) break; await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, top0 + d); const T = await textes(st), co = coutCadre(k, T, Z).cout; if (!best || co < best.co) best = { d, co }; }
-          await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, top0); await st.stable();
-          delta = best ? best.d : Math.max(0, Math.min(820, max - top0));
+          for (let d = 700; d <= 900 && top0 + d <= max; d += 6) { await defilerA(st, top0 + d); const co = coutCadre(k, await textes(st), Z).cout; if (!best || co < best.co) best = { d, co }; }
+          await defilerA(st, top0);
+          delta = best ? best.d : Math.max(0, Math.min(800, max - top0));
         });
-        st.cur.x = 1560; st.cur.y = 760;
-        await st.attendre(0.7);
+        st.cur.x = 1700; st.cur.y = 780;
+        await st.attendre(0.8);
         await st.defiler(delta, { duree: 3.2, rampe: false });
         await st.attendre(0.5);
       }
@@ -881,18 +902,16 @@ const SCENES = {
       const aT = 'section.card:has(h2:has-text("À traiter"))', al = `${aT} .alert-row:has-text("Contrôle en retard")`;
       await st.fonduEnchaine(0.35, async p => {
         await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('dashboard');
-        const y = await p.evaluate(sel => { const e = [...document.querySelectorAll('section.card')].find(x => /À traiter/.test((x.querySelector('h2') || {}).innerText || '')); return e.getBoundingClientRect().top; }, aT);
-        await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, y - 380); await st.stable();
-        const cb = await boiteC(st, aT), a2 = await boiteC(st, [`${al} >> nth=0`, `${al} >> nth=1`]);
-        const k = await chercherCadre(st, r, { nom: 'À traiter', boite: cb, s: 1.7, ecran: { x: 1060, y: 470 }, garder: [a2, await boiteC(st, `${aT} h2`)], jeu: { x: 360, y: 220 }, zones: { sousTitre: c ? r.sousTitreCourt : r.sousTitre2 } });
-        await cadreCoin(st, k, 0);
+        await defilerA(st, await yPage(st, aT) - 220);
+        const cb = await boiteC(st, aT), s = 1.8;
+        await cadreCoin(st, await chercherCadre(st, r, { nom: 'À traiter', s, rx: Math.min(W - W / s, cb.x + cb.w / 2 - W / (2 * s)), sous: cb.y - 10, garder: [await boiteC(st, [`${al} >> nth=0`, `${al} >> nth=1`]), await boiteC(st, `${aT} h2`)], zones: { sousTitre: c ? r.sousTitreCourt : r.sousTitre2 } }), 0);
       });
       const a2 = await unionBoites(st, [`${al} >> nth=0`, `${al} >> nth=1`]);
-      st.cur.x = a2.x - 120; st.cur.y = a2.y + a2.height + 120;
-      await st.deplacer(a2.x - 44, a2.y + a2.height * 0.6, 0.6);
+      st.cur.x = a2.x + a2.width + 200; st.cur.y = a2.y + a2.height + 160;
+      await st.deplacer(a2.x + a2.width + 50, a2.y + a2.height * 0.6, 0.6);
       const fin = haloDebut(st, a2, 8);
       await st.attendre(D(st, 1.4, 1.0));
-      await resoudre(st, r, D(st, 2.1, 1.5));
+      await resoudre(st, r, D(st, 2.2, 1.5));
       await fin();
     }
   },
@@ -901,15 +920,17 @@ const SCENES = {
   constantes: {
     async preparer(st, r, p) {
       await versDossier(st, p); await ouvrirSeance(st, p); await poidsDuJour(st, p);
-      const lot = await boiteC(st, `${MODAL} .field:has(> input[name="lot"])`), tol = await boiteC(st, `${MODAL} .field:has(> select[name="tolerance"])`), fc = await boiteC(st, `${MODAL} .field:has(> input[name="fc"])`), bouton = await boiteC(st, `${MODAL} button[type=submit]`);
+      const lot = await boiteC(st, `${MODAL} .field:has(> input[name="lot"])`), tol = await boiteC(st, `${MODAL} .field:has(> select[name="tolerance"])`), fc = await boiteC(st, `${MODAL} .field:has(> input[name="fc"])`);
       const champs = { x: lot.x, y: lot.y, w: tol.x + tol.w - lot.x, h: fc.y + fc.h - lot.y };
-      st.cadreConstantes = await chercherCadre(st, r, { nom: 'constantes', boite: champs, s: 1.55, ecran: { x: 880, y: 470 }, garder: [champs], jeu: { x: 140, y: 220 } });
-      st.cadreEnregistrer = await chercherCadre(st, r, { nom: 'bouton Enregistrer', boite: { x: champs.x, y: fc.y - 10, w: champs.w, h: bouton.y + bouton.h - fc.y + 10 }, s: 1.6, ecran: { x: 900, y: 620 }, garder: [bouton], jeu: { x: 200, y: 300 } });
+      /* de la dose calculée (140 mg) aux constantes */
+      st.cadreConstantes = await cadreModale(st, r, 'constantes', `${MODAL} #calc-dose`, [champs], { air: 10 });
+      const m = await boiteC(st, `${MODAL} .modal`), bouton = await boiteC(st, `${MODAL} button[type=submit]`), s = st.cadreConstantes.s;
+      st.cadreEnregistrer = await chercherCadre(st, r, { nom: 'bouton Enregistrer', s, rx: m.x + m.w / 2 - W / (2 * s), boite: bouton, ecran: { y: 940 }, garder: [bouton], jeu: { x: 0, y: 260 } });
       await cadreCoin(st, st.cadreConstantes, 0);
     },
     async jouer(st, r) {
-      const S = CONFIG.saisie, c = st.court;
-      st.cur.x = 1300; st.cur.y = 760;
+      const S = CONFIG.saisie;
+      st.cur.x = 1400; st.cur.y = 800;
       await st.attendre(D(st, 0.5, 0.3));
       const vite = { rampe: rampePermise(st), caracteresParSeconde: 9, vitesseMax: 2.5, apres: 0.1 };
       await st.taper(`${MODAL} input[name="lot"]`, S.lot, vite);
@@ -918,89 +939,75 @@ const SCENES = {
       await st.taper(`${MODAL} input[name="temp"]`, S.temp, vite);
       await st.taper(`${MODAL} input[name="spo2"]`, S.spo2, vite);
       await nettoyer(st);
-      const champs = await unionBoites(st, [`${MODAL} input[name="ta"]`, `${MODAL} input[name="fc"]`, `${MODAL} input[name="spo2"]`]);
-      await st.deplacer(champs.x + champs.width + 60, champs.y + champs.height + 40, 0.5);
-      await halo(st, { x: champs.x, y: champs.y - 34, width: champs.width, height: champs.height + 34 }, D(st, 1.5, 1.1), { marge: 10 });
+      const champs = await unionBoites(st, [`${MODAL} .field:has(> input[name="ta"])`, `${MODAL} .field:has(> input[name="fc"])`, `${MODAL} .field:has(> input[name="spo2"])`]);
+      await st.deplacer(champs.x + champs.width * 0.5, champs.y + champs.height + 46, 0.5);
+      await halo(st, { x: champs.x, y: champs.y, width: champs.width, height: champs.height - 4 }, D(st, 1.5, 1.1), { marge: 10 });
       /* le cadre descend jusqu'au bouton Enregistrer */
       await cadreCoin(st, st.cadreEnregistrer, 0.5);
       await cliquer(st, `${MODAL} button[type=submit]`, { apres: 0.35 });
       await st.stable();
       /* la séance est dans le dossier : son détail, avec les constantes et le nom de la personne */
       await st.fonduEnchaine(0.35, async p => {
-        await p.evaluate(() => window.RYZE.closeModal()); await hautDePage(p);
+        await p.evaluate(() => window.RYZE.closeModal()); await neutre(st); await hautDePage(p);
         const n = await p.evaluate(([id, d]) => { const R = window.RYZE, q = R.patient(id), cu = q.cures.find(x => x.dateReelle === d && x.statut === 'realisee'); if (!cu) return null; R.actions.cureDetail({ dataset: { pid: id, n: String(cu.n) } }); return cu.n; }, [st.adam, CONFIG.horloge.slice(0, 10)]);
         if (!n) throw new Error("La séance du jour n'a pas été enregistrée");
         await st.stable();
-        const tete = await boiteC(st, `${MODAL} .modal-head`), k0 = await boiteC(st, [`${MODAL} dt:has-text("Constantes")`, `${MODAL} dd:has-text("TA ${S.ta}")`]), a0 = await boiteC(st, [`${MODAL} dt:has-text("Administré par")`, `${MODAL} dd:has-text("Dr Y. MOUSSADDEK")`]);
-        const sujet = { x: tete.x, y: tete.y, w: tete.w, h: a0.y + a0.h - tete.y + 16 };
-        const k = await chercherCadre(st, r, { nom: 'détail de la séance', boite: sujet, s: 1.5, ecran: { x: 960, y: 480 }, garder: [k0, a0, { x: tete.x + 20, y: tete.y + 14, w: 420, h: 36 }], jeu: { x: 200, y: 220 } });
-        await cadreCoin(st, k, 0);
+        const k0 = [`${MODAL} dt:has-text("Constantes")`, `${MODAL} dd:has-text("TA ${S.ta}")`], a0 = [`${MODAL} dt:has-text("Administré par")`, `${MODAL} dd:has-text("Dr Y. MOUSSADDEK")`];
+        await cadreCoin(st, await cadreModale(st, r, 'détail de la séance', `${MODAL} .modal-head`, [k0, a0], { s: 1.6, air: 0 }), 0);
       });
       const ta = `${MODAL} dd:has-text("TA ${S.ta}")`;
       const kt = await boiteDe(st, ta, { texte: true }), kd = await unionBoites(st, [`${MODAL} dt:has-text("Constantes")`, kt]), ad = await unionBoites(st, [`${MODAL} dt:has-text("Administré par")`, await boiteDe(st, `${MODAL} dd:has-text("Dr Y. MOUSSADDEK")`, { texte: true })]);
-      st.cur.x = 1500; st.cur.y = 820;
-      await st.deplacer(Math.max(kt.x + kt.width, ad.x + ad.width) + 70, (kd.y + ad.y + ad.height) / 2, 0.6);
+      st.cur.x = 1600; st.cur.y = 820;
+      await st.deplacer(Math.max(kt.x + kt.width, ad.x + ad.width) + 80, (kd.y + ad.y + ad.height) / 2, 0.6);
       const fin = haloDebut(st, await unionBoites(st, [kd, ad]), 10);
       await st.attendre(D(st, 1.4, 1.0));
-      await resoudre(st, r, D(st, 2.1, 1.5));
+      await resoudre(st, r, D(st, 2.2, 1.5));
       await fin();
-      void c;
     }
   },
 
-  /* 10 · aucun document pour la famille → le carnet bilingue : couverture, séances, consignes, carte */
+  /* 10 · aucun document pour la famille → le carnet bilingue : couverture, examens, consignes, carte */
   famille: {
+    CARTE: '.carte-in:has-text("Je suis sous biothérapie")',
+    /* une page du carnet à 1,8×, son haut sous le bandeau ; `cote` : 'centre', 'gauche' (page calée à gauche de l'image)
+       ou 'double' (la page et sa voisine de droite, entières) */
+    async page(st, r, nom, sel, cote, garder) {
+      await neutre(st); await defilerA(st, await yPage(st, sel) - 230);
+      const pg = await boiteC(st, sel), s = cote === 'double' ? Math.min(1.8, (W - 20) / (2 * pg.w)) : 1.8, G = []; for (const g of garder) G.push(await boiteC(st, g));
+      const rx = cote === 'double' ? pg.x + pg.w - W / (2 * s) : cote === 'gauche' ? pg.x - 24 : pg.x + pg.w / 2 - W / (2 * s);
+      await cadreCoin(st, await chercherCadre(st, r, { nom, s, rx: borne(rx, 0, W - W / s), sous: pg.y - 12, garder: G.length ? G : [{ x: pg.x + 20, y: pg.y + 20, w: pg.w - 40, h: 120 }] }), 0);
+    },
+    async carte(st, r) {
+      await neutre(st); await defilerA(st, await yPage(st, this.CARTE) - 420);
+      const cb = await boiteC(st, this.CARTE), s = 1.8;
+      await cadreCoin(st, await chercherCadre(st, r, { nom: 'carte de biothérapie', s, rx: cb.x + cb.w / 2 - W / (2 * s), boite: cb, garder: [cb], ecran: { y: 500 }, jeu: { x: 0, y: 160 } }), 0);
+    },
     async preparer(st, r, p) {
       await p.evaluate(() => window.RYZE.closeModal()); await st.allerA('carnetPatient', { id: st.adam }); await hautDePage(p);
-      if (st.court) { await this.versCarte(st, r, p); return; }
-      const page = await boiteC(st, '.page.p1'), titre = await boiteC(st, '.page.p1 .couv-titre'), nom = await boiteC(st, '.page.p1 .nom-band');
-      const k = await chercherCadre(st, r, { nom: 'carnet, couverture', boite: { x: page.x, y: page.y, w: page.w, h: 560 }, s: 1.7, ecran: { x: 960, y: 520 }, garder: [titre, nom], jeu: { x: 120, y: 260 } });
-      await cadreCoin(st, k, 0);
-    },
-    /* la carte « Je suis sous biothérapie », dernière page du carnet */
-    async versCarte(st, r, p) {
-      const carte = '.carte-in:has-text("Je suis sous biothérapie")';
-      const y = await p.evaluate(() => { const e = [...document.querySelectorAll('.carte-in')].find(x => /Je suis sous biothérapie/.test(x.innerText)); return e.getBoundingClientRect().top + (document.scrollingElement || document.documentElement).scrollTop; });
-      await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, y - 420); await st.stable();
-      const cb = await boiteC(st, carte);
-      const k = await chercherCadre(st, r, { nom: 'carte de biothérapie', boite: cb, s: 1.8, ecran: { x: 960, y: 470 }, garder: [cb], jeu: { x: 360, y: 220 } });
-      await cadreCoin(st, k, 0);
+      if (st.court) return this.carte(st, r);
+      await this.page(st, r, 'carnet, couverture', '.page.p1', 'centre', ['.page.p1 .couv-titre', '.page.p1 .nom-band']);
     },
     async jouer(st, r) {
-      const carte = '.carte-in:has-text("Je suis sous biothérapie")';
       if (!st.court) {
-        st.cur.x = 1560; st.cur.y = 700;
-        await st.attendre(0.5);
-        const titre = '.page.p1 .couv-titre', bt = await st.boite(titre);
-        await st.deplacer(bt.x + bt.width + 50, bt.y + bt.height + 30, 0.6);
-        await halo(st, bt, 1.7, { marge: 10 });
-        /* mes séances : les cures faites et la suivante */
-        await st.fonduEnchaine(0.35, async p => {
-          const y = await p.evaluate(() => document.querySelector('.page.p2').getBoundingClientRect().top + (document.scrollingElement || document.documentElement).scrollTop);
-          await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, y - 200); await st.stable();
-          const pg = await boiteC(st, '.page.p2 >> nth=0'), tab = await boiteC(st, '.page.p2 >> nth=0 >> table.lv-tab');
-          const k = await chercherCadre(st, r, { nom: 'carnet, mes séances', boite: { x: pg.x, y: pg.y, w: pg.w, h: 380 }, s: 1.8, ecran: { x: 960, y: 500 }, garder: [{ x: tab.x, y: tab.y, w: tab.w, h: 190 }], jeu: { x: 200, y: 260 } });
-          await cadreCoin(st, k, 0);
-        });
         st.cur.x = 1620; st.cur.y = 760;
-        await st.attendre(2.0);
-        /* avant chaque séance : les consignes */
-        await st.fonduEnchaine(0.35, async p => {
-          const y = await p.evaluate(() => document.querySelector('.page.conseils-page').getBoundingClientRect().top + (document.scrollingElement || document.documentElement).scrollTop);
-          await p.evaluate(v => { (document.scrollingElement || document.documentElement).scrollTop = v; }, y - 200); await st.stable();
-          const pg = await boiteC(st, '.page.conseils-page');
-          const k = await chercherCadre(st, r, { nom: 'carnet, consignes', boite: { x: pg.x, y: pg.y, w: pg.w, h: 380 }, s: 1.8, ecran: { x: 960, y: 500 }, garder: [{ x: pg.x + 20, y: pg.y + 40, w: pg.w - 40, h: 200 }], jeu: { x: 200, y: 260 } });
-          await cadreCoin(st, k, 0);
-        });
-        await st.attendre(2.0);
-        await st.fonduEnchaine(0.35, async p => { await this.versCarte(st, r, p); });
+        await st.attendre(0.5);
+        const bt = await st.boite('.page.p1 .couv-titre');
+        await st.deplacer(bt.x + bt.width + 60, bt.y + bt.height + 40, 0.6);
+        await halo(st, bt, 1.8, { marge: 10 });
+        /* mes examens : ceux qui sont prévus, ceux qui sont faits (double page) */
+        await st.fonduEnchaine(0.35, () => this.page(st, r, 'carnet, mes examens', '.page.p3 >> nth=0', 'double', []));
+        await st.attendre(2.1);
+        /* avant chaque séance : les consignes (page de droite) */
+        await st.fonduEnchaine(0.35, () => this.page(st, r, 'carnet, consignes', '.page.conseils-page', 'gauche', []));
+        await st.attendre(2.1);
+        await st.fonduEnchaine(0.35, () => this.carte(st, r));
       } else await st.attendre(0.4);
-      st.cur.x = 1500; st.cur.y = 800;
-      const b = await st.boite(carte);
-      await st.deplacer(b.x + b.width + 40, b.y + b.height * 0.7, 0.6);
+      st.cur.x = 1560; st.cur.y = 820;
+      const b = await st.boite(this.CARTE);
+      await st.deplacer(b.x + b.width + 50, b.y + b.height * 0.7, 0.6);
       const fin = haloDebut(st, b, 6);
       await st.attendre(D(st, 1.3, 1.0));
-      await resoudre(st, r, D(st, 2.2, 1.6));
+      await resoudre(st, r, D(st, 2.3, 1.6));
       await fin();
     }
   }
