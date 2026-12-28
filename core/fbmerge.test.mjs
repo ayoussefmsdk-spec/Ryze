@@ -767,11 +767,13 @@ test('account scan: the listing actor returns EVERY reel in one run; only rounde
     assert.equal(calls[0].input.onlyReels, true);
     assert.equal(calls[0].input.maxReelsPerRun, 360, 'the request, plus a small margin');
     assert.equal(posts.billed, 122 + 2);
-    assert.equal(posts.warning, undefined, 'nothing to explain');
+    assert.match(posts.warning, /this account has 122 public reels/, 'asked for 350, the account has 122: say that this is all of them');
+    assert.equal(posts.info, true);
 
     // asking for fewer than exist -> the NEWEST ones
     const few = await scanFacebookPage(OWNER, 20);
     assert.equal(few.length, 20);
+    assert.equal(few.warning, undefined, 'the request was filled — nothing to explain');
     assert.ok(few.every((x) => x.postedAt >= '2026-12-15'), 'the newest 20');
   } finally {
     globalThis.fetch = realFetch;
