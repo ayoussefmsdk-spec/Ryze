@@ -185,6 +185,43 @@ function findFbImageUrl(v, depth = 0) {
   return null;
 }
 
+/** First real piece of text among the candidates. Facebook actors put the
+ *  caption in `text` (reels / timeline items) or in `message.text` (a single
+ *  post read) — and an EMPTY string where they have none. */
+function fbText(...candidates) {
+  for (const c of candidates) {
+    const t = typeof c === 'string' ? c : (c && typeof c === 'object' && typeof c.text === 'string' ? c.text : null);
+    if (t && t.trim()) return t;
+  }
+  return null;
+}
+
+/** Every name one Facebook account answers to in the scrapers' output: its
+ *  numeric id, its page name ("Az-Clipz"), its display name without spaces.
+ *  Different actors report different ones for the SAME account, so account
+ *  matching has to accept any of them. Lowercased, no '@', no spaces. */
+function fbAccountNames(item) {
+  const out = [];
+  const add = (v) => {
+    const n = String(v ?? '').toLowerCase().replace(/^@/, '').replace(/\s+/g, '');
+    if (n && !out.includes(n)) out.push(n);
+  };
+  // .../people/Az-Clipz/61590459089254/  or  facebook.com/azclipz
+  const slug = (url) => {
+    try {
+      const parts = new URL(String(url)).pathname.split('/').filter(Boolean);
+      if (parts[0] === 'people') return parts[1] || null;
+      return parts[0] && !/\.php$/.test(parts[0]) ? parts[0] : null;
+    } catch { return null; }
+  };
+  const owner = item?.video_owner ?? {};
+  add(item?.pageUsername); add(item?.username); add(item?.pageName);
+  add(slug(owner.url)); add(owner.id);
+  add(item?.user?.id); add(item?.video?.owner?.id); add(item?.tracking?.content_owner_id_new);
+  add(item?.user?.name); add(owner.name);
+  return out;
+}
+
 export function normalizeFacebook(item) {
   let views = 0;
   for (const [k, v] of Object.entries(item || {})) {
@@ -192,26 +229,26 @@ export function normalizeFacebook(item) {
   }
   const likes = countOrNull(item?.likesCount ?? item?.likes ?? item?.reactionsCount ?? item?.reactions);
   const comments = countOrNull(item?.commentsCount ?? item?.comments ?? item?.total_comment_count);
-  const caption = item?.text ?? item?.caption ?? item?.message ?? item?.description ?? item?.title ?? null;
+  const caption = fbText(item?.text, item?.caption, item?.message, item?.description, item?.title);
   // creation_time arrives as unix SECONDS on direct-post items.
   const created = typeof item?.creation_time === 'number' && item.creation_time > 1e9
     ? new Date(item.creation_time * 1000).toISOString() : null;
-  const handle = (item?.pageUsername ?? item?.username ?? item?.pageName ?? item?.user?.name ?? '')
-    .toLowerCase().replace(/\s+/g, '') || null;
+  const names = fbAccountNames(item);
   return {
     views,
     likes,
     comments,
     shares: countOrNull(item?.sharesCount ?? item?.shares),
     postedAt: item?.time ?? item?.timestamp ?? item?.publishedTime ?? item?.date ?? created,
-    accountHandle: handle,
-    accountId: item?.pageId ?? item?.userId ?? null,
+    accountHandle: names[0] || null,
+    accountAliases: names, // every name this account goes by — see fbAccountNames
+    accountId: item?.pageId ?? item?.userId ?? item?.user?.id ?? item?.video_owner?.id ?? null,
     caption,
-    // Facebook actors name the caption differently (text / message /
-    // description / title…) — read the tags from every one of them.
-    hashtags: mergeHashtags(item?.hashtags, item?.text, item?.caption, item?.message, item?.description, item?.title, item?.story),
+    // Tags from every field that can hold the caption.
+    hashtags: mergeHashtags(item?.hashtags, fbText(item?.text), fbText(item?.caption), fbText(item?.message), fbText(item?.description), fbText(item?.title), fbText(item?.story)),
     thumbnailUrl: item?.thumbnailUrl ?? item?.thumbnail ?? item?.previewImage
-      ?? item?.full_picture ?? findFbImageUrl(item?.attachments) ?? findFbImageUrl(item?.media)
+      ?? item?.full_picture ?? (typeof item?.video?.first_frame_thumbnail === 'string' ? item.video.first_frame_thumbnail : null)
+      ?? findFbImageUrl(item?.attachments) ?? findFbImageUrl(item?.media)
       ?? findFbImageUrl(item?.photo_image) ?? findFbImageUrl(item?.video_thumbnail) ?? null,
     addedFlags: [],
   };
@@ -228,7 +265,10 @@ export function evaluateFlags({ stats, cycle, clipperAccounts, previousViews }) 
   if (stats?.accountHandle && Array.isArray(clipperAccounts)) {
     const canon = (h) => String(h).toLowerCase().replace(/^@/, '').replace(/\s+/g, '');
     const known = clipperAccounts.map(canon);
-    if (known.length && !known.includes(canon(stats.accountHandle))) flags.add('unknown_account');
+    // An account can go by several names (Facebook: numeric id, page name,
+    // display name) — any one of them matching a linked account is a match.
+    const names = [stats.accountHandle, ...(Array.isArray(stats.accountAliases) ? stats.accountAliases : [])].map(canon);
+    if (known.length && !names.some((n) => known.includes(n))) flags.add('unknown_account');
   }
 
   // posted within the cycle window

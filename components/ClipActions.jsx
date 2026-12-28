@@ -50,10 +50,8 @@ export default function ClipActions({ clip, compact = false, allowCpm = false })
           ? '✗ the source says this post doesn’t exist (anymore) — check the link.'
           : '✗ check FAILED — the source didn’t return this post. Numbers are unchanged, not confirmed.');
       } else if (nv === ov && clip.platform === 'facebook' && nv === 0) {
-        // FB direct reads carry likes/comments but never plays: views come from
-        // scanning the page's reels. Say so instead of "the source reported 0".
-        const when = clip.posted_at ? ` (posted ${String(clip.posted_at).slice(0, 10)})` : '';
-        setErr(`⚠ Facebook returned this post but no play count — on Facebook, views only come from scanning the page's reels, and the scan did not reach this one${when}. Make sure the right page is linked for this clipper, then try again or run "Facebook only" — or type the number with Set stats.`);
+        // The reel was read but came back without a play count.
+        setErr('⚠ Facebook returned this post without a play count. If it is a reel, open the link to check it still plays; if the number is visible there, type it with Set stats.');
       } else {
         setNote(nv === ov
           ? `✓ checked — the source reported ${nv.toLocaleString('en-US')} views again (no change). If the real number is higher, the fetch source is under-reporting this post.`

@@ -71,16 +71,17 @@ export function estimateScanCostCents({ paidPosts, perThousand = 160 }) {
 /** Most posts one account scan may ask for (the panel and the API both clamp to it). */
 export const MAX_SCAN_POSTS = 1000;
 
-/** Ceiling of posts a scan can be BILLED for, before it runs. TikTok and
- *  Facebook read up to `perAccount` per account; Instagram reads two feeds
- *  (grid + reels), so up to twice that; YouTube is free. Accounts with fewer
- *  posts cost less — this is the most the scan can cost, not a quote. */
+/** Ceiling of posts a scan can be BILLED for, before it runs. TikTok reads up
+ *  to `perAccount` per account; Instagram reads two feeds (grid + reels) and
+ *  Facebook lists the reels then reads each one directly, so up to twice
+ *  that; YouTube is free. Accounts with fewer posts cost less — this is the
+ *  most the scan can cost, not a quote. */
 export function scanBilledPostsCeiling(platforms = [], perAccount = 0) {
   const n = Math.max(0, Math.trunc(Number(perAccount)) || 0);
   let units = 0;
   for (const p of platforms) {
-    if (p === 'instagram') units += 2;
-    else if (p === 'tiktok' || p === 'facebook') units += 1;
+    if (p === 'instagram' || p === 'facebook') units += 2;
+    else if (p === 'tiktok') units += 1;
   }
   return units * n;
 }

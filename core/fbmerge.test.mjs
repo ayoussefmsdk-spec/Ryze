@@ -10,6 +10,7 @@ import { installApifyAdapter } from './_apify-adapter.mjs';
 installApifyAdapter(); // stubs below answer per actor call; the fetchers use async runs
 import { mergeStats, fbItemUrl } from '../lib/fetchers/facebook.mjs';
 import { normalizeFacebook } from './normalize.mjs';
+import { parseClip } from './platform.mjs';
 
 test('facebook normalizer digs the thumbnail out of nested attachments', () => {
   // Real reels-feed items have NO flat thumbnail field — the image lives in
@@ -467,32 +468,222 @@ test('backup scan of a small account ends after one extra request, without inven
   }
 });
 
-test('"read with the posts scraper next time" is only remembered when the reels scraper truly found nothing', async () => {
-  const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
-  const all = [{ url: 'https://www.facebook.com/reel/5000000000001', time: '2026-11-01T10:00:00Z', viewsCount: 9 }];
+// ---------------------------------------------------------------------------
+// Fixtures shaped like the REAL actor answers (live runs, Dec 2026), with the
+// ids and names replaced. Each comment says which actor + input produced it.
+// ---------------------------------------------------------------------------
+const OWNER = '61500000000001';
+// POSTS scraper, startUrls = a share link. Note: no inputUrl; the link we sent
+// is echoed in facebookUrl; the real reel is in reporting_url / video.id; the
+// caption is message.text (an OBJECT); pageName is the numeric id; no plays.
+const realShareRead = (shareUrl, reelId) => ({
+  facebookUrl: shareUrl,
+  tracking: { top_level_post_id: reelId, content_owner_id_new: OWNER, page_id: '1170000000000001' },
+  short_form_video_context: { video: { id: reelId }, shareable_url: `https://www.facebook.com/reel/${reelId}` },
+  post_id: '122160000000000001',
+  creation_time: 1795893408, // 2026-11-28T19:16:48Z, unix seconds
+  video: { id: reelId, owner: { __typename: 'User', id: OWNER } },
+  reporting_url: `https://www.facebook.com/reel/${reelId}/`,
+  feedback: { associated_group: null, id: 'ZmVlZGJhY2s6' },
+  message: { text: 'Last guy alive and Camy throws the knife #Camy #Warzone', ranges: [] },
+  facebookId: reelId,
+  pageName: OWNER,
+});
+// REELS scraper, startUrls = a reel URL: exact play_count + caption + date.
+const realReelRead = (reelId, plays, { text = 'clip caption #Camy #Warzone', time = '2026-11-28T19:16:48.000Z' } = {}) => ({
+  facebookUrl: `https://www.facebook.com/reel/${reelId}`,
+  inputUrl: `https://www.facebook.com/reel/${reelId}`,
+  topLevelUrl: `https://facebook.com/${OWNER}/posts/122160000000000001/`,
+  topLevelReelUrl: `https://facebook.com/reel/${reelId}/`,
+  text,
+  time,
+  playCountRounded: Math.floor(plays / 100) * 100,
+  video: { id: reelId, first_frame_thumbnail: 'https://scontent.xx.fbcdn.net/v/t51/thumb.jpg', owner: { id: OWNER } },
+  shareable_url: `https://www.facebook.com/reel/${reelId}`,
+  video_owner: { __typename: 'User', id: OWNER, name: 'Demo Clipz', url: `https://www.facebook.com/people/Demo-Clipz/${OWNER}/` },
+  video_owner_type: 'FACEBOOK_USER',
+  play_count: plays,
+  play_count_reduced: `${(plays / 1000).toFixed(1)}K`,
+});
+// REELS scraper, startUrls = the profile's Reels tab: rounded plays, EMPTY text.
+const realTabItem = (reelId, rounded, time) => ({
+  facebookUrl: `https://www.facebook.com/profile.php?id=${OWNER}&sk=reels_tab`,
+  inputUrl: `https://www.facebook.com/profile.php?id=${OWNER}&sk=reels_tab`,
+  topLevelReelUrl: `https://facebook.com/reel/${reelId}/`,
+  text: '',
+  time,
+  playCountRounded: rounded,
+  video: { id: reelId, first_frame_thumbnail: 'https://scontent.xx.fbcdn.net/v/t51/thumb.jpg' },
+  shareable_url: `https://www.facebook.com/reel/${reelId}`,
+  video_owner: { id: OWNER, name: 'Demo Clipz', url: `https://www.facebook.com/people/Demo-Clipz/${OWNER}/` },
+  play_count_reduced: String(rounded),
+});
+// POSTS scraper, startUrls = the profile: timeline items (facebookId = the PAGE id!).
+const realTimelineItem = (reelId, views, time, text) => ({
+  facebookUrl: `https://www.facebook.com/profile.php?id=${OWNER}`,
+  inputUrl: `https://www.facebook.com/profile.php?id=${OWNER}`,
+  pageName: 'Demo-Clipz',
+  user: { id: OWNER, name: 'Demo Clipz' },
+  facebookId: OWNER,
+  postId: '122166000000000001',
+  url: `https://www.facebook.com/reel/${reelId}/`,
+  topLevelUrl: `https://www.facebook.com/${OWNER}/posts/122166000000000001`,
+  time,
+  timestamp: Math.floor(Date.parse(time) / 1000),
+  text,
+  likes: 176, comments: 140, shares: 4,
+  isVideo: true,
+  viewsCount: views,
+  videoPostViewCount: Math.floor(views * 0.41),
+  liveViewerCount: 0,
+  media: [{ thumbnail: 'https://scontent.xx.fbcdn.net/v/t51/tl-thumb.jpg', __typename: 'Video', id: reelId }],
+});
+const realTimelinePhoto = (time) => ({
+  facebookUrl: `https://www.facebook.com/profile.php?id=${OWNER}`,
+  inputUrl: `https://www.facebook.com/profile.php?id=${OWNER}`,
+  pageName: 'Demo-Clipz', user: { id: OWNER, name: 'Demo Clipz' }, facebookId: OWNER,
+  url: `https://www.facebook.com/permalink.php?story_fbid=122096000000000001&id=${OWNER}`,
+  time, text: '', likes: 1,
+});
+const NO_ITEMS = (url) => ({ url, error: 'no_items', errorDescription: 'Empty or private data for provided input' });
+
+/** A fake Apify that answers like the real actors do, for one profile. */
+function realFacebookMock({ reels = {}, tab = [], timeline = [], shares = {} } = {}) {
+  const calls = [];
+  const fetchMock = async (url, init) => {
+    const actor = String(url).match(/acts\/([^/]+)\//)[1];
+    const input = JSON.parse(init.body);
+    const urls = (input.startUrls || []).map((u) => u.url);
+    calls.push({ actor: actor.includes('reels') ? 'reels' : 'posts', urls, input });
+    let items;
+    if (actor.includes('reels')) {
+      if (urls.some((u) => /profile\.php|\/reels\/?$/.test(u))) items = tab.length ? tab : [NO_ITEMS(urls[0])];
+      else {
+        items = urls.map((u) => {
+          const id = (u.match(/\/reel\/(\d+)/) || [])[1];
+          return id && reels[id] != null ? realReelRead(id, reels[id]) : NO_ITEMS(u); // incl. share links: the reels scraper can't open them
+        });
+      }
+    } else if (urls.some((u) => /profile\.php/.test(u))) {
+      let pool = timeline;
+      if (input.onlyPostsOlderThan) pool = timeline.filter((p) => Date.parse(p.time) < Date.parse(input.onlyPostsOlderThan));
+      items = pool.length ? pool : [NO_ITEMS(urls[0])];
+    } else {
+      items = urls.map((u) => (shares[u] ? realShareRead(u, shares[u]) : NO_ITEMS(u)));
+    }
+    return new Response(JSON.stringify(items), { status: 200 });
+  };
+  return { calls, fetchMock };
+}
+
+test('REAL shapes: a share-link clip is resolved and gets its exact plays from a direct reel read', async () => {
+  const { fetchFacebookStats } = await import('../lib/fetchers/facebook.mjs');
+  const share = 'https://www.facebook.com/share/r/1ABQdemo45v';
+  const reelId = '1590000000000245';
   const realFetch = globalThis.fetch;
   process.env.APIFY_TOKEN = 'test-token';
-  process.env.APIFY_RETRY_WAIT_MS = '1';
+  const { calls, fetchMock } = realFacebookMock({ shares: { [share]: reelId }, reels: { [reelId]: 2180 } });
+  globalThis.fetch = fetchMock;
   try {
-    // Reels scraper ran and came back empty -> a fact about the account.
-    globalThis.fetch = fbTimelineMock(all, { reels: 'empty' }).fetchMock;
-    const a = await scanFacebookPage('61595456373129', 20);
-    assert.equal(a.via, 'posts');
-    assert.equal(a.rememberVia, 'posts');
-
-    // Reels scraper merely ERRORED (a bad day at Apify) -> do not downgrade
-    // the account: next time the reels scraper gets tried first again.
-    globalThis.fetch = fbTimelineMock(all, { reels: 'error' }).fetchMock;
-    const b = await scanFacebookPage('61595456373129', 20);
-    assert.equal(b.via, 'posts');
-    assert.equal(b.rememberVia, null);
-
-    // Already known as posts-first -> stays remembered (the clock isn't reset
-    // by this; see rememberFbVia).
-    globalThis.fetch = fbTimelineMock(all, { reels: 'error' }).fetchMock;
-    const c = await scanFacebookPage('61595456373129', 20, { preferPosts: true });
-    assert.equal(c.rememberVia, 'posts');
+    const stats = await fetchFacebookStats([{ url: share, handle: OWNER, handles: [OWNER] }]);
+    const s = stats.get(parseClip(share).key);
+    assert.ok(s, 'the answer is filed under the share link the clip is stored as');
+    assert.equal(s.views, 2180, 'exact play count (not 0, not the rounded 2,100)');
+    assert.equal(s.resolvedUrl, `https://www.facebook.com/reel/${reelId}`, 'the clip can be moved onto its real reel address');
+    assert.equal(typeof s.caption, 'string');
+    assert.match(s.caption, /#Camy/);
+    assert.ok(s.hashtags.includes('camy'));
+    assert.equal(s.postedAt, '2026-11-28T19:16:48.000Z');
+    assert.deepEqual(calls.map((c) => c.actor), ['posts', 'reels'], 'two cheap runs — no page scan needed');
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('REAL shapes: reel-link clips are read in ONE direct run; a deleted reel simply has no answer', async () => {
+  const { fetchFacebookStats } = await import('../lib/fetchers/facebook.mjs');
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  const { calls, fetchMock } = realFacebookMock({ reels: { 1346000000000439: 19506, 1034000000000773: 69 } });
+  globalThis.fetch = fetchMock;
+  try {
+    const urls = ['https://www.facebook.com/reel/1346000000000439', 'https://www.facebook.com/reel/1034000000000773/', 'https://www.facebook.com/reel/1999000000000001'];
+    const stats = await fetchFacebookStats(urls.map((url) => ({ url, handle: null })));
+    assert.equal(stats.get('facebook:1346000000000439').views, 19506);
+    assert.equal(stats.get('facebook:1034000000000773').views, 69);
+    assert.equal(stats.has('facebook:1999000000000001'), false, 'gone/private reel: no stats, so the checker counts a miss');
+    assert.equal(calls[0].actor, 'reels');
+    assert.equal(calls[0].urls.length, 3, 'all reels in one run');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('REAL shapes: an account scan merges the Reels tab with the timeline, then reads each reel exactly', async () => {
+  const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
+  // What Facebook showed for a real profile: 4 reels on the Reels tab, 4 reels
+  // (+1 photo) on the timeline, only 2 of them the same.
+  const tab = [
+    realTabItem('1106000000000206', 661, '2026-11-16T03:30:44.000Z'),
+    realTabItem('1095000000000189', 731, '2026-10-19T23:15:19.000Z'),
+    realTabItem('1018000000000650', 141000, '2026-09-22T04:36:22.000Z'),
+    realTabItem('1949000000000967', 12000, '2026-08-20T06:12:27.000Z'),
+  ];
+  const timeline = [
+    realTimelineItem('1346000000000439', 19506, '2026-12-14T03:11:38.000Z', 'Camy might have to switch games #camy'),
+    realTimelineItem('1106000000000206', 661, '2026-11-16T03:30:49.000Z', 'limited edition #camy'),
+    realTimelineItem('1095000000000189', 731, '2026-10-19T23:15:24.000Z', ''),
+    realTimelineItem('1034000000000773', 69, '2026-07-14T23:49:26.000Z', 'Swagg jumps back'),
+    realTimelinePhoto('2026-05-26T20:26:50.000Z'),
+  ];
+  const reels = { 1346000000000439: 19506, 1106000000000206: 661, 1095000000000189: 731, 1018000000000650: 141358, 1949000000000967: 12044, 1034000000000773: 69 };
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  const { calls, fetchMock } = realFacebookMock({ tab, timeline, reels });
+  globalThis.fetch = fetchMock;
+  try {
+    const posts = await scanFacebookPage(OWNER, 350);
+    assert.equal(posts.length, 6, 'the union: 4 + 4 − 2 shared');
+    assert.equal(posts.via, 'both');
+    assert.deepEqual(posts.map((p) => p.url.match(/\d{10,}/)[0]).slice(0, 2), ['1346000000000439', '1106000000000206'], 'newest first');
+    const byId = Object.fromEntries(posts.map((p) => [p.url.match(/\d{10,}/)[0], p]));
+    assert.equal(byId['1018000000000650'].views, 141358, 'the rounded "141K" from the Reels tab is replaced by the exact count');
+    assert.ok(byId['1018000000000650'].hashtags.includes('camy'), 'a Reels-tab reel gets its caption (and tags) from the direct read');
+    assert.equal(byId['1346000000000439'].likes, 176, 'likes survive from the timeline copy');
+    assert.ok(posts.every((p) => !/permalink\.php/.test(p.url)), 'the photo post is not a clip');
+    assert.match(posts.warning, /Facebook showed the scan 6 reels on this account \(4 on its Reels tab, 4 on its timeline\)/);
+    assert.match(posts.warning, /add those by their link/);
+    assert.equal(posts.info, true, 'information, not an error');
+    const direct = calls.filter((c) => c.actor === 'reels' && c.urls.every((u) => /\/reel\//.test(u)));
+    assert.equal(direct.length, 1, 'one direct run for all six reels');
+    assert.equal(direct[0].urls.length, 6);
+    assert.equal(posts.billed, 4 + 5 + 1 + 6, 'tab + timeline (incl. the end-of-feed check) + direct reads');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('REAL shapes: the same Facebook account is recognised under any of its names', async () => {
+  const { normalizeFacebook, evaluateFlags } = await import('./normalize.mjs');
+  const share = normalizeFacebook(realShareRead('https://www.facebook.com/share/r/1ABQdemo45v', '1590000000000245'));
+  const reel = normalizeFacebook(realReelRead('1590000000000245', 2180));
+  const tl = normalizeFacebook(realTimelineItem('1346000000000439', 19506, '2026-12-14T03:11:38.000Z', 'x #camy'));
+  assert.equal(share.caption, 'Last guy alive and Camy throws the knife #Camy #Warzone', 'message.text, never the object itself');
+  assert.deepEqual(share.hashtags, ['camy', 'warzone']);
+  assert.equal(share.views, 0, 'a single post read carries no plays');
+  assert.equal(reel.views, 2180, 'play_count, not the rounded figure');
+  assert.equal(reel.thumbnailUrl, 'https://scontent.xx.fbcdn.net/v/t51/thumb.jpg');
+  assert.equal(tl.views, 19506, 'viewsCount, not the smaller videoPostViewCount');
+  assert.equal(normalizeFacebook(realTabItem('1', 661, '2026-11-16T03:30:44.000Z')).caption, null, 'an empty caption is "unknown", not ""');
+  const cycle = { hashtagMode: 'off' };
+  // A single post read only knows the numeric id; once merged with the reel
+  // read (as every check does) the clip answers to all of the account's names.
+  const checked = mergeStats(share, reel);
+  for (const linked of [[OWNER], ['Demo-Clipz'], ['democlipz']]) {
+    for (const stats of [checked, reel, tl]) {
+      assert.ok(!evaluateFlags({ stats, cycle, clipperAccounts: linked }).includes('unknown_account'), `linked as ${linked[0]}`);
+    }
+  }
+  assert.ok(!evaluateFlags({ stats: share, cycle, clipperAccounts: [OWNER] }).includes('unknown_account'));
+  assert.ok(evaluateFlags({ stats: reel, cycle, clipperAccounts: ['someoneelse'] }).includes('unknown_account'), 'a different account is still caught');
 });

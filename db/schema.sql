@@ -430,3 +430,12 @@ update clipper_accounts set fb_scan_via = null, fb_scan_via_at = null
  where fb_scan_via = 'posts'
    and (select fb_via_reset_at from app_settings where id = 1) is null;
 update app_settings set fb_via_reset_at = now() where id = 1 and fb_via_reset_at is null;
+
+-- Repair: for a short while a Facebook single-post read stored its caption as
+-- the raw {"text": "..."} object instead of the text. Put the text back.
+-- (Guarded so only rows that really are such an object are touched.)
+update clips
+   set caption = caption::jsonb ->> 'text'
+ where platform = 'facebook'
+   and caption like '{%'
+   and case when caption is json object then (caption::jsonb ? 'text') else false end;

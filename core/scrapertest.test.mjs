@@ -28,7 +28,7 @@ test('facebook light read with likes but no plays counts as working', () => {
   assert.equal(judgeScrape({ storedViews: 169, fresh: { views: 0, likes: 12 }, platform: 'tiktok' }).verdict, 'warn');
 });
 
-test('known backup-only Facebook account goes straight to the posts scraper', async () => {
+test('a Facebook account scan wastes no runs: Reels tab (2 tries at most), then the timeline', async () => {
   const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
   const realFetch = globalThis.fetch;
   process.env.APIFY_TOKEN = 'test-token';
@@ -37,17 +37,14 @@ test('known backup-only Facebook account goes straight to the posts scraper', as
     const actor = String(url).match(/acts\/([^/]+)\//)[1];
     actors.push(actor);
     if (actor.includes('reels')) return new Response(JSON.stringify([{ error: 'no_items', errorDescription: 'Empty or private data for provided input' }]), { status: 200 });
-    return new Response(JSON.stringify([{ url: 'https://www.facebook.com/reel/4677240789261441', viewsCount: 169 }]), { status: 200 });
+    return new Response(JSON.stringify([{ url: 'https://www.facebook.com/reel/4677240789261441', viewsCount: 169, time: '2026-11-02T10:00:00Z' }]), { status: 200 });
   };
   try {
-    const remembered = await scanFacebookPage('61595456373129', 20, { preferPosts: true });
-    assert.ok(actors[0].includes('posts'), 'first run is the posts scraper');
-    assert.ok(!actors.some((a) => a.includes('reels')), 'no wasted reels attempts');
-    assert.equal(remembered.via, 'posts');
-    actors.length = 0;
-    const fresh = await scanFacebookPage('61595456373129', 20);
-    assert.equal(actors.filter((a) => a.includes('reels')).length, 4, 'without memory: 4 reels tries first');
-    assert.equal(fresh.via, 'posts', 'reports which scraper worked so it can be remembered');
+    const posts = await scanFacebookPage('61595456373129', 20, { enrich: false });
+    assert.equal(posts.length, 1);
+    assert.equal(posts.via, 'posts', 'only the timeline showed a reel');
+    assert.equal(actors.filter((a) => a.includes('reels')).length, 2, 'Reels tab: its two addresses, nothing more');
+    assert.equal(posts.rememberVia, null, 'nothing is pinned per account any more');
   } finally {
     globalThis.fetch = realFetch;
   }
