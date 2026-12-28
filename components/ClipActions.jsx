@@ -3,15 +3,29 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export default function ClipActions({ clip, compact = false }) {
+/** allowCpm: the cycle pays per 1,000 views, so one clip can carry its own CPM. */
+export default function ClipActions({ clip, compact = false, allowCpm = false }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [editingViews, setEditingViews] = useState(false);
   const [views, setViews] = useState(String(clip.views ?? 0));
   const [likes, setLikes] = useState(clip.likes == null ? '' : String(clip.likes));
   const [comments, setComments] = useState(clip.comments == null ? '' : String(clip.comments));
+  const [lock, setLock] = useState(Boolean(clip.views_locked));
+  const [editingCpm, setEditingCpm] = useState(false);
+  const [cpm, setCpm] = useState(clip.cpm_override_cents == null ? '' : (Number(clip.cpm_override_cents) / 100).toFixed(2));
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
+  const locked = Boolean(clip.views_locked);
+  const hasOwnCpm = clip.cpm_override_cents != null;
+
+  function saveCpm(clear = false) {
+    if (clear) { setCpm(''); setEditingCpm(false); return act({ action: 'setCpm', cpmCents: null }); }
+    const dollars = Number(String(cpm).replace(',', '.').replace(/[^0-9.]/g, ''));
+    if (String(cpm).trim() === '' || !Number.isFinite(dollars)) { setErr('Type the CPM in dollars, e.g. 2.50'); return undefined; }
+    setEditingCpm(false);
+    return act({ action: 'setCpm', cpmCents: Math.round(dollars * 100) });
+  }
 
   async function act(body) {
     setBusy(true);
@@ -74,7 +88,7 @@ export default function ClipActions({ clip, compact = false }) {
         {clip.status === 'rejected' && (
           <button className="btn secondary" style={btn} disabled={busy} onClick={() => act({ action: 'approve' })}>Approve after all</button>
         )}
-        {['tiktok', 'instagram', 'facebook', 'youtube'].includes(clip.platform) && (
+        {['tiktok', 'instagram', 'facebook', 'youtube'].includes(clip.platform) && !locked && (
           <button className="btn secondary" style={btn} disabled={busy} onClick={() => act({ action: 'recheck' })}>
             {busy ? '…' : 'Recheck'}
           </button>
@@ -91,14 +105,52 @@ export default function ClipActions({ clip, compact = false }) {
             <input className="field" style={{ width: 96, padding: '4px 8px' }} inputMode="numeric" placeholder="views" title="views" value={views} onChange={(e) => setViews(e.target.value)} />
             <input className="field" style={{ width: 76, padding: '4px 8px' }} inputMode="numeric" placeholder="likes" title="likes (optional)" value={likes} onChange={(e) => setLikes(e.target.value)} />
             <input className="field" style={{ width: 86, padding: '4px 8px' }} inputMode="numeric" placeholder="comments" title="comments (optional)" value={comments} onChange={(e) => setComments(e.target.value)} />
-            <button className="btn" style={btn} disabled={busy} onClick={() => { act({ action: 'setViews', views: Number(views), likes, comments }); setEditingViews(false); }}>Save</button>
+            <label style={{ display: 'inline-flex', gap: 5, alignItems: 'center', fontSize: 12.5, whiteSpace: 'nowrap' }}
+              title="Locked views are final: checks and scans never change them until you unlock">
+              <input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} /> 🔒 lock
+            </label>
+            <button className="btn" style={btn} disabled={busy} onClick={() => { act({ action: 'setViews', views: Number(views), likes, comments, lock }); setEditingViews(false); }}>Save</button>
             <button className="btn secondary" style={btn} onClick={() => setEditingViews(false)}>×</button>
           </span>
         ) : (
-          <button className="btn secondary" style={btn} onClick={() => setEditingViews(true)}>Set stats</button>
+          <button className="btn secondary" style={btn} onClick={() => { setLock(locked); setEditingViews(true); }}>Set stats</button>
         )}
+        {!compact && !editingViews && (
+          <button className="btn secondary" style={{ ...btn, color: locked ? 'var(--honey)' : undefined }} disabled={busy}
+            title={locked ? 'Let checks and scans update this clip’s views again' : 'Keep the views exactly as they are now — checks and scans will never change them'}
+            onClick={() => act({ action: 'lockViews', locked: !locked })}>
+            {locked ? '🔓 Unlock views' : '🔒 Lock views'}
+          </button>
+        )}
+        {allowCpm && !compact && (editingCpm ? (
+          <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span className="muted" style={{ fontSize: 12.5 }}>$</span>
+            <input className="field" style={{ width: 80, padding: '4px 8px' }} inputMode="decimal" placeholder="2.50" title="this clip's own CPM, in dollars per 1,000 views"
+              value={cpm} onChange={(e) => setCpm(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') saveCpm(); }} autoFocus />
+            <span className="muted" style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}>per 1,000 views</span>
+            <button className="btn" style={btn} disabled={busy} onClick={() => saveCpm()}>Save</button>
+            {hasOwnCpm && <button className="btn secondary" style={btn} disabled={busy} onClick={() => saveCpm(true)}>Back to normal rate</button>}
+            <button className="btn secondary" style={btn} onClick={() => setEditingCpm(false)}>×</button>
+          </span>
+        ) : (
+          <button className="btn secondary" style={{ ...btn, color: hasOwnCpm ? 'var(--honey)' : undefined }} disabled={busy}
+            title="Pay THIS clip at its own CPM instead of the platform's rate or its bounty"
+            onClick={() => { setErr(''); setEditingCpm(true); }}>
+            {hasOwnCpm ? `💲 Own CPM $${(Number(clip.cpm_override_cents) / 100).toFixed(2)}` : '💲 Own CPM'}
+          </button>
+        ))}
         <button className="btn secondary" style={{ ...btn, color: 'var(--crit)' }} disabled={busy} onClick={del}>Delete</button>
       </div>
+      {locked && !compact && (
+        <div className="muted" style={{ fontSize: 12.5 }}>
+          🔒 Views locked at {Number(clip.views || 0).toLocaleString('en-US')} — checks and scans skip this clip (no cost) until you unlock it. To change the number, use Set stats.
+        </div>
+      )}
+      {hasOwnCpm && allowCpm && !compact && (
+        <div className="muted" style={{ fontSize: 12.5 }}>
+          💲 This clip pays its own rate (${(Number(clip.cpm_override_cents) / 100).toFixed(2)} per 1,000 views) instead of the platform rate{clip.bounty_name ? ' or its bounty' : ''}. Its views still count everywhere as usual.
+        </div>
+      )}
       {err && <div style={{ color: 'var(--crit)', fontSize: 12.5 }}>{err}</div>}
       {note && <div style={{ color: 'var(--good)', fontSize: 12.5 }}>{note}</div>}
     </div>

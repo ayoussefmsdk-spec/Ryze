@@ -30,7 +30,8 @@ export async function GET(req, { params }) {
   });
 }
 
-/** PATCH — approve / reject / set manual views / clear a flag. */
+/** PATCH — approve / reject / set manual views (optionally locked) / lock or
+ *  unlock views / set the clip's own CPM / clear a flag. */
 export async function PATCH(req, { params }) {
   if (!hasSession()) return NextResponse.json({ ok: false }, { status: 401 });
   const b = await req.json().catch(() => ({}));
@@ -50,18 +51,68 @@ export async function PATCH(req, { params }) {
     const comments = b.comments !== undefined ? num(b.comments) : cur.comments;
     const { computeEngagement } = await import('../../../../core/payout.mjs');
     const engagement = computeEngagement({ views, likes, comments });
+    // lock: true = these views are FINAL (checks and scans never change them);
+    // false = unlock; not given = leave the lock as it is.
+    const lock = typeof b.lock === 'boolean' ? b.lock : null;
     await query(
       `update clips set views = $1, likes = $2, comments = $3, engagement = $4,
               source = 'manual', manual_override = true, last_checked_at = now(),
-              floor_reset_at = now() -- the typed number is the new floor; older peaks no longer count
+              floor_reset_at = now(), -- the typed number is the new floor; older peaks no longer count
+              views_locked = coalesce($6, views_locked)
         where id = $5`,
-      [views, likes, comments, engagement, params.id],
+      [views, likes, comments, engagement, params.id, lock],
     );
     await query(
       `insert into view_history (clip_id, views) values ($1, $2)`,
       [params.id, views],
     );
     return NextResponse.json({ ok: true });
+  }
+
+  if (b.action === 'lockViews') {
+    // Lock: the number as it stands becomes final — treated like a typed one.
+    // Unlock: checks and scans may update it again (never downward on their own).
+    if (b.locked) {
+      await query(
+        `update clips set views_locked = true, manual_override = true, source = 'manual', floor_reset_at = now()
+          where id = $1`,
+        [params.id],
+      );
+    } else {
+      await query(`update clips set views_locked = false where id = $1`, [params.id]);
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (b.action === 'setCpm') {
+    // This ONE clip's own CPM (cents per 1,000 views); null/'' = back to the
+    // normal rate (its platform's CPM, or its bounty's).
+    const row = (await query(
+      `select c.cpm_override_cents, c.cycle_id, c.platform, c.account_handle, cy.payout_model
+         from clips c join cycles cy on cy.id = c.cycle_id where c.id = $1`,
+      [params.id],
+    )).rows[0];
+    if (!row) return NextResponse.json({ ok: false, error: 'Clip not found' }, { status: 404 });
+    if (row.payout_model !== 'cpm') {
+      return NextResponse.json({ ok: false, error: 'This cycle doesn’t pay per 1,000 views (CPM), so a clip can’t have its own CPM here.' }, { status: 400 });
+    }
+    let cents = null;
+    if (b.cpmCents !== null && b.cpmCents !== undefined && b.cpmCents !== '') {
+      const n = Number(b.cpmCents);
+      if (!Number.isFinite(n) || n < 0 || n > 1_000_000) {
+        return NextResponse.json({ ok: false, error: 'Type a CPM between $0 and $10,000.' }, { status: 400 });
+      }
+      cents = Math.round(n);
+    }
+    await query(`update clips set cpm_override_cents = $1 where id = $2`, [cents, params.id]);
+    const { formatCents } = await import('../../../../core/payout.mjs');
+    const label = (v) => (v == null ? 'normal rate' : `${formatCents(Number(v))} CPM`);
+    const who = row.account_handle ? `@${row.account_handle}` : row.platform;
+    await query(
+      `insert into cycle_changes (cycle_id, field, old_value, new_value, note) values ($1, 'clip_rate', $2, $3, $4)`,
+      [row.cycle_id, label(row.cpm_override_cents), label(cents), `Own rate for one ${row.platform} clip (${who}) — payouts recalculated`],
+    ).catch(() => { /* the log is best-effort; the rate is saved */ });
+    return NextResponse.json({ ok: true, cpmCents: cents });
   }
 
   if (b.action === 'trustAccount') {
@@ -133,6 +184,10 @@ export async function PATCH(req, { params }) {
   }
 
   if (b.action === 'recheck') {
+    const lockedRow = (await query(`select views_locked from clips where id = $1`, [params.id])).rows[0];
+    if (lockedRow?.views_locked) {
+      return NextResponse.json({ ok: false, error: 'This clip’s views are locked — unlock them first if you want a fresh read.' }, { status: 409 });
+    }
     try {
       const updated = await fetchSingleClip(params.id);
       return NextResponse.json({ ok: true, clip: updated });

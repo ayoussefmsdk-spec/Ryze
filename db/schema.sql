@@ -350,6 +350,15 @@ update clips
                                 where not (f = any('{api_glitch,fetch_failed,view_drop,removed}'::text[])))
  where dismissed_flags && '{api_glitch,fetch_failed,view_drop,removed}'::text[];
 
+-- Per-clip choices the manager makes on the clip card (both additive):
+--   views_locked        the views on this clip are FINAL — checks and scans
+--                       never change them until it is unlocked.
+--   cpm_override_cents  this ONE clip pays this CPM (cents per 1,000 views)
+--                       instead of its platform's rate or its bounty's.
+--                       NULL = no own rate.
+alter table clips add column if not exists views_locked boolean not null default false;
+alter table clips add column if not exists cpm_override_cents integer;
+
 -- Views never go down on their own. floor_reset_at marks the manager's last
 -- typed number (Set stats): only peaks from then on count as the floor.
 alter table clips add column if not exists floor_reset_at timestamptz;
@@ -366,7 +375,7 @@ update clips c set
          group by vh.clip_id) p,
        cycles cy
  where p.clip_id = c.id and cy.id = c.cycle_id and cy.status = 'active'
-   and c.views < p.peak and not c.manual_override and p.peak > 0;
+   and c.views < p.peak and not c.manual_override and not c.views_locked and p.peak > 0;
 
 -- Background checks: progress note + heartbeat (stale detection uses the
 -- heartbeat, so a long but healthy run is never reported as lost).

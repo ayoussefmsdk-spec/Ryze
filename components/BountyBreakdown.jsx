@@ -7,12 +7,17 @@ const ruleOf = (b, plat = null) => bountyRuleLabel(b, plat);
 /** Server-safe: each bounty's clips / views / payout per platform, plus the
  *  same for clips on the normal rate — so bounty reach vs normal reach is
  *  always exact. Views are never changed by a bounty; only the rate is. */
-export default function BountyBreakdown({ perBounty = [], noBounty = null, isPot = false, title = '🏆 Bounty breakdown' }) {
+export default function BountyBreakdown({ perBounty = [], noBounty = null, ownRate = null, isPot = false, title = null }) {
   const rows = perBounty.filter((b) => b.clips > 0);
-  if (!rows.length || !noBounty) return null;
-  const platforms = [...new Set([...rows, noBounty].flatMap((r) => Object.keys(r.byPlatform || {})))];
+  // Clips paid at a rate set on the clip itself — their own line, so "normal
+  // rate" really is the normal rate.
+  const own = ownRate && ownRate.clips > 0 ? ownRate : null;
+  if ((!rows.length && !own) || !noBounty) return null;
+  title ??= rows.length ? '🏆 Bounty breakdown' : '💲 Rate breakdown';
+  const platforms = [...new Set([...rows, noBounty, ...(own ? [own] : [])].flatMap((r) => Object.keys(r.byPlatform || {})))];
   const all = [...rows.map((b) => ({ ...b, label: `🏆 ${b.name}`, rule: ruleOf(b), isBounty: true })),
-    { ...noBounty, label: 'Normal rate (no bounty)', rule: '', isBounty: false }];
+    ...(own ? [{ ...own, label: '💲 Own rate (set on the clip)', rule: '', isBounty: false, isOwn: true }] : []),
+    { ...noBounty, label: rows.length ? 'Normal rate (no bounty)' : 'Normal rate', rule: '', isBounty: false }];
   const total = {
     clips: all.reduce((a, r) => a + r.clips, 0),
     views: all.reduce((a, r) => a + r.views, 0),
@@ -26,7 +31,7 @@ export default function BountyBreakdown({ perBounty = [], noBounty = null, isPot
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
         <h2 style={{ margin: 0 }}>{title}</h2>
         <span className="muted" style={{ fontSize: 12.5 }}>
-          clips · views{isPot ? '' : ' · payout'} per platform, bountied vs normal — views are the same either way, only the rate differs
+          clips · views{isPot ? '' : ' · payout'} per platform, by rate — views are the same either way, only the rate differs
         </span>
       </div>
       <div style={{ overflowX: 'auto' }}>
@@ -62,7 +67,7 @@ export default function BountyBreakdown({ perBounty = [], noBounty = null, isPot
                 })}
                 <td style={{ ...num, fontWeight: 650 }}>
                   <div className="grid" style={{ gap: 1, justifyItems: 'end' }}>
-                    <span style={{ color: r.isBounty ? 'var(--honey)' : 'var(--text)' }}>{nf(r.views)} <span className="muted" style={{ fontSize: 11, fontWeight: 400 }}>views</span></span>
+                    <span style={{ color: r.isBounty || r.isOwn ? 'var(--honey)' : 'var(--text)' }}>{nf(r.views)} <span className="muted" style={{ fontSize: 11, fontWeight: 400 }}>views</span></span>
                     <span className="muted" style={{ fontSize: 11.5, fontWeight: 400 }}>{r.clips} clip{r.clips === 1 ? '' : 's'}{!isPot && ` · ${formatCents(r.payoutCents)}`}</span>
                   </div>
                 </td>

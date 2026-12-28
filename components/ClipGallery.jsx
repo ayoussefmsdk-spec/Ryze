@@ -159,10 +159,14 @@ function ClipChart({ history }) {
 
 /* ---------------- the details modal (Overview | Analytics) ---------------- */
 
-/** 🏆 badge text for a clip row that carries its bounty (joined in SQL). */
-const bountyTag = (c) => (c.bounty_name
+/** 💲 badge for a clip that pays its own CPM (set on the clip card). */
+const ownRateTag = (c) => (c.cpm_override_cents != null ? `💲 own rate $${(Number(c.cpm_override_cents) / 100).toFixed(2)} CPM` : null);
+
+/** 🏆 badge text for a clip row that carries its bounty (joined in SQL). A
+ *  clip with its own rate pays that instead, so it shows that badge instead. */
+const bountyTag = (c) => (ownRateTag(c) || (c.bounty_name
   ? `🏆 ${c.bounty_name} ${bountyRuleLabel({ mode: c.bounty_mode, multiplier: c.bounty_multiplier, cpm_cents: c.bounty_cpm_cents, platform_values: c.bounty_platform_values }, c.platform)}`
-  : null);
+  : null));
 
 /** Assign/unassign clips to a bounty — one request, then refresh. */
 async function assignBounty(cycleId, clipIds, bountyId) {
@@ -175,7 +179,7 @@ async function assignBounty(cycleId, clipIds, bountyId) {
   return d;
 }
 
-function ClipModal({ clip, payoutCents, canModerate, onClose, bounties = [], cycleId = null }) {
+function ClipModal({ clip, payoutCents, canModerate, onClose, bounties = [], cycleId = null, isCpm = false }) {
   const router = useRouter();
   const [tab, setTab] = useState('overview');
   const [bountyBusy, setBountyBusy] = useState(false);
@@ -200,7 +204,7 @@ function ClipModal({ clip, payoutCents, canModerate, onClose, bounties = [], cyc
   }, [onClose]);
 
   const tiles = [
-    ['👁 Views', nf(clip.views)],
+    [clip.views_locked ? '👁 Views · 🔒 locked' : '👁 Views', nf(clip.views)],
     ['♥ Likes', clip.likes == null ? '—' : nf(clip.likes)],
     ['💬 Comments', clip.comments == null ? '—' : nf(clip.comments)],
     ['Engagement', eng(engOf(clip)), true],
@@ -280,7 +284,7 @@ function ClipModal({ clip, payoutCents, canModerate, onClose, bounties = [], cyc
 
               {canModerate && (
                 <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-                  <ClipActions clip={clip} />
+                  <ClipActions clip={clip} allowCpm={isCpm} />
                 </div>
               )}
             </div>
@@ -301,7 +305,7 @@ function ClipModal({ clip, payoutCents, canModerate, onClose, bounties = [], cyc
 
 /* ---------------- the gallery: filter bar + card grid ---------------- */
 
-export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, canModerate = true, bounties = [], cycleId = null }) {
+export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, canModerate = true, bounties = [], cycleId = null, isCpm = false }) {
   const router = useRouter();
   // Multi-select → bulk bounty tagging (CPM cycles with at least one bounty).
   const canSelect = canModerate && cycleId && bounties.length > 0 && !isPot;
@@ -481,7 +485,7 @@ export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, ca
                     </span>
                   </div>
                   <div className="muted" style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums', display: 'flex', gap: 9, flexWrap: 'wrap' }}>
-                    <span>👁 {nfc(c.views)}</span>
+                    <span title={c.views_locked ? 'Views locked — checks and scans never change them' : undefined}>👁 {nfc(c.views)}{c.views_locked ? ' 🔒' : ''}</span>
                     {c.likes != null && <span>♥ {nfc(c.likes)}</span>}
                     {c.comments != null && <span>💬 {nfc(c.comments)}</span>}
                     <span style={{ color: engOf(c) != null ? 'var(--honey)' : 'var(--text-3)' }}>{eng(engOf(c))}</span>
@@ -504,6 +508,7 @@ export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, ca
           canModerate={canModerate}
           bounties={isPot ? [] : bounties}
           cycleId={cycleId}
+          isCpm={isCpm}
           onClose={() => setOpenId(null)}
         />
       )}

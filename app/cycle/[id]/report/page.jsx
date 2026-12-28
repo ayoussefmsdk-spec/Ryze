@@ -76,13 +76,13 @@ export default async function ReportPage({ params }) {
         </tbody>
       </table>
 
-      {(p.perBounty || []).some((b) => b.clips > 0) && (
+      {((p.perBounty || []).some((b) => b.clips > 0) || p.ownRate?.clips > 0) && (
         <>
-          <h2 style={{ fontSize: 17 }}>Bounties</h2>
+          <h2 style={{ fontSize: 17 }}>{(p.perBounty || []).some((b) => b.clips > 0) ? 'Bounties' : 'Rates'}</h2>
           <table className="rpt-table" style={{ marginBottom: 26 }}>
             <thead><tr><th>Bounty</th><th>Rule</th><th className="rpt-num">Clips</th><th className="rpt-num">Views</th><th className="rpt-num">Payout</th></tr></thead>
             <tbody>
-              {[...p.perBounty.filter((b) => b.clips > 0), ...(p.noBounty ? [{ id: 'none', name: 'Normal rate (no bounty)', mode: null, byPlatform: p.noBounty.byPlatform, clips: p.noBounty.clips, views: p.noBounty.views, payoutCents: p.noBounty.payoutCents }] : [])].map((b) => (
+              {[...p.perBounty.filter((b) => b.clips > 0), ...(p.ownRate?.clips > 0 ? [{ id: 'own', name: 'Own rate (set per clip)', mode: null, own: true, byPlatform: p.ownRate.byPlatform, clips: p.ownRate.clips, views: p.ownRate.views, payoutCents: p.ownRate.payoutCents }] : []), ...(p.noBounty ? [{ id: 'none', name: 'Normal rate', mode: null, byPlatform: p.noBounty.byPlatform, clips: p.noBounty.clips, views: p.noBounty.views, payoutCents: p.noBounty.payoutCents }] : [])].map((b) => (
                 <tr key={b.id}>
                   <td>
                     {b.mode ? `🏆 ${b.name}` : b.name}
@@ -93,7 +93,7 @@ export default async function ReportPage({ params }) {
                     )}
                   </td>
                   <td>
-                    {b.mode == null ? 'platform CPM' : bountyRuleLabel(b)}
+                    {b.own ? 'each clip’s own CPM' : b.mode == null ? 'platform CPM' : bountyRuleLabel(b)}
                     {Object.keys(b.platformValues || {}).length > 0 && (
                       <span style={{ color: '#666' }}> ({Object.keys(b.platformValues).map((pl) => `${pl}: ${bountyRuleLabel(b, pl)}`).join(', ')})</span>
                     )}

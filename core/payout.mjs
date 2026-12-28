@@ -51,7 +51,19 @@ export function bountyValueFor(bounty, platform = null) {
   return Number.isFinite(m) && m > 1 ? m : null; // ×1 / unset = normal rate
 }
 
-export function effectiveCpmCents({ baseCpmCents, bounty = null, platform = null }) {
+/** A clip's own CPM, when the manager set one on the clip card: cents per
+ *  1,000 views, 0 allowed ("counts, but pays nothing"). null = none set. */
+export function ownCpmCents(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.trunc(n) : null;
+}
+
+/** clipCpmCents: the clip's OWN rate — wins over the bounty and the platform
+ *  rate (the manager chose it for this one clip). */
+export function effectiveCpmCents({ baseCpmCents, bounty = null, platform = null, clipCpmCents = null }) {
+  const own = ownCpmCents(clipCpmCents);
+  if (own != null) return own;
   const base = toNonNegInt(baseCpmCents);
   if (!bounty) return base;
   const v = bountyValueFor(bounty, platform);

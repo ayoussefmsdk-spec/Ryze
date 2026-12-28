@@ -35,7 +35,7 @@ export default async function ClipperInCyclePage({ params }) {
   const { rows: clips } = await query(
     `select c.id, c.platform, c.url, c.status, c.views, c.likes, c.comments, c.engagement, c.flags,
             c.account_handle, c.thumbnail_url, c.caption, c.posted_at, c.created_at,
-            c.last_checked_at, c.manual_override, c.bounty_id,
+            c.last_checked_at, c.manual_override, c.bounty_id, c.views_locked, c.cpm_override_cents,
             b.name as bounty_name, b.mode as bounty_mode, b.multiplier as bounty_multiplier, b.cpm_cents as bounty_cpm_cents, b.platform_values as bounty_platform_values
        from clips c left join bounties b on b.id = c.bounty_id
       where c.cycle_id = $1 and c.clipper_id = $2
@@ -155,7 +155,7 @@ export default async function ClipperInCyclePage({ params }) {
 
         {mine && (
           <div className="grid" style={{ gap: 10 }}>
-            <BountyBreakdown perBounty={mine.perBounty || []} noBounty={mine.noBounty || null} isPot={false} title={`🏆 ${clipper.name}'s bounty breakdown`} />
+            <BountyBreakdown perBounty={mine.perBounty || []} noBounty={mine.noBounty || null} ownRate={mine.ownRate || null} isPot={false} title={`${(mine.perBounty || []).length ? '🏆' : '💲'} ${clipper.name}'s ${(mine.perBounty || []).length ? 'bounty' : 'rate'} breakdown`} />
           </div>
         )}
 
@@ -163,7 +163,7 @@ export default async function ClipperInCyclePage({ params }) {
           <h2 style={{ margin: 0 }}>Their clips this cycle ({clips.length})</h2>
           {clips.length === 0
             ? <div className="muted" style={{ fontSize: 14 }}>No clips from {clipper.name} in this cycle yet.</div>
-            : <ClipGallery clips={clipsForGallery} clipPayouts={pay?.clipPayouts || {}} isPot={false} />}
+            : <ClipGallery clips={clipsForGallery} clipPayouts={pay?.clipPayouts || {}} isPot={false} isCpm={cycle.payout_model === 'cpm'} />}
         </div>
       </div>
 

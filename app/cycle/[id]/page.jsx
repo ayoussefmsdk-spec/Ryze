@@ -303,7 +303,7 @@ export default async function CyclePage({ params }) {
           </div>
         )}
 
-        <BountyBreakdown perBounty={payouts.perBounty || []} noBounty={payouts.noBounty || null} isPot={isPot} />
+        <BountyBreakdown perBounty={payouts.perBounty || []} noBounty={payouts.noBounty || null} ownRate={payouts.ownRate || null} isPot={isPot} />
 
 
         {/* Leaderboard */}
@@ -433,7 +433,7 @@ export default async function CyclePage({ params }) {
           <h2 style={{ margin: '0 0 6px' }}>All clips</h2>
           {clips.length === 0
             ? <div className="muted" style={{ fontSize: 14 }}>No clips yet — add one above or send your clippers their submission links.</div>
-            : <ClipGallery clips={clips} clipPayouts={payouts.clipPayouts} isPot={isPot} bounties={payouts.bounties || []} cycleId={cycleRow.id} />}
+            : <ClipGallery clips={clips} clipPayouts={payouts.clipPayouts} isPot={isPot} isCpm={cycleRow.payout_model === 'cpm'} bounties={payouts.bounties || []} cycleId={cycleRow.id} />}
         </div>
 
         {/* Change log */}

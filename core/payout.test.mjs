@@ -143,3 +143,31 @@ test('bounty: no default + per-platform values → unlisted platforms stay on th
   assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: m, platform: 'tiktok' }), 140);
   assert.equal(effectiveCpmCents({ baseCpmCents: 70, bounty: m, platform: 'youtube' }), 70);
 });
+
+test('a clip\'s own CPM wins over the platform rate and over its bounty', async () => {
+  const { effectiveCpmCents, ownCpmCents, computeClipPayoutCents } = await import('./payout.mjs');
+  const double = { mode: 'multiplier', multiplier: 2 };
+  const fixed = { mode: 'fixed', cpmCents: 300 };
+  // no own rate -> exactly as before
+  assert.equal(effectiveCpmCents({ baseCpmCents: 100 }), 100);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 100, bounty: double, clipCpmCents: null }), 200);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 100, bounty: fixed, clipCpmCents: undefined }), 300);
+  // own rate set -> that, whatever else applies
+  assert.equal(effectiveCpmCents({ baseCpmCents: 100, clipCpmCents: 250 }), 250);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 100, bounty: double, clipCpmCents: 250 }), 250);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 100, bounty: fixed, clipCpmCents: 50 }), 50);
+  assert.equal(effectiveCpmCents({ baseCpmCents: 0, clipCpmCents: 175, platform: 'facebook' }), 175, 'works on a platform whose normal CPM is $0');
+  // $0 is a real choice ("counts, but pays nothing") — not "unset"
+  assert.equal(effectiveCpmCents({ baseCpmCents: 100, bounty: double, clipCpmCents: 0 }), 0);
+  assert.equal(ownCpmCents(null), null);
+  assert.equal(ownCpmCents(''), null);
+  assert.equal(ownCpmCents(-5), null);
+  assert.equal(ownCpmCents('abc'), null);
+  assert.equal(ownCpmCents('250'), 250);
+  assert.equal(ownCpmCents(0), 0);
+  // money: 40,000 views at an own rate of $2.50 = $100.00; cycle caps still apply
+  const cpm = effectiveCpmCents({ baseCpmCents: 100, clipCpmCents: 250 });
+  assert.equal(computeClipPayoutCents({ views: 40000, cpmCents: cpm }), 10000);
+  assert.equal(computeClipPayoutCents({ views: 40000, cpmCents: cpm, maxPerClipCents: 5000 }), 5000);
+  assert.equal(computeClipPayoutCents({ views: 400, cpmCents: cpm, minViewFloor: 1000 }), 0);
+});

@@ -125,7 +125,12 @@ export default function PortalPlatforms({ clips, byPlatform, showMoney = true })
                       color: st.color, background: 'rgba(10,8,6,0.85)', border: `1px solid ${st.color}`,
                       borderRadius: 999, padding: '1px 7px',
                     }}>{st.label}</span>
-                    {c.bounty_name && (
+                    {c.cpm_override_cents != null && (
+                      <span style={{ position: 'absolute', bottom: 6, left: 6, fontSize: 10, fontWeight: 650, color: 'var(--honey)', background: 'rgba(10,8,6,0.85)', border: '1px solid var(--honey)', borderRadius: 999, padding: '1px 7px', maxWidth: 'calc(100% - 12px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        💲 own rate ${(Number(c.cpm_override_cents) / 100).toFixed(2)} CPM
+                      </span>
+                    )}
+                    {c.bounty_name && c.cpm_override_cents == null && (
                       <span style={{ position: 'absolute', bottom: 6, left: 6, fontSize: 10, fontWeight: 650, color: 'var(--honey)', background: 'rgba(10,8,6,0.85)', border: '1px solid var(--honey)', borderRadius: 999, padding: '1px 7px', maxWidth: 'calc(100% - 12px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         🏆 {c.bounty_name} {bountyRuleLabel({ mode: c.bounty_mode, multiplier: c.bounty_multiplier, cpm_cents: c.bounty_cpm_cents, platform_values: c.bounty_platform_values }, c.platform)}
                       </span>
