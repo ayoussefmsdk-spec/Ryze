@@ -23,7 +23,7 @@ export function selectScanCandidates({
 }) {
   const accept = [];
   const reject = [];
-  const need = (requiredHashtags || []).map((h) => String(h).toLowerCase());
+  const need = (requiredHashtags || []).map((h) => String(h).replace(/^[#＃]+/, '').trim().toLowerCase()).filter(Boolean);
   const start = startsOn ? Date.parse(startsOn) : null;
   const end = endsOn ? Date.parse(endsOn) + 86_399_000 : null; // inclusive end day
   const seen = new Set();
@@ -66,4 +66,35 @@ export function selectScanCandidates({
 /** Rough Apify cost estimate for a scan (TikTok/IG only; YouTube is free). */
 export function estimateScanCostCents({ paidPosts, perThousand = 160 }) {
   return Math.ceil((paidPosts * perThousand) / 1000);
+}
+
+/** Most posts one account scan may ask for (the panel and the API both clamp to it). */
+export const MAX_SCAN_POSTS = 1000;
+
+/** Ceiling of posts a scan can be BILLED for, before it runs. TikTok and
+ *  Facebook read up to `perAccount` per account; Instagram reads two feeds
+ *  (grid + reels), so up to twice that; YouTube is free. Accounts with fewer
+ *  posts cost less — this is the most the scan can cost, not a quote. */
+export function scanBilledPostsCeiling(platforms = [], perAccount = 0) {
+  const n = Math.max(0, Math.trunc(Number(perAccount)) || 0);
+  let units = 0;
+  for (const p of platforms) {
+    if (p === 'instagram') units += 2;
+    else if (p === 'tiktok' || p === 'facebook') units += 1;
+  }
+  return units * n;
+}
+
+/**
+ * Which hashtags must a post carry to be taken by THIS scan?
+ *   scanHashtags undefined -> the cycle's own rule (none when its hashtag mode is off)
+ *   scanHashtags []        -> no hashtag needed for this scan
+ *   scanHashtags ['a','b'] -> these, for this scan only (all of them)
+ * Always returns clean tags: lowercased, no '#', no blanks, no repeats.
+ */
+export function resolveScanHashtags({ scanHashtags = undefined, hashtagMode = 'off', requiredHashtags = [] } = {}) {
+  const raw = scanHashtags !== undefined
+    ? (scanHashtags || [])
+    : (hashtagMode !== 'off' ? (requiredHashtags || []) : []);
+  return [...new Set(raw.map((t) => String(t ?? '').replace(/^[#＃]+/, '').trim().toLowerCase()).filter(Boolean))];
 }

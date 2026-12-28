@@ -5,6 +5,9 @@
 // "already exists".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { installApifyAdapter } from './_apify-adapter.mjs';
+
+installApifyAdapter(); // stubs below answer per actor call; the fetchers use async runs
 import { mergeStats, fbItemUrl } from '../lib/fetchers/facebook.mjs';
 import { normalizeFacebook } from './normalize.mjs';
 
@@ -327,6 +330,168 @@ test('page scan in date mode keeps paging until it reaches an old reel', async (
     assert.ok(deep.some((p) => p.url === target.url), 'date mode reaches the old reel');
     assert.ok(deep.length >= 101, `kept everything back to the date (${deep.length})`);
     assert.ok(deep.oldestReached <= Date.parse(target.time));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+// A mock posts scraper: newest-first timeline behind a per-request wall, with
+// the reels scraper unable to read the account. Counts the requests it serves.
+//   datesOnly: the scraper ignores the time of day in onlyPostsOlderThan
+//   pinned:    an (old) post that sits on top of every answer, whatever the filter
+function fbTimelineMock(all, { wall = 35, reels = 'empty', datesOnly = false, pinned = null } = {}) {
+  const calls = { posts: 0, cursors: [], items: 0 };
+  const fetchMock = async (url, init) => {
+    const actor = String(url).match(/acts\/([^/]+)\//)[1];
+    if (actor.includes('reels')) {
+      if (reels === 'error') return new Response('{"error":{"type":"internal","message":"boom"}}', { status: 500 });
+      return new Response(JSON.stringify([{ error: 'no_items', errorDescription: 'Empty or private data for provided input' }]), { status: 200 });
+    }
+    calls.posts++;
+    const input = JSON.parse(init.body);
+    let pool = all;
+    if (input.onlyPostsOlderThan) {
+      calls.cursors.push(input.onlyPostsOlderThan);
+      const cut = Date.parse(datesOnly ? String(input.onlyPostsOlderThan).slice(0, 10) : input.onlyPostsOlderThan);
+      pool = all.filter((p) => Date.parse(p.time) < cut);
+    }
+    const page = [...(pinned ? [pinned] : []), ...pool].slice(0, wall);
+    calls.items += page.length;
+    return new Response(JSON.stringify(page), { status: 200 });
+  };
+  return { calls, fetchMock };
+}
+const fbReelsEvery = (count, minutes, t0, base) => Array.from({ length: count }, (_, i) => ({
+  url: `https://www.facebook.com/reel/${base + i}`,
+  time: new Date(Date.parse(t0) - i * minutes * 60_000).toISOString(),
+  viewsCount: 10 + i,
+}));
+
+test('deep backup scan: exact-time paging reads a very busy account fully, with almost no repeats', async () => {
+  const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
+  // 200 reels in ~2 days (one every 15 minutes): far more per day than one
+  // request shows, which a date-only cursor cannot get through.
+  const all = fbReelsEvery(200, 15, '2026-11-20T23:00:00Z', 7000000000000);
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  const { calls, fetchMock } = fbTimelineMock(all);
+  globalThis.fetch = fetchMock;
+  try {
+    const posts = await scanFacebookPage('61595456373129', 300);
+    assert.equal(posts.length, 200, 'every reel is collected');
+    assert.equal(new Set(posts.map((p) => p.url)).size, 200);
+    assert.ok(calls.posts <= 8, `about one request per 34 new posts (${calls.posts} requests)`);
+    assert.ok(calls.items <= 215, `paid for almost nothing twice (${calls.items} items for 200 reels)`);
+    assert.doesNotMatch(posts.warning, /Very busy day/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('deep backup scan: a scraper that only looks at DATES still loses nothing on a normal account', async () => {
+  const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
+  const all = fbReelsEvery(80, 9 * 60, '2026-10-31T20:00:00Z', 9100000000000); // ~2.7 reels a day
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  const { calls, fetchMock } = fbTimelineMock(all, { datesOnly: true });
+  globalThis.fetch = fetchMock;
+  try {
+    const posts = await scanFacebookPage('61595456373129', 100);
+    assert.equal(posts.length, 80, 'the exact-time answer was recognised as unusable and dates took over');
+    assert.equal(new Set(posts.map((p) => p.url)).size, 80);
+    assert.match(posts.warning, /from one unusable answer/);
+    assert.ok(calls.cursors.some((c) => /^\d{4}-\d\d-\d\d$/.test(c)), 'fell back to the date cursor');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('deep backup scan: dates-only scraper + a day too busy to page through → steps over it and says so', async () => {
+  const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
+  const all = fbReelsEvery(200, 15, '2026-11-20T23:00:00Z', 7100000000000);
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  const { fetchMock } = fbTimelineMock(all, { datesOnly: true });
+  globalThis.fetch = fetchMock;
+  try {
+    const posts = await scanFacebookPage('61595456373129', 300);
+    assert.ok(posts.length >= 70 && posts.length < 200, `reads what Facebook shows of each day (${posts.length})`);
+    assert.match(posts.warning, /Very busy day/);
+    assert.match(posts.warning, /2026-11-20/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('a pinned post (old, always on top) does not make the scan skip the posts under it', async () => {
+  const { scanFacebookPage, feedFrontier } = await import('../lib/fetchers/facebook.mjs');
+  const all = fbReelsEvery(120, 6 * 60, '2026-11-30T18:00:00Z', 9200000000000); // 30 days of reels
+  const pinned = { url: 'https://www.facebook.com/reel/9299999999999', time: '2025-03-01T10:00:00Z', viewsCount: 999 };
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  try {
+    for (const datesOnly of [false, true]) {
+      globalThis.fetch = fbTimelineMock(all, { pinned, datesOnly }).fetchMock;
+      const posts = await scanFacebookPage('61595456373129', 200);
+      assert.equal(posts.length, 121, `all 120 reels + the pinned one (datesOnly=${datesOnly})`);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const h = 3600_000, d = 24 * h, now = Date.parse('2026-11-30T00:00:00Z');
+  assert.equal(feedFrontier([now - 300 * d, now, now - h, now - 2 * h, now - 3 * h]), now - 3 * h, 'pinned first → ignored');
+  assert.equal(feedFrontier([now, now - 2 * d, now - 9 * d]), now - 9 * d, 'a sparse but ordered feed keeps its real oldest');
+  assert.equal(feedFrontier([now - 5 * d]), now - 5 * d);
+  assert.equal(feedFrontier([]), null);
+});
+
+test('backup scan of a small account ends after one extra request, without inventing a busy day', async () => {
+  const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
+  const t0 = Date.parse('2026-11-20T12:00:00Z');
+  const all = Array.from({ length: 10 }, (_, i) => ({
+    url: `https://www.facebook.com/reel/${6000000000000 + i}`,
+    time: new Date(t0 - i * 26 * 3600_000).toISOString(),
+    viewsCount: 5 + i,
+  }));
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  const { calls, fetchMock } = fbTimelineMock(all);
+  globalThis.fetch = fetchMock;
+  try {
+    const posts = await scanFacebookPage('61595456373129', 350); // asking deep on a tiny account
+    assert.equal(posts.length, 10);
+    assert.ok(calls.posts <= 3, `stops quickly at the end of the timeline (${calls.posts} requests)`);
+    assert.doesNotMatch(posts.warning, /Very busy day/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('"read with the posts scraper next time" is only remembered when the reels scraper truly found nothing', async () => {
+  const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
+  const all = [{ url: 'https://www.facebook.com/reel/5000000000001', time: '2026-11-01T10:00:00Z', viewsCount: 9 }];
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  process.env.APIFY_RETRY_WAIT_MS = '1';
+  try {
+    // Reels scraper ran and came back empty -> a fact about the account.
+    globalThis.fetch = fbTimelineMock(all, { reels: 'empty' }).fetchMock;
+    const a = await scanFacebookPage('61595456373129', 20);
+    assert.equal(a.via, 'posts');
+    assert.equal(a.rememberVia, 'posts');
+
+    // Reels scraper merely ERRORED (a bad day at Apify) -> do not downgrade
+    // the account: next time the reels scraper gets tried first again.
+    globalThis.fetch = fbTimelineMock(all, { reels: 'error' }).fetchMock;
+    const b = await scanFacebookPage('61595456373129', 20);
+    assert.equal(b.via, 'posts');
+    assert.equal(b.rememberVia, null);
+
+    // Already known as posts-first -> stays remembered (the clock isn't reset
+    // by this; see rememberFbVia).
+    globalThis.fetch = fbTimelineMock(all, { reels: 'error' }).fetchMock;
+    const c = await scanFacebookPage('61595456373129', 20, { preferPosts: true });
+    assert.equal(c.rememberVia, 'posts');
   } finally {
     globalThis.fetch = realFetch;
   }

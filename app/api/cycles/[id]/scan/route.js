@@ -1,13 +1,38 @@
 import { NextResponse } from 'next/server';
 import { hasSession } from '../../../../../lib/auth.mjs';
-import { scanClipper, ingestScannedClip } from '../../../../../lib/scan.mjs';
+import { ingestScannedClip } from '../../../../../lib/scan.mjs';
+import { startScanRun, getScanRun } from '../../../../../lib/scanRuns.mjs';
+import { MAX_SCAN_POSTS } from '../../../../../core/scan.mjs';
+
+export const dynamic = 'force-dynamic';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** GET — scan status. ?run=ID one run · ?clipper=ID that clipper's latest run ·
+ *  no parameter: the scan currently running in this cycle, if any. */
+export async function GET(req, { params }) {
+  if (!hasSession()) return NextResponse.json({ ok: false }, { status: 401 });
+  const q = new URL(req.url).searchParams;
+  const runId = q.get('run');
+  const clipperId = q.get('clipper');
+  try {
+    const run = await getScanRun(params.id, {
+      runId: runId && /^\d+$/.test(runId) ? Number(runId) : null,
+      clipperId: clipperId && UUID.test(clipperId) ? clipperId : null,
+    });
+    return NextResponse.json({ ok: true, run });
+  } catch (err) {
+    return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
+  }
+}
 
 /** POST — scan a clipper's linked accounts for matching recent posts.
- *  Body: { clipperId, perAccount?, autoApprove?, onlyAccounts?: ["platform:handle"] } */
+ *  Body: { clipperId, perAccount?, autoApprove?, onlyAccounts?: ["platform:handle"] }
+ *  The scan starts in the BACKGROUND and this answers at once; poll GET. */
 export async function POST(req, { params }) {
   if (!hasSession()) return NextResponse.json({ ok: false }, { status: 401 });
   const b = await req.json().catch(() => ({}));
-  if (!b.clipperId) return NextResponse.json({ ok: false, error: 'clipperId required' }, { status: 400 });
+  if (!b.clipperId || !UUID.test(String(b.clipperId))) return NextResponse.json({ ok: false, error: 'Pick a clipper first' }, { status: 400 });
 
   // Rescue MANY skipped posts in one request (the "+ all …" buttons) — one
   // round-trip instead of hundreds; each still reuses its scan-fetched stats.
@@ -58,15 +83,15 @@ export async function POST(req, { params }) {
   }
 
   try {
-    const result = await scanClipper({
+    const { run, alreadyRunning } = await startScanRun({
       cycleId: params.id,
       clipperId: b.clipperId,
-      perAccount: Math.min(100, Math.max(1, Math.trunc(Number(b.perAccount)) || 20)),
+      perAccount: Math.min(MAX_SCAN_POSTS, Math.max(1, Math.trunc(Number(b.perAccount)) || 20)),
       autoApprove: Boolean(b.autoApprove),
       onlyAccounts: Array.isArray(b.onlyAccounts) ? b.onlyAccounts.map(String).slice(0, 30) : null,
       scanHashtags,
     });
-    return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json({ ok: true, run, alreadyRunning }, { status: 202 });
   } catch (err) {
     return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
   }

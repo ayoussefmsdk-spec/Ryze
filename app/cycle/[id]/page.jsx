@@ -16,6 +16,7 @@ import { fillDailySeries, zeroFillDaily, dailyGains, minIso } from '../../../cor
 import Shell from '../../../components/Shell.jsx';
 import ViewerCodePanel from '../../../components/ViewerCodePanel.jsx';
 import ScanPanel from '../../../components/ScanPanel.jsx';
+import { getPaidCheckRate } from '../../../lib/spending.mjs';
 import IntelBand from '../../../components/IntelBand.jsx';
 import { cycleIntel } from '../../../lib/intel.mjs';
 import CycleSettings from '../../../components/CycleSettings.jsx';
@@ -82,6 +83,7 @@ export default async function CyclePage({ params }) {
 
   const members = membersRes.rows;
   // Linked accounts per member — powers the scan panel's account picker.
+  const scanRate = await getPaidCheckRate().catch(() => 420);
   const accountsByClipper = {};
   if (members.length) {
     const { rows: accRows } = await query(
@@ -416,7 +418,7 @@ export default async function CyclePage({ params }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <h2 style={{ margin: 0 }}>Add clips</h2>
               <div style={{ marginLeft: 'auto' }}>
-                <ScanPanel cycleId={cycleRow.id} members={members} accountsByClipper={accountsByClipper} />
+                <ScanPanel cycleId={cycleRow.id} members={members} accountsByClipper={accountsByClipper} centsPer1k={scanRate} />
               </div>
             </div>
             <AddClipForm cycleId={cycleRow.id} members={members} />

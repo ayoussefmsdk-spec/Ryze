@@ -394,3 +394,30 @@ alter table bounties add column if not exists platform_values jsonb not null def
 
 -- When the manager last downloaded a full backup (System → Backup).
 alter table app_settings add column if not exists last_backup_at timestamptz;
+
+-- Account scans run in the background too: a deep scan (hundreds of posts per
+-- account) takes longer than a web request may stay open. The scan panel
+-- polls this row for progress and the result. Additive; old rows are pruned.
+create table if not exists scan_runs (
+  id           bigserial primary key,
+  cycle_id     uuid not null references cycles(id) on delete cascade,
+  clipper_id   uuid not null references clippers(id) on delete cascade,
+  params       jsonb not null default '{}',
+  started_at   timestamptz not null default now(),
+  heartbeat_at timestamptz,
+  progress     text,
+  finished_at  timestamptz,
+  result       jsonb,
+  error        text
+);
+create index if not exists scan_runs_cycle_idx on scan_runs (cycle_id, clipper_id, started_at desc);
+
+-- One-time reset of the "read this Facebook account with the posts scraper"
+-- note: it used to renew itself on every read, so one bad day could pin an
+-- account to timeline-only reading for good (reels missing from scans). The
+-- note is only a hint; clearing it just lets the reels scraper try again.
+alter table app_settings add column if not exists fb_via_reset_at timestamptz;
+update clipper_accounts set fb_scan_via = null, fb_scan_via_at = null
+ where fb_scan_via = 'posts'
+   and (select fb_via_reset_at from app_settings where id = 1) is null;
+update app_settings set fb_via_reset_at = now() where id = 1 and fb_via_reset_at is null;

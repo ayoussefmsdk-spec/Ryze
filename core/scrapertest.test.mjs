@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { installApifyAdapter } from './_apify-adapter.mjs';
+
+installApifyAdapter(); // stubs below answer per actor call; the fetchers use async runs
 import { judgeScrape } from '../lib/scraperTest.mjs';
 
 test('scraper self-test verdicts', () => {

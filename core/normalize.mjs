@@ -21,10 +21,30 @@ export function parseHashtags(text) {
   if (!text) return [];
   const out = [];
   const seen = new Set();
-  for (const m of String(text).matchAll(/#([\p{L}\p{N}_]+)/gu)) {
+  // '＃' is the full-width hash some keyboards produce — same thing to a reader.
+  for (const m of String(text).matchAll(/[#＃]([\p{L}\p{N}_]+)/gu)) {
     const tag = m[1].toLowerCase();
     if (!seen.has(tag)) { seen.add(tag); out.push(tag); }
   }
+  return out;
+}
+
+/**
+ * Hashtags from a scraper's own list AND from the caption text, merged.
+ * The lists alone are not reliable: TikTok only lists tags that have a tag
+ * page (a brand-new campaign tag often doesn't yet), and some Instagram and
+ * Facebook answers carry an empty list next to a caption full of tags. A
+ * missed tag means a real clip gets skipped or flagged "missing hashtag".
+ */
+export function mergeHashtags(list, ...texts) {
+  const out = [];
+  const seen = new Set();
+  const add = (t) => {
+    const tag = String(t ?? '').replace(/^[#＃]/, '').trim().toLowerCase();
+    if (tag && !seen.has(tag)) { seen.add(tag); out.push(tag); }
+  };
+  for (const h of Array.isArray(list) ? list : []) add(h && typeof h === 'object' ? (h.name ?? h.title ?? h.tag ?? '') : h);
+  for (const t of texts) for (const tag of parseHashtags(typeof t === 'string' ? t : '')) add(tag);
   return out;
 }
 
@@ -69,9 +89,7 @@ export function normalizeYouTube(item, channelHandle = null) {
 export function normalizeTikTok(item) {
   const author = item?.authorMeta ?? {};
   const video = item?.videoMeta ?? {};
-  const tags = Array.isArray(item?.hashtags)
-    ? item.hashtags.map((h) => String(h?.name ?? h).toLowerCase()).filter(Boolean)
-    : [];
+  const tags = mergeHashtags(item?.hashtags, item?.text);
   return {
     views: intOrZero(item?.playCount),
     likes: countOrNull(item?.diggCount),
@@ -108,9 +126,7 @@ export function normalizeInstagram(item) {
   }
   const views = Math.max(intOrZero(play), intOrZero(view), intOrZero(ig), widest);
 
-  const tags = Array.isArray(item?.hashtags)
-    ? item.hashtags.map((h) => String(h).toLowerCase()).filter(Boolean)
-    : parseHashtags(item?.caption);
+  const tags = mergeHashtags(item?.hashtags, item?.caption);
 
   const flags = [];
   const isVideo = item?.type === 'Video' || item?.productType === 'clips';
@@ -176,7 +192,7 @@ export function normalizeFacebook(item) {
   }
   const likes = countOrNull(item?.likesCount ?? item?.likes ?? item?.reactionsCount ?? item?.reactions);
   const comments = countOrNull(item?.commentsCount ?? item?.comments ?? item?.total_comment_count);
-  const caption = item?.text ?? item?.caption ?? item?.title ?? null;
+  const caption = item?.text ?? item?.caption ?? item?.message ?? item?.description ?? item?.title ?? null;
   // creation_time arrives as unix SECONDS on direct-post items.
   const created = typeof item?.creation_time === 'number' && item.creation_time > 1e9
     ? new Date(item.creation_time * 1000).toISOString() : null;
@@ -191,7 +207,9 @@ export function normalizeFacebook(item) {
     accountHandle: handle,
     accountId: item?.pageId ?? item?.userId ?? null,
     caption,
-    hashtags: parseHashtags(caption),
+    // Facebook actors name the caption differently (text / message /
+    // description / title…) — read the tags from every one of them.
+    hashtags: mergeHashtags(item?.hashtags, item?.text, item?.caption, item?.message, item?.description, item?.title, item?.story),
     thumbnailUrl: item?.thumbnailUrl ?? item?.thumbnail ?? item?.previewImage
       ?? item?.full_picture ?? findFbImageUrl(item?.attachments) ?? findFbImageUrl(item?.media)
       ?? findFbImageUrl(item?.photo_image) ?? findFbImageUrl(item?.video_thumbnail) ?? null,

@@ -130,3 +130,22 @@ test('cross-campaign warning outranks this cycle\'s tombstone', () => {
   assert.equal(reject[0].reason, 'in_other_campaign');
   assert.equal(reject[0].elsewhere, 'ClientB · September');
 });
+
+test('scan cost ceiling: Instagram reads two feeds, YouTube is free', async () => {
+  const { scanBilledPostsCeiling, estimateScanCostCents, MAX_SCAN_POSTS } = await import('./scan.mjs');
+  assert.equal(scanBilledPostsCeiling(['youtube'], 350), 0);
+  assert.equal(scanBilledPostsCeiling(['tiktok', 'facebook'], 350), 700);
+  assert.equal(scanBilledPostsCeiling(['instagram'], 350), 700);
+  assert.equal(scanBilledPostsCeiling(['youtube', 'tiktok', 'instagram', 'facebook'], 350), 1400);
+  assert.equal(estimateScanCostCents({ paidPosts: 1400, perThousand: 420 }), 588); // $5.88
+  assert.ok(MAX_SCAN_POSTS >= 400, 'a 300–400 post scan per account must be allowed');
+});
+
+test('a finished scan can always be stored: NULs and half emoji are cleaned', async () => {
+  const { toStorableJson } = await import('../lib/scanRuns.mjs');
+  const half = '😀'.slice(0, 1); // a caption cut in the middle of an emoji
+  const json = toStorableJson({ skipped: [{ caption: `ok\u0000 ${half} end 😀` }] });
+  assert.ok(!json.includes('\\u0000'));
+  assert.ok(!/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f])/i.test(json), 'no lone surrogate escapes');
+  assert.equal(JSON.parse(json).skipped[0].caption, 'ok \uFFFD end 😀');
+});
