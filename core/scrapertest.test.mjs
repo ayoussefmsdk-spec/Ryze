@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { installApifyAdapter } from './_apify-adapter.mjs';
 
 installApifyAdapter(); // stubs below answer per actor call; the fetchers use async runs
+// These tests cover the official actors (the fallback path); the listing
+// actor has its own tests, which switch it back on.
+process.env.APIFY_FACEBOOK_LIST_ACTOR = '';
 import { judgeScrape } from '../lib/scraperTest.mjs';
 
 test('scraper self-test verdicts', () => {

@@ -10,6 +10,9 @@ import { selectScanCandidates, resolveScanHashtags } from './scan.mjs';
 import { parseHashtags, mergeHashtags, normalizeTikTok, normalizeInstagram, normalizeFacebook, normalizeYouTube } from './normalize.mjs';
 
 installApifyAdapter();
+// These tests cover the official actors (the fallback path); the listing
+// actor has its own tests, which switch it back on.
+process.env.APIFY_FACEBOOK_LIST_ACTOR = '';
 process.env.APIFY_TOKEN = 'test-token';
 process.env.YOUTUBE_API_KEY = 'test-key';
 

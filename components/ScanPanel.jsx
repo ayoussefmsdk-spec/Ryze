@@ -210,9 +210,8 @@ export default function ScanPanel({ cycleId, members, accountsByClipper = {}, ce
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
         Pulls recent posts from the accounts you pick, keeps only the ones matching this cycle's
         hashtag &amp; dates, and refreshes the stats of clips already in — so a re-scan is also a free stats
-        update. YouTube is free; TikTok/IG/Facebook cost fractions of a cent per post. Facebook only shows
-        part of an account to a scan — add any reel it misses by its link, and its views are read directly
-        (with “Facebook only” or Recheck). You can ask for up
+        update. YouTube is free; TikTok/IG/Facebook cost fractions of a cent per post. A Facebook scan reads
+        the account's reels newest first — ask for enough posts to reach back to the start of the cycle. You can ask for up
         to {MAX_SCAN_POSTS.toLocaleString('en')} posts per account — big scans run in the background, so you can
         close this panel while they work.
       </p>
@@ -297,7 +296,7 @@ export default function ScanPanel({ cycleId, members, accountsByClipper = {}, ce
         <div style={{ fontSize: 12.5, color: maxCostCents >= 500 ? 'var(--warn, #f6a64b)' : 'var(--text-3)' }}>
           {maxCostCents >= 500 ? '⚠ ' : ''}This scan can use up to ≈ ${(maxCostCents / 100).toFixed(2)} of your Apify credit
           {' '}({selectedKeys.size} account{selectedKeys.size === 1 ? '' : 's'} × {n} posts; accounts with fewer posts cost less).
-          {hasFacebook ? ' Facebook usually costs far less: it only shows part of an account, so there is less to read.' : ''}
+          {hasFacebook ? ' Facebook costs less than this per reel.' : ''}
         </div>
       )}
       {needsTag && <div style={{ color: 'var(--crit)', fontSize: 12.5 }}>Type the hashtag this scan should look for (or pick “No hashtag needed”).</div>}

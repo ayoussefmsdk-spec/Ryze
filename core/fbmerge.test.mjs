@@ -8,6 +8,9 @@ import assert from 'node:assert/strict';
 import { installApifyAdapter } from './_apify-adapter.mjs';
 
 installApifyAdapter(); // stubs below answer per actor call; the fetchers use async runs
+// These tests cover the official actors (the fallback path); the listing
+// actor has its own tests, which switch it back on.
+process.env.APIFY_FACEBOOK_LIST_ACTOR = '';
 import { mergeStats, fbItemUrl } from '../lib/fetchers/facebook.mjs';
 import { normalizeFacebook } from './normalize.mjs';
 import { parseClip } from './platform.mjs';
@@ -686,4 +689,120 @@ test('REAL shapes: the same Facebook account is recognised under any of its name
   }
   assert.ok(!evaluateFlags({ stats: share, cycle, clipperAccounts: [OWNER] }).includes('unknown_account'));
   assert.ok(evaluateFlags({ stats: reel, cycle, clipperAccounts: ['someoneelse'] }).includes('unknown_account'), 'a different account is still caught');
+});
+
+// LISTING actor (thedoor/facebook-page-scraper, onlyReels) — one item, shaped
+// like its real answer. Reels from the Videos tab carry an exact playCount;
+// the few from the Reels tab carry a rounded one plus playCountText ("141K").
+const realListItem = (reelId, plays, createdAt, { caption = 'Clip of the day #Camy #Warzone', text = null, source = 'videos_tab' } = {}) => ({
+  reelId, postId: '122162000000000001',
+  url: `https://www.facebook.com/reel/${reelId}`,
+  caption,
+  hashtags: [...caption.matchAll(/#\w+/g)].map((m) => m[0]), // WITH the '#'
+  mentions: [],
+  createdAt,
+  durationSec: 34.4, width: 1080, height: 1920,
+  playCount: plays,
+  playCountText: text,
+  reactions: 14, comments: 4, shares: 0, sharesText: '0',
+  ownerId: OWNER, ownerName: 'Demo Clipz', ownerUrl: `https://www.facebook.com/people/Demo-Clipz/${OWNER}/`,
+  pageId: '1170000000000001',
+  thumbnail: 'https://scontent.xx.fbcdn.net/v/t51/list-thumb.jpg',
+  privacy: 'Public',
+  source,
+  inputUrl: `https://www.facebook.com/profile.php?id=${OWNER}`,
+  pageUrl: `https://www.facebook.com/profile.php?id=${OWNER}`,
+});
+
+/** Fake Apify with the listing actor in front of the official pair. */
+function listingMock({ listing = null, listingStatus = 200, official = {} } = {}) {
+  const inner = realFacebookMock(official);
+  const calls = [];
+  const fetchMock = async (url, init) => {
+    const actor = String(url).match(/acts\/([^/]+)\//)[1];
+    if (actor.includes('thedoor')) {
+      const input = JSON.parse(init.body);
+      calls.push({ actor: 'list', input });
+      if (listingStatus !== 200) return new Response('{"error":{"type":"actor-not-found","message":"Actor was not found"}}', { status: listingStatus });
+      return new Response(JSON.stringify((listing || []).slice(0, input.maxReelsPerRun)), { status: 200 });
+    }
+    const res = await inner.fetchMock(url, init);
+    calls.push(inner.calls[inner.calls.length - 1]);
+    return res;
+  };
+  return { calls, fetchMock };
+}
+
+test('account scan: the listing actor returns EVERY reel in one run; only rounded counts are re-read', async () => {
+  const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
+  // 120 reels, one every 12 hours, plus two old ones from the Reels tab with rounded counts.
+  const t0 = Date.parse('2026-12-25T03:42:00Z');
+  const listing = [
+    realListItem('1018000000000650', 141000, '2026-09-22T04:36:22.000Z', { text: '141K', source: 'reels_tab' }),
+    realListItem('1949000000000967', 12000, '2026-08-20T06:12:27.000Z', { text: '12K', source: 'reels_tab' }),
+    ...Array.from({ length: 120 }, (_, i) => realListItem(String(1500000000000000 + i), 400 + i * 37, new Date(t0 - i * 12 * 3600_000).toISOString())),
+  ];
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  process.env.APIFY_FACEBOOK_LIST_ACTOR = 'thedoor~facebook-page-scraper';
+  const { calls, fetchMock } = listingMock({ listing, official: { reels: { 1018000000000650: 141358, 1949000000000967: 12044 } } });
+  globalThis.fetch = fetchMock;
+  try {
+    const posts = await scanFacebookPage(OWNER, 350);
+    assert.equal(posts.length, 122, 'all of them — not the handful a logged-out visitor is shown');
+    assert.equal(posts.via, 'list');
+    assert.equal(posts[0].postedAt, '2026-12-25T03:42:00.000Z', 'newest first');
+    const p = posts[0];
+    assert.equal(p.views, 400);
+    assert.deepEqual(p.hashtags, ['camy', 'warzone'], "the '#' is stripped");
+    assert.equal(p.likes, 14, 'reactions count as likes');
+    assert.equal(p.comments, 4);
+    assert.equal(p.thumbnailUrl, 'https://scontent.xx.fbcdn.net/v/t51/list-thumb.jpg');
+    assert.ok(p.accountAliases.includes(OWNER) && p.accountAliases.includes('demo-clipz'));
+    const byId = Object.fromEntries(posts.map((x) => [x.url.match(/\d{10,}/)[0], x]));
+    assert.equal(byId['1018000000000650'].views, 141358, '"141K" was re-read for the exact count');
+    assert.equal(byId['1949000000000967'].views, 12044);
+    assert.deepEqual(calls.map((c) => c.actor), ['list', 'reels'], 'one listing run + one small exact read; no timeline paging');
+    assert.equal(calls[1].urls.length, 2, 'only the two rounded reels were re-read');
+    assert.equal(calls[0].input.onlyReels, true);
+    assert.equal(calls[0].input.maxReelsPerRun, 360, 'the request, plus a small margin');
+    assert.equal(posts.billed, 122 + 2);
+    assert.equal(posts.warning, undefined, 'nothing to explain');
+
+    // asking for fewer than exist -> the NEWEST ones
+    const few = await scanFacebookPage(OWNER, 20);
+    assert.equal(few.length, 20);
+    assert.ok(few.every((x) => x.postedAt >= '2026-12-15'), 'the newest 20');
+  } finally {
+    globalThis.fetch = realFetch;
+    process.env.APIFY_FACEBOOK_LIST_ACTOR = '';
+  }
+});
+
+test('account scan: if the listing actor is gone or finds nothing, the official actors take over and say so', async () => {
+  const { scanFacebookPage } = await import('../lib/fetchers/facebook.mjs');
+  const official = {
+    tab: [realTabItem('1106000000000206', 661, '2026-11-16T03:30:44.000Z')],
+    timeline: [realTimelineItem('1346000000000439', 19506, '2026-12-14T03:11:38.000Z', 'x #camy')],
+    reels: { 1106000000000206: 661, 1346000000000439: 19506 },
+  };
+  const realFetch = globalThis.fetch;
+  process.env.APIFY_TOKEN = 'test-token';
+  process.env.APIFY_FACEBOOK_LIST_ACTOR = 'thedoor~facebook-page-scraper';
+  try {
+    // the actor errors (removed from the store, not allowed, …)
+    globalThis.fetch = listingMock({ listingStatus: 404, official }).fetchMock;
+    const a = await scanFacebookPage(OWNER, 50);
+    assert.equal(a.length, 2, 'the two reels Facebook shows publicly');
+    assert.equal(a.via, 'both');
+    assert.match(a.warning, /The full listing was not available this time/);
+    // the actor runs but returns nothing for this account
+    globalThis.fetch = listingMock({ listing: [], official }).fetchMock;
+    const b = await scanFacebookPage(OWNER, 50);
+    assert.equal(b.length, 2);
+    assert.doesNotMatch(b.warning, /full listing was not available/);
+  } finally {
+    globalThis.fetch = realFetch;
+    process.env.APIFY_FACEBOOK_LIST_ACTOR = '';
+  }
 });

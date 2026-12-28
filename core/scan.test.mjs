@@ -131,14 +131,14 @@ test('cross-campaign warning outranks this cycle\'s tombstone', () => {
   assert.equal(reject[0].elsewhere, 'ClientB · September');
 });
 
-test('scan cost ceiling: Instagram and Facebook read twice, YouTube is free', async () => {
+test('scan cost ceiling: Instagram reads two feeds, YouTube is free', async () => {
   const { scanBilledPostsCeiling, estimateScanCostCents, MAX_SCAN_POSTS } = await import('./scan.mjs');
   assert.equal(scanBilledPostsCeiling(['youtube'], 350), 0);
   assert.equal(scanBilledPostsCeiling(['tiktok'], 350), 350);
-  assert.equal(scanBilledPostsCeiling(['facebook'], 350), 700); // listing + one direct read per reel
+  assert.equal(scanBilledPostsCeiling(['facebook'], 350), 350);
   assert.equal(scanBilledPostsCeiling(['instagram'], 350), 700);
-  assert.equal(scanBilledPostsCeiling(['youtube', 'tiktok', 'instagram', 'facebook'], 350), 1750);
-  assert.equal(estimateScanCostCents({ paidPosts: 1750, perThousand: 420 }), 735); // $7.35
+  assert.equal(scanBilledPostsCeiling(['youtube', 'tiktok', 'instagram', 'facebook'], 350), 1400);
+  assert.equal(estimateScanCostCents({ paidPosts: 1400, perThousand: 420 }), 588); // $5.88
   assert.ok(MAX_SCAN_POSTS >= 400, 'a 300–400 post scan per account must be allowed');
 });
 

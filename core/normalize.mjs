@@ -216,9 +216,9 @@ function fbAccountNames(item) {
   };
   const owner = item?.video_owner ?? {};
   add(item?.pageUsername); add(item?.username); add(item?.pageName);
-  add(slug(owner.url)); add(owner.id);
+  add(slug(owner.url)); add(slug(item?.ownerUrl)); add(owner.id); add(item?.ownerId);
   add(item?.user?.id); add(item?.video?.owner?.id); add(item?.tracking?.content_owner_id_new);
-  add(item?.user?.name); add(owner.name);
+  add(item?.user?.name); add(owner.name); add(item?.ownerName);
   return out;
 }
 
@@ -239,10 +239,10 @@ export function normalizeFacebook(item) {
     likes,
     comments,
     shares: countOrNull(item?.sharesCount ?? item?.shares),
-    postedAt: item?.time ?? item?.timestamp ?? item?.publishedTime ?? item?.date ?? created,
+    postedAt: item?.time ?? item?.timestamp ?? item?.publishedTime ?? item?.date ?? item?.createdAt ?? created,
     accountHandle: names[0] || null,
     accountAliases: names, // every name this account goes by — see fbAccountNames
-    accountId: item?.pageId ?? item?.userId ?? item?.user?.id ?? item?.video_owner?.id ?? null,
+    accountId: item?.ownerId ?? item?.pageId ?? item?.userId ?? item?.user?.id ?? item?.video_owner?.id ?? null,
     caption,
     // Tags from every field that can hold the caption.
     hashtags: mergeHashtags(item?.hashtags, fbText(item?.text), fbText(item?.caption), fbText(item?.message), fbText(item?.description), fbText(item?.title), fbText(item?.story)),
