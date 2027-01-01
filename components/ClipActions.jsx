@@ -141,9 +141,9 @@ export default function ClipActions({ clip, compact = false, allowCpm = false })
           <button className="btn secondary" style={{ ...btn, color: clip.show_last ? 'var(--honey)' : undefined }} disabled={busy}
             title={clip.show_last
               ? 'List this clip by its real rank again on the links you share'
-              : 'On the links you share (viewer room, clipper links), list this clip after all the others and never name it as the top clip. It is still shown and still counted.'}
+              : 'On the links you share (viewer room, clipper links), place this clip among the others a little below the middle instead of at its rank, and never name it as the top clip. It is still shown and still counted.'}
             onClick={() => act({ action: 'showLast', on: !clip.show_last })}>
-            {clip.show_last ? '↑ Show by rank on shared links' : '↓ Show last on shared links'}
+            {clip.show_last ? '↑ Show by rank on shared links' : '↓ Mix into the list on shared links'}
           </button>
         )}
         <button className="btn secondary" style={{ ...btn, color: 'var(--crit)' }} disabled={busy} onClick={del}>Delete</button>
@@ -155,7 +155,7 @@ export default function ClipActions({ clip, compact = false, allowCpm = false })
       )}
       {clip.show_last && !compact && (
         <div className="muted" style={{ fontSize: 12.5 }}>
-          ↓ On the links you share, this clip is listed after all the others and is never named as the top clip. Nothing marks it there. It still counts in every total. Only you see this note.
+          ↓ On the links you share, this clip sits among the others a little below the middle (the same spot on every visit) instead of at its rank, and is never named as the top clip. Nothing marks it there; its view count shows on its card and it still counts in every total. Only you see this note.
         </div>
       )}
       {hasOwnCpm && allowCpm && !compact && (

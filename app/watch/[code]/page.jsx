@@ -66,8 +66,9 @@ export default async function WatchPage({ params }) {
   const [pay, series, clipsRes, postedSparse, aggRes] = await Promise.all([
     computeCyclePayouts(cycle.id),
     cycleDailySeries(cycle.id),
-    // Up to 1,000 cards. Clips the manager chose to list last come after the
-    // others — and are kept inside the 1,000, not cut off by it.
+    // Up to 1,000 cards. Clips the manager chose not to feature are placed by
+    // sharedOrder (tucked in below the middle) — and are kept inside the
+    // 1,000, not cut off by it.
     query(
       `(select c.id, c.platform, c.url, c.account_handle, c.views, c.likes, c.comments, c.engagement,
                c.thumbnail_url, c.caption, c.posted_at, c.created_at, c.show_last, cl.name as clipper_name

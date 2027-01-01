@@ -447,7 +447,9 @@ update clips
 alter table clips add column if not exists alias_key text;
 create index if not exists clips_alias_idx on clips (cycle_id, alias_key) where alias_key is not null;
 
--- Manager's choice on the clip card: list this clip AFTER all the others on
--- the links that get shared (viewer room, clipper stats links), and never
--- name it as the top clip. It is still shown and still counted. Additive.
+-- Manager's choice on the clip card: on the links that get shared (viewer
+-- room, clipper stats links) this clip is not placed at its rank — it is
+-- tucked in among the others a little below the middle — and is never named
+-- as the top clip. It is still shown and still counted. Additive. (The column
+-- keeps its first name, from when such clips were listed last.)
 alter table clips add column if not exists show_last boolean not null default false;

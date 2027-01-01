@@ -176,28 +176,46 @@ test('scan coverage: was an account read back far enough to miss nothing in the 
   assert.deepEqual(scanCoverage({ postedAts: [], asked: 20, startsOn: '2026-12-01' }), { pulled: 0, backTo: null, hitLimit: false, complete: true });
 });
 
-test('shared pages: a clip marked "show last" comes after all others in every ordering, with no mark passed on', async () => {
-  const { sharedOrder, topClip, SHARED_SORTS } = await import('./showcase.mjs');
-  const clips = [
-    { id: 'a', views: 500, likes: 50, comments: 0, posted_at: '2026-12-01T10:00:00Z' },
-    { id: 'big', views: 2_000_000, likes: 10, comments: 0, posted_at: '2026-12-20T10:00:00Z', show_last: true },
-    { id: 'b', views: 90_000, likes: 900, comments: 0, posted_at: '2026-12-10T10:00:00Z' },
-    { id: 'c', views: 1_000, likes: 500, comments: 0, posted_at: '2026-12-25T10:00:00Z', show_last: false },
-  ];
+test('shared pages: a marked clip is tucked in a little below the middle, in every ordering, with no mark passed on', async () => {
+  const { sharedOrder, tuckedByViews, tuckedIndex, topClip, SHARED_SORTS } = await import('./showcase.mjs');
+  // 40 ordinary clips + one marked 2,000,000-view clip that would otherwise be first.
+  const plain = Array.from({ length: 40 }, (_, i) => ({
+    id: `c${i}`, views: 90_000 - i * 2_000, likes: 10 + ((i * 7) % 40), comments: 0,
+    posted_at: new Date(Date.parse('2026-12-28T10:00:00Z') - ((i * 13) % 40) * 86_400_000).toISOString(),
+  }));
+  const big = { id: 'big', views: 2_000_000, likes: 10, comments: 0, posted_at: '2026-12-20T10:00:00Z', show_last: true };
+  const clips = [plain[0], big, ...plain.slice(1)];
   const out = sharedOrder(clips);
-  assert.deepEqual(out.map((c) => c.id), ['b', 'c', 'a', 'big'], 'most viewed first — the marked clip last, whatever its views');
+  assert.equal(out.length, 41);
+  assert.ok(out.every((c) => !('show_last' in c) && !('__i' in c)), 'the mark itself never reaches the page');
+  assert.equal(out.find((c) => c.id === 'big').views, 2_000_000, 'its numbers are untouched');
   for (const [i, key] of SHARED_SORTS.entries()) {
     const ordered = [...out].sort((x, y) => x.o[i] - y.o[i]).map((c) => c.id);
-    assert.equal(ordered[ordered.length - 1], 'big', `last when sorted by ${key}`);
+    const at = ordered.indexOf('big');
+    assert.ok(at >= 22 && at <= 28, `sorted by ${key}: sits at ${at} of 41 — between 55% and 70% of the way down`);
+    assert.deepEqual(ordered.filter((id) => id !== 'big').slice(0, 3), [...plain].sort((a, b) => (
+      key === 'views' ? b.views - a.views : key === 'engagement' ? (b.likes / b.views) - (a.likes / a.views) : b.posted_at.localeCompare(a.posted_at)
+    )).slice(0, 3).map((c) => c.id), `the other clips keep their real ${key} order`);
   }
-  assert.deepEqual([...out].sort((x, y) => x.o[1] - y.o[1]).map((c) => c.id), ['c', 'a', 'b', 'big'], 'by engagement');
-  assert.deepEqual([...out].sort((x, y) => x.o[2] - y.o[2]).map((c) => c.id), ['c', 'b', 'a', 'big'], 'by newest');
-  assert.ok(out.every((c) => !('show_last' in c)), 'the mark itself never reaches the page');
-  assert.equal(out.find((c) => c.id === 'big').views, 2_000_000, 'its numbers are untouched');
-  assert.equal(topClip(clips).id, 'b', 'the "top clip" is the best one that is not marked');
+  // the same spot on every visit — a card that moved would draw the eye
+  assert.deepEqual(sharedOrder(clips).map((c) => c.o), out.map((c) => c.o));
+  // different clips land on different spots; two marked clips both end up mid-list
+  const two = sharedOrder([...clips, { id: 'big2', views: 1_500_000, likes: 1, comments: 0, posted_at: '2026-12-21T10:00:00Z', show_last: true }]);
+  const ids = two.map((c) => c.id);
+  for (const id of ['big', 'big2']) assert.ok(ids.indexOf(id) >= 20 && ids.indexOf(id) <= 31, `${id} at ${ids.indexOf(id)} of 42`);
+  assert.equal(new Set(two.map((c) => c.o[0])).size, 42, 'every clip has its own position');
+  // tiny lists: never first; with one other clip, after it
+  assert.equal(tuckedIndex(big, 'views', 0), 0);
+  assert.equal(tuckedIndex(big, 'views', 1), 1);
+  assert.deepEqual(sharedOrder([big, plain[0]]).map((c) => c.id), ['c0', 'big']);
+  assert.deepEqual(sharedOrder([plain[0], plain[1], plain[2], big]).map((c) => c.id), ['c0', 'c1', 'big', 'c2']);
+  // the single-order list used on a clipper's own link
+  const mine = tuckedByViews(clips);
+  assert.ok(mine.indexOf(mine.find((c) => c.id === 'big')) >= 22 && !('show_last' in mine[0]));
+  // the "top clip" is the best one that is not marked
+  assert.equal(topClip(clips).id, 'c0');
   assert.equal(topClip([{ id: 'x', views: 5, show_last: true }]), null);
   assert.deepEqual(sharedOrder([]), []);
   // nothing marked -> exactly the plain orderings
-  const plain = sharedOrder(clips.map(({ show_last, ...c }) => c));
-  assert.deepEqual(plain.map((c) => c.id), ['big', 'b', 'c', 'a']);
+  assert.deepEqual(sharedOrder(clips.map(({ show_last, ...c }) => c)).slice(0, 3).map((c) => c.id), ['big', 'c0', 'c1']);
 });
