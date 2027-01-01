@@ -123,3 +123,25 @@ test('facebook people/profile.php URLs resolve to the numeric page id', () => {
   assert.equal(normalizeHandleInput('facebook', 'https://www.facebook.com/profile.php?id=61590459089254'), '61590459089254');
   assert.equal(normalizeHandleInput('facebook', 'https://www.facebook.com/SomePageName/'), 'somepagename');
 });
+
+test('extractClipLinks pulls every link out of pasted text, once each', async () => {
+  const { extractClipLinks, MAX_BULK_LINKS } = await import('./platform.mjs');
+  const pasted = `here are my clips bro 🔥
+1) https://www.facebook.com/share/r/1ABQCmw45v/
+2. https://www.facebook.com/reel/1590382669785245,
+https://www.tiktok.com/@clipper/video/7300000000000000001?is_from_webapp=1 and https://youtu.be/dQw4w9WgXcQ.
+[12:04] (https://www.instagram.com/reel/IGabc123XYZ/)
+same again: https://www.facebook.com/reel/1590382669785245/?mibextid=abc
+not a link: facebook.com/reel/123  www.tiktok.com/x`;
+  const links = extractClipLinks(pasted);
+  assert.deepEqual(links, [
+    'https://www.facebook.com/share/r/1ABQCmw45v/',
+    'https://www.facebook.com/reel/1590382669785245',
+    'https://www.tiktok.com/@clipper/video/7300000000000000001?is_from_webapp=1',
+    'https://youtu.be/dQw4w9WgXcQ',
+    'https://www.instagram.com/reel/IGabc123XYZ/',
+  ]);
+  assert.deepEqual(extractClipLinks(''), []);
+  assert.deepEqual(extractClipLinks(null), []);
+  assert.ok(MAX_BULK_LINKS >= 100);
+});

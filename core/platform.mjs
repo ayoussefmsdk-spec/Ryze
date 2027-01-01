@@ -225,3 +225,25 @@ export function isSameClip(a, b) {
   const kb = normalizedKey(b);
   return ka != null && ka === kb;
 }
+
+/** Most links one paste may add. */
+export const MAX_BULK_LINKS = 300;
+
+/**
+ * extractClipLinks(text) -> [url]
+ * Pull every link out of pasted text: one per line, separated by spaces or
+ * commas, with or without numbering / bullets / chat timestamps around them.
+ * Trailing punctuation is dropped; the same link twice counts once.
+ */
+export function extractClipLinks(text) {
+  const out = [];
+  const seen = new Set();
+  for (const m of String(text || '').matchAll(/https?:\/\/[^\s<>"'`]+/gi)) {
+    const url = m[0].replace(/[),.;:!?\]}>]+$/, '');
+    const key = parseClip(url).key || url.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(url);
+  }
+  return out;
+}

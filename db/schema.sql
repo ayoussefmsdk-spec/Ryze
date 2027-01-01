@@ -439,3 +439,10 @@ update clips
  where platform = 'facebook'
    and caption like '{%'
    and case when caption is json object then (caption::jsonb ? 'text') else false end;
+
+-- A Facebook share link (facebook.com/share/r/…) is moved onto its real reel
+-- address once that is known. Keep the share link's own key as an alias, so
+-- pasting the SAME share link again is recognised as "already in" instead of
+-- being added a second time. Additive.
+alter table clips add column if not exists alias_key text;
+create index if not exists clips_alias_idx on clips (cycle_id, alias_key) where alias_key is not null;
