@@ -209,7 +209,11 @@ export default function WatchGallery({ clips, code }) {
       }
       return true;
     });
+    // The page hands every clip its position under each sort choice (`o`);
+    // fall back to comparing the numbers if a list arrives without them.
+    const at = sort === 'views' ? 0 : sort === 'engagement' ? 1 : 2;
     out.sort((a, b) => {
+      if (a.o && b.o) return a.o[at] - b.o[at];
       if (sort === 'views') return Number(b.views) - Number(a.views);
       if (sort === 'engagement') return (engOf(b) ?? -1) - (engOf(a) ?? -1);
       return postDay(b).localeCompare(postDay(a));

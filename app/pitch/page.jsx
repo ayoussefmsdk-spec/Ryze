@@ -59,7 +59,7 @@ export default async function PitchPage() {
         from cycles cy join clips c on c.cycle_id = cy.id and c.status='approved'
        group by cy.id
        order by views desc limit 3`),
-    query(`select platform, views from clips where status='approved' order by views desc limit 1`),
+    query(`select platform, views from clips where status='approved' and not show_last order by views desc limit 1`),
     query(`
       select platform, coalesce(sum(views),0)::bigint as views, count(*)::int as clips
         from clips where status='approved' group by platform order by views desc`),

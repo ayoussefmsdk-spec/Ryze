@@ -446,3 +446,8 @@ update clips
 -- being added a second time. Additive.
 alter table clips add column if not exists alias_key text;
 create index if not exists clips_alias_idx on clips (cycle_id, alias_key) where alias_key is not null;
+
+-- Manager's choice on the clip card: list this clip AFTER all the others on
+-- the links that get shared (viewer room, clipper stats links), and never
+-- name it as the top clip. It is still shown and still counted. Additive.
+alter table clips add column if not exists show_last boolean not null default false;

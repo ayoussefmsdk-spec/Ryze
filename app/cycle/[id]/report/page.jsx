@@ -21,6 +21,20 @@ export default async function ReportPage({ params }) {
   if (!cycle) notFound();
 
   const p = await computeCyclePayouts(params.id);
+  // Clips that carry their own rate get no line of their own: they are part of
+  // "other clips" in the bounty table.
+  const rest = (() => {
+    if (!p.noBounty) return null;
+    if (!(p.ownRate?.clips > 0)) return p.noBounty;
+    const byPlatform = {};
+    for (const g of [p.noBounty, p.ownRate]) {
+      for (const [pl, d] of Object.entries(g.byPlatform || {})) {
+        byPlatform[pl] ??= { clips: 0, views: 0, payoutCents: 0 };
+        byPlatform[pl].clips += d.clips; byPlatform[pl].views += d.views; byPlatform[pl].payoutCents += d.payoutCents;
+      }
+    }
+    return { clips: p.noBounty.clips + p.ownRate.clips, views: p.noBounty.views + p.ownRate.views, payoutCents: p.noBounty.payoutCents + p.ownRate.payoutCents, byPlatform };
+  })();
   // Partial payouts are normal: sum ALL installments per clipper so the report
   // says exactly how much was paid, not just that "a" payment exists.
   const paid = new Map(
@@ -76,13 +90,13 @@ export default async function ReportPage({ params }) {
         </tbody>
       </table>
 
-      {((p.perBounty || []).some((b) => b.clips > 0) || p.ownRate?.clips > 0) && (
+      {(p.perBounty || []).some((b) => b.clips > 0) && (
         <>
-          <h2 style={{ fontSize: 17 }}>{(p.perBounty || []).some((b) => b.clips > 0) ? 'Bounties' : 'Rates'}</h2>
+          <h2 style={{ fontSize: 17 }}>Bounties</h2>
           <table className="rpt-table" style={{ marginBottom: 26 }}>
             <thead><tr><th>Bounty</th><th>Rule</th><th className="rpt-num">Clips</th><th className="rpt-num">Views</th><th className="rpt-num">Payout</th></tr></thead>
             <tbody>
-              {[...p.perBounty.filter((b) => b.clips > 0), ...(p.ownRate?.clips > 0 ? [{ id: 'own', name: 'Own rate (set per clip)', mode: null, own: true, byPlatform: p.ownRate.byPlatform, clips: p.ownRate.clips, views: p.ownRate.views, payoutCents: p.ownRate.payoutCents }] : []), ...(p.noBounty ? [{ id: 'none', name: 'Normal rate', mode: null, byPlatform: p.noBounty.byPlatform, clips: p.noBounty.clips, views: p.noBounty.views, payoutCents: p.noBounty.payoutCents }] : [])].map((b) => (
+              {[...p.perBounty.filter((b) => b.clips > 0), ...(rest ? [{ id: 'none', name: 'Other clips (no bounty)', mode: null, byPlatform: rest.byPlatform, clips: rest.clips, views: rest.views, payoutCents: rest.payoutCents }] : [])].map((b) => (
                 <tr key={b.id}>
                   <td>
                     {b.mode ? `🏆 ${b.name}` : b.name}
@@ -93,7 +107,7 @@ export default async function ReportPage({ params }) {
                     )}
                   </td>
                   <td>
-                    {b.own ? 'each clip’s own CPM' : b.mode == null ? 'platform CPM' : bountyRuleLabel(b)}
+                    {b.mode == null ? 'platform CPM' : bountyRuleLabel(b)}
                     {Object.keys(b.platformValues || {}).length > 0 && (
                       <span style={{ color: '#666' }}> ({Object.keys(b.platformValues).map((pl) => `${pl}: ${bountyRuleLabel(b, pl)}`).join(', ')})</span>
                     )}

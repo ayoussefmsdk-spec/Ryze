@@ -12,6 +12,7 @@ import { formatCents, formatEngagement } from '../../../core/payout.mjs';
 import Brand from '../../../components/Brand.jsx';
 import TrendChart from '../../../components/TrendChart.jsx';
 import { cycleIntel } from '../../../lib/intel.mjs';
+import { sharedOrder } from '../../../core/showcase.mjs';
 
 export const dynamic = 'force-dynamic';
 const nf = (n) => Number(n || 0).toLocaleString('en-US');
@@ -65,12 +66,21 @@ export default async function WatchPage({ params }) {
   const [pay, series, clipsRes, postedSparse, aggRes] = await Promise.all([
     computeCyclePayouts(cycle.id),
     cycleDailySeries(cycle.id),
+    // Up to 1,000 cards. Clips the manager chose to list last come after the
+    // others — and are kept inside the 1,000, not cut off by it.
     query(
-      `select c.id, c.platform, c.url, c.account_handle, c.views, c.likes, c.comments, c.engagement,
-              c.thumbnail_url, c.caption, c.posted_at, c.created_at, cl.name as clipper_name
-         from clips c join clippers cl on cl.id = c.clipper_id
-        where c.cycle_id = $1 and c.status = 'approved'
-        order by c.views desc limit 1000`,
+      `(select c.id, c.platform, c.url, c.account_handle, c.views, c.likes, c.comments, c.engagement,
+               c.thumbnail_url, c.caption, c.posted_at, c.created_at, c.show_last, cl.name as clipper_name
+          from clips c join clippers cl on cl.id = c.clipper_id
+         where c.cycle_id = $1 and c.status = 'approved' and not c.show_last
+         order by c.views desc
+         limit greatest(0, 1000 - (select count(*) from clips where cycle_id = $1 and status = 'approved' and show_last)))
+       union all
+       (select c.id, c.platform, c.url, c.account_handle, c.views, c.likes, c.comments, c.engagement,
+               c.thumbnail_url, c.caption, c.posted_at, c.created_at, c.show_last, cl.name as clipper_name
+          from clips c join clippers cl on cl.id = c.clipper_id
+         where c.cycle_id = $1 and c.status = 'approved' and c.show_last
+         order by c.views desc limit 1000)`,
       [cycle.id],
     ),
     clipsPostedPerDay({ cycleId: cycle.id }),
@@ -207,13 +217,14 @@ export default async function WatchPage({ params }) {
         </div>
 
         {clips.length > 0 && (
-          <WatchGallery code={params.code} clips={clips.map((c) => ({
+          <WatchGallery code={params.code} clips={sharedOrder(clips.map((c) => ({
             id: c.id, platform: c.platform, url: c.url, account_handle: c.account_handle,
             views: Number(c.views), likes: c.likes, comments: c.comments,
             engagement: c.engagement, thumbnail_url: c.thumbnail_url,
             caption: c.caption, posted_at: c.posted_at ? new Date(c.posted_at).toISOString() : null,
             created_at: String(c.created_at), clipper_name: c.clipper_name,
-          }))} />
+            show_last: c.show_last,
+          })))} />
         )}
 
         <div className="muted" style={{ fontSize: 12.5, textAlign: 'center', padding: '10px 0 30px' }}>

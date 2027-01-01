@@ -175,3 +175,29 @@ test('scan coverage: was an account read back far enough to miss nothing in the 
   assert.equal(scanCoverage({ postedAts: days('2026-12-30T10:00:00Z', 19), asked: 20, startsOn: '2026-12-01', enforceWindow: false }).complete, true);
   assert.deepEqual(scanCoverage({ postedAts: [], asked: 20, startsOn: '2026-12-01' }), { pulled: 0, backTo: null, hitLimit: false, complete: true });
 });
+
+test('shared pages: a clip marked "show last" comes after all others in every ordering, with no mark passed on', async () => {
+  const { sharedOrder, topClip, SHARED_SORTS } = await import('./showcase.mjs');
+  const clips = [
+    { id: 'a', views: 500, likes: 50, comments: 0, posted_at: '2026-12-01T10:00:00Z' },
+    { id: 'big', views: 2_000_000, likes: 10, comments: 0, posted_at: '2026-12-20T10:00:00Z', show_last: true },
+    { id: 'b', views: 90_000, likes: 900, comments: 0, posted_at: '2026-12-10T10:00:00Z' },
+    { id: 'c', views: 1_000, likes: 500, comments: 0, posted_at: '2026-12-25T10:00:00Z', show_last: false },
+  ];
+  const out = sharedOrder(clips);
+  assert.deepEqual(out.map((c) => c.id), ['b', 'c', 'a', 'big'], 'most viewed first — the marked clip last, whatever its views');
+  for (const [i, key] of SHARED_SORTS.entries()) {
+    const ordered = [...out].sort((x, y) => x.o[i] - y.o[i]).map((c) => c.id);
+    assert.equal(ordered[ordered.length - 1], 'big', `last when sorted by ${key}`);
+  }
+  assert.deepEqual([...out].sort((x, y) => x.o[1] - y.o[1]).map((c) => c.id), ['c', 'a', 'b', 'big'], 'by engagement');
+  assert.deepEqual([...out].sort((x, y) => x.o[2] - y.o[2]).map((c) => c.id), ['c', 'b', 'a', 'big'], 'by newest');
+  assert.ok(out.every((c) => !('show_last' in c)), 'the mark itself never reaches the page');
+  assert.equal(out.find((c) => c.id === 'big').views, 2_000_000, 'its numbers are untouched');
+  assert.equal(topClip(clips).id, 'b', 'the "top clip" is the best one that is not marked');
+  assert.equal(topClip([{ id: 'x', views: 5, show_last: true }]), null);
+  assert.deepEqual(sharedOrder([]), []);
+  // nothing marked -> exactly the plain orderings
+  const plain = sharedOrder(clips.map(({ show_last, ...c }) => c));
+  assert.deepEqual(plain.map((c) => c.id), ['big', 'b', 'c', 'a']);
+});

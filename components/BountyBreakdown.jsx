@@ -4,20 +4,30 @@ const PLAT_LABEL = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram
 const nf = (n) => Number(n || 0).toLocaleString('en-US');
 const ruleOf = (b, plat = null) => bountyRuleLabel(b, plat);
 
+/** Two { clips, views, payoutCents, byPlatform } groups added together. */
+function addGroups(a, b) {
+  const byPlatform = {};
+  for (const g of [a, b]) {
+    for (const [p, d] of Object.entries(g.byPlatform || {})) {
+      byPlatform[p] ??= { clips: 0, views: 0, payoutCents: 0 };
+      byPlatform[p].clips += d.clips; byPlatform[p].views += d.views; byPlatform[p].payoutCents += d.payoutCents;
+    }
+  }
+  return { clips: a.clips + b.clips, views: a.views + b.views, payoutCents: a.payoutCents + b.payoutCents, byPlatform };
+}
+
 /** Server-safe: each bounty's clips / views / payout per platform, plus the
  *  same for clips on the normal rate — so bounty reach vs normal reach is
  *  always exact. Views are never changed by a bounty; only the rate is. */
-export default function BountyBreakdown({ perBounty = [], noBounty = null, ownRate = null, isPot = false, title = null }) {
+export default function BountyBreakdown({ perBounty = [], noBounty = null, ownRate = null, isPot = false, title = '🏆 Bounty breakdown' }) {
   const rows = perBounty.filter((b) => b.clips > 0);
-  // Clips paid at a rate set on the clip itself — their own line, so "normal
-  // rate" really is the normal rate.
-  const own = ownRate && ownRate.clips > 0 ? ownRate : null;
-  if ((!rows.length && !own) || !noBounty) return null;
-  title ??= rows.length ? '🏆 Bounty breakdown' : '💲 Rate breakdown';
-  const platforms = [...new Set([...rows, noBounty, ...(own ? [own] : [])].flatMap((r) => Object.keys(r.byPlatform || {})))];
+  // Shown only when there are bounties. Clips that carry their own rate are
+  // not given a line of their own — they are part of "everything else".
+  if (!rows.length || !noBounty) return null;
+  const rest = ownRate && ownRate.clips > 0 ? addGroups(noBounty, ownRate) : noBounty;
+  const platforms = [...new Set([...rows, rest].flatMap((r) => Object.keys(r.byPlatform || {})))];
   const all = [...rows.map((b) => ({ ...b, label: `🏆 ${b.name}`, rule: ruleOf(b), isBounty: true })),
-    ...(own ? [{ ...own, label: '💲 Own rate (set on the clip)', rule: '', isBounty: false, isOwn: true }] : []),
-    { ...noBounty, label: rows.length ? 'Normal rate (no bounty)' : 'Normal rate', rule: '', isBounty: false }];
+    { ...rest, label: 'Other clips (no bounty)', rule: '', isBounty: false }];
   const total = {
     clips: all.reduce((a, r) => a + r.clips, 0),
     views: all.reduce((a, r) => a + r.views, 0),
@@ -67,7 +77,7 @@ export default function BountyBreakdown({ perBounty = [], noBounty = null, ownRa
                 })}
                 <td style={{ ...num, fontWeight: 650 }}>
                   <div className="grid" style={{ gap: 1, justifyItems: 'end' }}>
-                    <span style={{ color: r.isBounty || r.isOwn ? 'var(--honey)' : 'var(--text)' }}>{nf(r.views)} <span className="muted" style={{ fontSize: 11, fontWeight: 400 }}>views</span></span>
+                    <span style={{ color: r.isBounty ? 'var(--honey)' : 'var(--text)' }}>{nf(r.views)} <span className="muted" style={{ fontSize: 11, fontWeight: 400 }}>views</span></span>
                     <span className="muted" style={{ fontSize: 11.5, fontWeight: 400 }}>{r.clips} clip{r.clips === 1 ? '' : 's'}{!isPot && ` · ${formatCents(r.payoutCents)}`}</span>
                   </div>
                 </td>

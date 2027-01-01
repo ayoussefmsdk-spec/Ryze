@@ -486,6 +486,7 @@ export default function ClipGallery({ clips, clipPayouts = {}, isPot = false, ca
                   </div>
                   <div className="muted" style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums', display: 'flex', gap: 9, flexWrap: 'wrap' }}>
                     <span title={c.views_locked ? 'Views locked — checks and scans never change them' : undefined}>👁 {nfc(c.views)}{c.views_locked ? ' 🔒' : ''}</span>
+                    {c.show_last && <span title="Listed last on the links you share (only you see this mark)">↓ last</span>}
                     {c.likes != null && <span>♥ {nfc(c.likes)}</span>}
                     {c.comments != null && <span>💬 {nfc(c.comments)}</span>}
                     <span style={{ color: engOf(c) != null ? 'var(--honey)' : 'var(--text-3)' }}>{eng(engOf(c))}</span>

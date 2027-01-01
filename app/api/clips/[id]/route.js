@@ -84,6 +84,13 @@ export async function PATCH(req, { params }) {
     return NextResponse.json({ ok: true });
   }
 
+  if (b.action === 'showLast') {
+    // List this clip after all the others on shared links (viewer room,
+    // clipper links) and never name it as the top clip. Still shown, still counted.
+    await query(`update clips set show_last = $1 where id = $2`, [Boolean(b.on), params.id]);
+    return NextResponse.json({ ok: true });
+  }
+
   if (b.action === 'setCpm') {
     // This ONE clip's own CPM (cents per 1,000 views); null/'' = back to the
     // normal rate (its platform's CPM, or its bounty's).
