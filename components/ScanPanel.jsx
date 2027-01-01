@@ -196,11 +196,6 @@ export default function ScanPanel({ cycleId, members, accountsByClipper = {}, ce
     rej.in_other_campaign ? `${rej.in_other_campaign} in another campaign` : null,
     rej.invalid ? `${rej.invalid} unreadable links` : null,
   ].filter(Boolean).join(' · ');
-  // Accounts that filled their whole quota — older posts exist beyond the horizon.
-  const atLimit = result?.ok && result.pulled
-    ? Object.entries(result.pulled).filter(([, count]) => count >= (result.perAccount || 0)).map(([k]) => k)
-    : [];
-
   return (
     <div className="card grid" style={{ gap: 12, maxWidth: 560 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
@@ -343,11 +338,23 @@ export default function ScanPanel({ cycleId, members, accountsByClipper = {}, ce
           ))}
         </div>
       )}
-      {atLimit.length > 0 && (
-        <div className="muted" style={{ fontSize: 12 }}>
-          ℹ {atLimit.map((k) => k.split(':')[1] && `@${k.split(':')[1]}`).filter(Boolean).join(', ')} filled the whole
-          “last {result.perAccount}” quota — an older clip could sit beyond that. If one is missing, raise the post
-          count and rescan, or add it by link.
+      {/* Per account: did the scan read back far enough to miss nothing? */}
+      {result?.ok && result.coverage && Object.keys(result.coverage).length > 0 && (
+        <div className="grid" style={{ gap: 3 }}>
+          <div className="eyebrow" style={{ letterSpacing: '0.08em' }}>
+            Was every account read all the way{result.cycleStart ? ` (cycle starts ${result.cycleStart})` : ''}?
+          </div>
+          {Object.entries(result.coverage).map(([acc, c]) => {
+            const [plat, handle] = [acc.slice(0, acc.indexOf(':')), acc.slice(acc.indexOf(':') + 1)];
+            return (
+              <div key={acc} style={{ fontSize: 12.5, color: c.complete ? 'var(--text-2)' : 'var(--warn, #f6a64b)' }}>
+                {c.complete ? '✓' : '⚠'} {PLAT_GLYPH[plat] || ''} @{handle} — {c.pulled} post{c.pulled === 1 ? '' : 's'} read{c.backTo ? `, back to ${c.backTo}` : ''}
+                {c.complete
+                  ? (c.hitLimit ? ' — reaches past the start of the cycle, nothing in it was left unread' : ' — that is everything on the account')
+                  : ' — did NOT reach the start of the cycle: scan again with a higher number'}
+              </div>
+            );
+          })}
         </div>
       )}
 

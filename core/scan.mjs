@@ -98,3 +98,27 @@ export function resolveScanHashtags({ scanHashtags = undefined, hashtagMode = 'o
     : (hashtagMode !== 'off' ? (requiredHashtags || []) : []);
   return [...new Set(raw.map((t) => String(t ?? '').replace(/^[#＃]+/, '').trim().toLowerCase()).filter(Boolean))];
 }
+
+/**
+ * scanCoverage({ postedAts, asked, startsOn, enforceWindow })
+ * Did reading an account go back far enough to be sure nothing in the cycle
+ * was left unread?
+ *   - Fewer posts came back than were asked for -> the account was read to
+ *     its end: complete.
+ *   - The request was filled -> more may exist. Complete only if the posts
+ *     read already go back past the cycle's first day.
+ * "Back to" ignores the 3 oldest posts: profiles pin up to three old posts on
+ * top, and a pinned post from last year says nothing about how far the feed
+ * was read.
+ * Returns { pulled, backTo: 'YYYY-MM-DD'|null, hitLimit, complete }.
+ */
+export function scanCoverage({ postedAts = [], asked = 0, startsOn = null, enforceWindow = true }) {
+  const times = postedAts.map((d) => Date.parse(d || '')).filter(Number.isFinite).sort((a, b) => a - b);
+  const pulled = postedAts.length;
+  const hitLimit = asked > 0 && pulled >= asked;
+  const pick = times.length ? times[Math.min(3, times.length - 1)] : null;
+  const backTo = pick != null ? new Date(pick).toISOString().slice(0, 10) : null;
+  const start = startsOn ? Date.parse(String(startsOn).slice(0, 10)) : NaN;
+  const reachedStart = enforceWindow && Number.isFinite(start) && pick != null && pick < start;
+  return { pulled, backTo, hitLimit, complete: !hitLimit || reachedStart };
+}

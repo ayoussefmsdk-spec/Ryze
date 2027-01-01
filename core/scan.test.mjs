@@ -150,3 +150,28 @@ test('a finished scan can always be stored: NULs and half emoji are cleaned', as
   assert.ok(!/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f])/i.test(json), 'no lone surrogate escapes');
   assert.equal(JSON.parse(json).skipped[0].caption, 'ok \uFFFD end 😀');
 });
+
+test('scan coverage: was an account read back far enough to miss nothing in the cycle?', async () => {
+  const { scanCoverage } = await import('./scan.mjs');
+  const days = (from, n, stepDays = 1) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from) - i * stepDays * 86_400_000).toISOString());
+  // 40 posts, one a day back from Dec 30; asked for 100 -> the account ran out: complete
+  let c = scanCoverage({ postedAts: days('2026-12-30T10:00:00Z', 40), asked: 100, startsOn: '2026-12-01' });
+  assert.deepEqual({ pulled: c.pulled, hitLimit: c.hitLimit, complete: c.complete }, { pulled: 40, hitLimit: false, complete: true });
+  // asked for 20, got 20, oldest is Dec 11 -> the first ten days of the cycle were NOT read
+  c = scanCoverage({ postedAts: days('2026-12-30T10:00:00Z', 20), asked: 20, startsOn: '2026-12-01' });
+  assert.equal(c.complete, false);
+  assert.equal(c.backTo, '2026-12-14', 'ignores the 3 oldest (possible pins)');
+  // asked for 40, got 40, reaching back into November -> the whole cycle is covered
+  c = scanCoverage({ postedAts: days('2026-12-30T10:00:00Z', 40), asked: 40, startsOn: '2026-12-01' });
+  assert.equal(c.complete, true);
+  assert.equal(c.hitLimit, true);
+  // three PINNED posts from last year must not fake "reached the start"
+  const pinned = ['2025-03-01T10:00:00Z', '2025-06-01T10:00:00Z', '2025-09-01T10:00:00Z'];
+  c = scanCoverage({ postedAts: [...pinned, ...days('2026-12-30T10:00:00Z', 17)], asked: 20, startsOn: '2026-12-01' });
+  assert.equal(c.complete, false, 'pins are old, the feed itself only reaches mid-December');
+  assert.equal(c.backTo, '2026-12-14');
+  // no date window on the cycle: complete only when the account ran out
+  assert.equal(scanCoverage({ postedAts: days('2026-12-30T10:00:00Z', 20), asked: 20, startsOn: '2026-12-01', enforceWindow: false }).complete, false);
+  assert.equal(scanCoverage({ postedAts: days('2026-12-30T10:00:00Z', 19), asked: 20, startsOn: '2026-12-01', enforceWindow: false }).complete, true);
+  assert.deepEqual(scanCoverage({ postedAts: [], asked: 20, startsOn: '2026-12-01' }), { pulled: 0, backTo: null, hitLimit: false, complete: true });
+});
