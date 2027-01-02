@@ -27,7 +27,8 @@ export default function CycleForm({ campaignId, campaignTimezone }) {
   const [endsOn, setEndsOn] = useState('');
   const [timezone, setTimezone] = useState('');
   const [payoutModel, setPayoutModel] = useState('cpm');
-  const [budgetDollars, setBudget] = useState('3500');
+  // Empty = no budget (it then appears nowhere). Pot models need a pot size.
+  const [budgetDollars, setBudget] = useState('');
   const [cpm, setCpm] = useState({ youtube: '2', tiktok: '2', instagram: '2', twitter: '2', other: '2' });
   const [prizes, setPrizes] = useState('1000, 500, 250');
   const [flatAmountDollars, setFlat] = useState('5');
@@ -52,8 +53,12 @@ export default function CycleForm({ campaignId, campaignTimezone }) {
 
   async function submit(e) {
     e.preventDefault();
-    setBusy(true);
     setError('');
+    if (isPot && !(Number(budgetDollars) > 0)) {
+      setError('Enter the pot size — a pot cycle splits that amount among the clippers.');
+      return;
+    }
+    setBusy(true);
     const res = await fetch(`/api/campaigns/${campaignId}/cycles`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -131,8 +136,9 @@ export default function CycleForm({ campaignId, campaignTimezone }) {
 
       {(payoutModel === 'cpm' || isPot) && (
         <label className="grid" style={{ gap: 6 }}>
-          <span className="muted" style={{ fontSize: 13 }}>{isPot ? 'Pot size ($) — the amount split among qualifiers' : 'Budget cap ($)'}</span>
-          <input className="field" inputMode="decimal" value={budgetDollars} onChange={(e) => setBudget(e.target.value)} />
+          <span className="muted" style={{ fontSize: 13 }}>{isPot ? 'Pot size ($) — the amount split among qualifiers' : 'Budget cap ($) — optional'}</span>
+          <input className="field" inputMode="decimal" value={budgetDollars} onChange={(e) => setBudget(e.target.value)}
+            placeholder={isPot ? 'e.g. 3500' : 'leave empty for no budget'} />
         </label>
       )}
 

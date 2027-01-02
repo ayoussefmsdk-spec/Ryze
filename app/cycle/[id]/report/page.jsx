@@ -69,7 +69,9 @@ export default async function ReportPage({ params }) {
         <tbody>
           <tr><td>Total views</td><td className="rpt-num">{nfmt(p.totalViews)}</td></tr>
           <tr><td>Total payout</td><td className="rpt-num">{formatCents(p.totalPayoutCents)}</td></tr>
-          <tr><td>Budget / pot</td><td className="rpt-num">{formatCents(cycle.budget_cap_cents)} ({p.budget.pct}% used)</td></tr>
+          {Number(cycle.budget_cap_cents) > 0 && (
+            <tr><td>Budget / pot</td><td className="rpt-num">{formatCents(cycle.budget_cap_cents)} ({p.budget.pct}% used)</td></tr>
+          )}
           <tr><td>Clippers</td><td className="rpt-num">{p.perClipper.length}</td></tr>
           <tr><td>Approved clips</td><td className="rpt-num">{p.perClipper.reduce((a, c) => a + c.clipCount, 0)}</td></tr>
         </tbody>

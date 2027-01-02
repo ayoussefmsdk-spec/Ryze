@@ -17,7 +17,8 @@ export default function CycleSettings({ cycle, cpm, bounties = [] }) {
   const [name, setName] = useState(cycle.name);
   const [startsOn, setStarts] = useState(String(cycle.starts_on));
   const [endsOn, setEnds] = useState(String(cycle.ends_on));
-  const [budget, setBudget] = useState(String(Number(cycle.budget_cap_cents) / 100));
+  // No budget set = an empty box (it then shows nowhere), not a "0".
+  const [budget, setBudget] = useState(Number(cycle.budget_cap_cents) > 0 ? String(Number(cycle.budget_cap_cents) / 100) : '');
   const [minOn, setMinOn] = useState(cycle.min_view_enabled);
   const [minFloor, setMinFloor] = useState(String(cycle.min_view_floor));
   const [hashtagMode, setHM] = useState(cycle.hashtag_mode);
@@ -101,7 +102,7 @@ export default function CycleSettings({ cycle, cpm, bounties = [] }) {
         <label className="grid" style={{ gap: 5 }}><span className="muted" style={{ fontSize: 13 }}>Ends</span>
           <input className="field" type="date" value={endsOn} onChange={(e) => setEnds(e.target.value)} /></label>
         <label className="grid" style={{ gap: 5 }}><span className="muted" style={{ fontSize: 13 }}>{['pot_proportional', 'pot_equal'].includes(cycle.payout_model) ? 'Pot ($)' : 'Budget ($)'}</span>
-          <input className="field" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} /></label>
+          <input className="field" inputMode="decimal" value={budget} placeholder="none" title="Leave empty for no budget — it then appears nowhere" onChange={(e) => setBudget(e.target.value)} /></label>
       </div>
 
       <div className="grid" style={{ gap: 6 }}>

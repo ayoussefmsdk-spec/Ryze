@@ -110,9 +110,9 @@ export default async function CampaignPage({ params }) {
                   </div>
                 </div>
                 <div className="muted" style={{ fontSize: 14 }}>{MODEL_SHORT[cy.payout_model] || cy.payout_model}</div>
-                <div className="muted" style={{ fontSize: 14 }}>
-                  {cy.budget_cap_cents > 0 ? formatCents(cy.budget_cap_cents) : '—'}
-                </div>
+                {Number(cy.budget_cap_cents) > 0 && (
+                  <div className="muted" style={{ fontSize: 14 }}>{formatCents(cy.budget_cap_cents)}</div>
+                )}
                 <div className="muted" style={{ fontSize: 14 }}>{cy.clip_count} clips</div>
                 <span
                   style={{
